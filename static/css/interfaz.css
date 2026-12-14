@@ -5848,6 +5848,23 @@ body.densidad-compacta .table td { padding-top: 6px; padding-bottom: 6px; }
 .formulario-rejilla .campo-caja textarea,
 .formulario-rejilla .campo-caja input,
 .formulario-rejilla .campo-caja select { width: 100%; }
+.campo-color { display: flex; align-items: center; gap: 8px; }
+.campo-color > .campo-color-selector {
+  flex: 0 0 46px;
+  width: 46px;
+  height: 40px;
+  padding: 3px;
+  border: 1px solid var(--borde-campo);
+  border-radius: var(--radio-s);
+  background: var(--hoja);
+  box-shadow: var(--sombra-1);
+  cursor: pointer;
+}
+.formulario-rejilla .campo-caja .campo-color-selector,
+.registro-campo .campo-color-selector { width: 46px; flex: 0 0 46px; }
+.campo-color > .campo-color-selector:focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; }
+.campo-color > input[data-color-texto],
+.campo-color > .input { flex: 1 1 auto; min-width: 0; }
 .formulario-rejilla ul { margin: 0; padding-left: var(--e4); }
 .error-campo { margin: 4px 0 0; color: var(--rojo); font-size: var(--texto-s); }
 .campo-error input, .campo-error select, .campo-error textarea { border-color: var(--rojo); }

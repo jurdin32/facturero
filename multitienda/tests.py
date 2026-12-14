@@ -98,6 +98,14 @@ class PruebasDeTiendas(TestCase):
             ).exists()
         )
 
+    def test_el_formulario_de_tienda_muestra_el_selector_de_color(self):
+        pagina = self.client.get(reverse("multitienda:tienda_nueva"))
+        self.assertEqual(pagina.status_code, 200)
+        self.assertContains(pagina, 'data-color-campo')
+        self.assertContains(pagina, 'data-color-selector')
+        self.assertContains(pagina, 'type="color"')
+        self.assertContains(pagina, 'value="#1570ef"')
+
     def test_la_tienda_tiene_su_direccion_en_el_dominio(self):
         tienda = self._crear_tienda()
         productotienda = ProductoTienda.objects.create(
@@ -473,6 +481,8 @@ class PruebasDeEnlacesDeRegistro(TestCase):
         pagina = self.client.get(invitacion.url_registro)
         self.assertEqual(pagina.status_code, 200)
         self.assertContains(pagina, self.ruc)
+        self.assertContains(pagina, 'data-color-selector')
+        self.assertContains(pagina, 'value="#1570ef"')
 
     def test_el_enlace_registra_la_tienda_y_su_primer_usuario_administrador(self):
         from .models import InvitacionTienda
@@ -600,6 +610,8 @@ class PruebasDeEnlacesDeRegistro(TestCase):
         self.client.force_login(admin)
         pagina = self.client.get(reverse("multitienda:mi_tienda_config"))
         self.assertEqual(pagina.status_code, 200)
+        self.assertContains(pagina, 'data-color-selector')
+        self.assertContains(pagina, 'value="#1570ef"')
         respuesta = self.client.post(
             reverse("multitienda:mi_tienda_config"),
             {
@@ -612,6 +624,8 @@ class PruebasDeEnlacesDeRegistro(TestCase):
         tienda = Tienda.objects.get(ruc=self.ruc)
         self.assertEqual(tienda.nombre, "Compuventas Ecuador")
         self.assertEqual(tienda.color_primario, "#ff5500")
+        pagina = self.client.get(reverse("multitienda:mi_tienda_config"))
+        self.assertContains(pagina, 'value="#ff5500"')
 
     def test_la_tienda_nueva_carga_su_sri_y_no_ve_el_de_otra(self):
         from configuracion.models import EmisorDeTienda

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import re
 from decimal import Decimal
 from typing import Any, Dict, Optional
 
 from django import forms
+from django.utils.html import format_html
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
@@ -21,6 +23,31 @@ from .models import (
     normalizar_ruc,
     validar_ruc,
 )
+
+_COLOR_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+class SelectorColor(forms.TextInput):
+    """Caja de color #rrggbb con una muestra que se puede pulsar para elegirlo."""
+
+    def __init__(self, attrs: Optional[Dict[str, Any]] = None) -> None:
+        super().__init__({**(attrs or {}), "data-color-texto": "true"})
+
+    def render(self, name: str, value: Any, attrs: Any = None, renderer: Any = None) -> str:
+        color = str(value or "").strip()
+        if not _COLOR_HEX.match(color):
+            color = "#1570ef"
+        texto = super().render(name, value, attrs, renderer)
+        return format_html(
+            '<div class="campo-color" data-color-campo>'
+            '<input type="color" class="campo-color-selector" data-color-selector '
+            'value="{}" aria-label="Elegir color de la tienda">'
+            "{}"
+            "</div>",
+            color.lower(),
+            texto,
+        )
+
 
 __all__ = [
     "FormularioConfiguracionTienda",
@@ -90,8 +117,13 @@ class FormularioConfiguracionTienda(forms.ModelForm):
             "descripcion": forms.TextInput(
                 attrs=caja(icono="info", placeholder="Lo que vende la tienda")
             ),
-            "color_primario": forms.TextInput(
+            "color_primario": SelectorColor(
                 attrs=caja(icono="palette", placeholder="#1570ef")
+            ),
+        }
+        help_texts = {
+            "color_primario": (
+                "Elija el color en la muestra o escriba su código #rrggbb."
             ),
         }
 
@@ -140,7 +172,8 @@ class FormularioRegistroTienda(forms.Form):
         label="Color de la tienda",
         max_length=7,
         initial="#1570ef",
-        widget=forms.TextInput(attrs=caja(icono="palette", placeholder="#1570ef")),
+        widget=SelectorColor(attrs=caja(icono="palette", placeholder="#1570ef")),
+        help_text="Elija el color en la muestra o escriba su código #rrggbb.",
     )
     username = forms.CharField(
         label="Usuario administrador",
@@ -329,7 +362,7 @@ class FormularioTienda(forms.ModelForm):
             "descripcion": forms.TextInput(
                 attrs=caja(icono="info", placeholder="Lo que vende esta tienda")
             ),
-            "color_primario": forms.TextInput(
+            "color_primario": SelectorColor(
                 attrs=caja(icono="palette", placeholder="#1570ef")
             ),
             "porcentaje_ganancia": forms.TextInput(
@@ -339,7 +372,7 @@ class FormularioTienda(forms.ModelForm):
         help_texts = {
             "slug": "La tienda se publica en dominio.com/<dirección>. Solo minúsculas, números y guiones.",
             "porcentaje_ganancia": "Opcional. Si se deja vacío se usa el porcentaje general de la plataforma.",
-            "color_primario": "Color de acento de la vitrina: formato #rrggbb.",
+            "color_primario": "Elija el color en la muestra o escriba su código #rrggbb.",
         }
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:

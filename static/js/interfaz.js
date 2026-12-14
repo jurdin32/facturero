@@ -13,6 +13,61 @@
 
   var Metro = window.Metro;
 
+  /* --------------------------------------------------- los campos de color
+   *
+   * El selector nativo enseña el color elegido y la caja de texto guarda el
+   * código #rrggbb. Se mantienen sincronizados en los dos sentidos; si el
+   * navegador no trae selector de color, la caja de texto sigue funcionando.
+   */
+
+  function normalizarColor(valor) {
+    var texto = String(valor || "").trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(texto)) {
+      return texto.toLowerCase();
+    }
+    if (/^[0-9a-fA-F]{6}$/.test(texto)) {
+      return "#" + texto.toLowerCase();
+    }
+    return "";
+  }
+
+  function iniciarColores() {
+    document.querySelectorAll("[data-color-campo]").forEach(function (caja) {
+      if (caja.dataset.colorListo) {
+        return;
+      }
+      caja.dataset.colorListo = "true";
+      var selector = caja.querySelector("[data-color-selector]");
+      var texto = caja.querySelector("[data-color-texto]");
+      if (!selector || !texto) {
+        return;
+      }
+      var inicial = normalizarColor(texto.value);
+      if (inicial) {
+        selector.value = inicial;
+      }
+      texto.addEventListener("input", function () {
+        var color = normalizarColor(texto.value);
+        if (color) {
+          selector.value = color;
+        }
+      });
+      texto.addEventListener("blur", function () {
+        var color = normalizarColor(texto.value);
+        if (color) {
+          texto.value = color;
+        }
+      });
+      selector.addEventListener("input", function () {
+        texto.value = selector.value;
+        texto.dispatchEvent(new Event("input", { bubbles: true }));
+        texto.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    });
+  }
+
+  iniciarColores();
+
   /* ------------------------------------------------------ el menú del móvil */
 
   /* Deja visible la opción de la pantalla actual dentro de su menú: abre su
