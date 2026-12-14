@@ -608,6 +608,7 @@ class PruebasDeEnlacesDeRegistro(TestCase):
         self.assertFalse(admin.is_superuser)
         self.assertFalse(admin.is_staff)
         self.assertTrue(admin.is_active)
+        self.assertTrue(admin.check_password("Clave-Segura-2026!"))
         self.assertTrue(
             MiembroTienda.objects.filter(
                 tienda=tienda, usuario=admin, rol=MiembroTienda.Rol.ADMINISTRADOR

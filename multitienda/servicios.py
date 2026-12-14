@@ -672,10 +672,13 @@ def registrar_tienda_desde_invitacion(
         tienda.save()
 
         Persona = get_user_model()
+        clave = datos.get("clave") or datos.get("password") or ""
+        if not clave:
+            raise ValidationError("Escriba la clave del usuario administrador.")
         usuario = Persona.objects.create_user(
             username=(datos.get("username") or "").strip(),
             email=(datos.get("email") or "").strip(),
-            password=datos.get("password") or None,
+            password=clave,
             first_name=(datos.get("first_name") or "").strip(),
             last_name=(datos.get("last_name") or "").strip(),
             is_active=True,
