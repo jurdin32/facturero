@@ -299,7 +299,7 @@ class AsistenteTests(TestCase):
                 "c": str(self.configuracion.pk),
             },
         )
-        self.assertRedirects(respuesta, self.url(2))
+        self.assertRedirects(respuesta, self.url(3))
         self.assertEqual(Secuencial.objects.count(), len(TipoComprobante.choices))
         self.assertEqual(
             Secuencial.objects.get(tipo_comprobante="01", ambiente=1).ultimo, 41

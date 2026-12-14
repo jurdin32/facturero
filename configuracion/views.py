@@ -371,7 +371,7 @@ def _guardar_secuenciales(request: HttpRequest, configuracion: Any) -> HttpRespo
                 defaults={"ultimo": datos["ultimo"]},
             )
         messages.success(request, "Secuenciales guardados.")
-        return redirect(_url(2, configuracion))
+        return redirect(_url(3, configuracion))
     messages.error(request, "Revise los secuenciales.")
     return _pintar(request, configuracion, 2, formset=formset)
 
