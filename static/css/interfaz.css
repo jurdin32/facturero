@@ -6598,47 +6598,79 @@ body.densidad-compacta .table td { padding-top: 6px; padding-bottom: 6px; }
   font-size: var(--texto-l);
 }
 
-/* Las acciones de la sesión viven al final del menú, no en la barra superior. */
-.sidenav > li.menu-sesion-separador {
-  margin: var(--e3) 10px var(--e2);
-  border-top: 1px solid rgba(255, 255, 255, .1);
-}
-.sidenav > li.menu-sesion { margin: 0 0 2px; }
-.sidenav > li.menu-sesion form { margin: 0; }
-.rail .sidenav > li.menu-sesion > a,
-.rail .sidenav > li.menu-sesion .menu-sesion-boton,
-.panel-menu .sidenav > li.menu-sesion > a,
-.panel-menu .sidenav > li.menu-sesion .menu-sesion-boton {
+
+/* Las opciones de la cuenta se abren desde el nombre de usuario de la barra. */
+.cuenta-menu {
   position: relative;
+}
+.cuenta-menu > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: var(--radio-s);
+  color: var(--tinta-2);
+  font-size: var(--texto-s);
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+  white-space: nowrap;
+}
+.cuenta-menu > summary::-webkit-details-marker { display: none; }
+.cuenta-menu > summary::marker { content: ""; }
+.cuenta-menu > summary:hover,
+.cuenta-menu[open] > summary {
+  background: var(--fondo);
+  color: var(--tinta);
+}
+.cuenta-menu-flecha {
+  font-size: 11px;
+  color: var(--tinta-3);
+  transition: transform .15s ease;
+}
+.cuenta-menu[open] .cuenta-menu-flecha { transform: rotate(180deg); }
+.cuenta-menu-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 1200;
+  min-width: 195px;
+  padding: 6px;
+  background: var(--hoja);
+  border: 1px solid var(--linea-2);
+  border-radius: var(--radio-m);
+  box-shadow: 0 14px 32px -12px rgba(16, 24, 40, .28);
+}
+.cuenta-menu-panel form { margin: 0; }
+.cuenta-menu-opcion {
   display: flex;
   align-items: center;
-  width: auto;
-  min-height: 40px;
-  padding: 9px 12px 9px 40px;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 10px;
   border: 0;
-  border-radius: var(--sidenav-border-radius);
+  border-radius: var(--radio-s);
   background: transparent;
-  color: var(--sidenav-color);
+  color: var(--tinta-2);
   font: inherit;
-  font-size: var(--texto-m);
+  font-size: var(--texto-s);
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
-}
-.rail .sidenav > li.menu-sesion > a:hover,
-.rail .sidenav > li.menu-sesion .menu-sesion-boton:hover,
-.panel-menu .sidenav > li.menu-sesion > a:hover,
-.panel-menu .sidenav > li.menu-sesion .menu-sesion-boton:hover {
-  background: var(--lateral-activo);
-  color: #fff;
-}
-.rail .sidenav > li.menu-sesion > a:hover .icon,
-.rail .sidenav > li.menu-sesion .menu-sesion-boton:hover .icon,
-.panel-menu .sidenav > li.menu-sesion > a:hover .icon,
-.panel-menu .sidenav > li.menu-sesion .menu-sesion-boton:hover .icon {
-  color: #fff;
-}
-.rail .sidenav > li.menu-sesion .caption,
-.panel-menu .sidenav > li.menu-sesion .caption {
   white-space: nowrap;
-  color: inherit;
+}
+.cuenta-menu-opcion:hover {
+  background: var(--marca-tinte);
+  color: var(--marca-osc);
+}
+.cuenta-menu-opcion .mif-key,
+.cuenta-menu-opcion .mif-lock,
+.cuenta-menu-opcion .mif-exit {
+  color: var(--tinta-3);
+  font-size: 15px;
+}
+.cuenta-menu-opcion:hover .mif-key,
+.cuenta-menu-opcion:hover .mif-lock,
+.cuenta-menu-opcion:hover .mif-exit {
+  color: var(--marca-osc);
 }

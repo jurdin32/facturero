@@ -63,7 +63,29 @@
           {% if es_produccion %}Producción{% else %}Pruebas{% endif %}
         </span>
         {% if request.user.is_authenticated %}
-          <span class="usuario">{{ request.user.get_username }}</span>
+          <details class="cuenta-menu">
+            <summary class="cuenta-menu-boton" aria-label="Opciones de la cuenta">
+              <span class="mif-person" aria-hidden="true"></span>
+              <span class="usuario">{{ request.user.get_username }}</span>
+              <span class="mif-chevron-down cuenta-menu-flecha" aria-hidden="true"></span>
+            </summary>
+            <div class="cuenta-menu-panel">
+              <a class="cuenta-menu-opcion" href="{% url 'cambiar_clave' %}">
+                <span class="mif-key" aria-hidden="true"></span> Cambiar clave
+              </a>
+              <form method="post" action="{% url 'bloquear' %}">{% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button type="submit" class="cuenta-menu-opcion">
+                  <span class="mif-lock" aria-hidden="true"></span> Bloquear
+                </button>
+              </form>
+              <form method="post" action="{% url 'salir' %}">{% csrf_token %}
+                <button type="submit" class="cuenta-menu-opcion">
+                  <span class="mif-exit" aria-hidden="true"></span> Salir
+                </button>
+              </form>
+            </div>
+          </details>
         {% endif %}
       </div>
     </nav>

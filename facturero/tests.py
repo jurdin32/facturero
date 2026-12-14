@@ -293,9 +293,13 @@ class PruebasDeCambiarClave(TestCase):
         self.usuario.refresh_from_db()
         self.assertTrue(self.usuario.check_password("Clave-Vieja-2026!"))
 
-    def test_la_opcion_esta_en_la_barra_de_la_aplicacion(self) -> None:
-        pagina = self.client.get("/panel_usuario/")
-        self.assertContains(pagina, "/panel_usuario/cambiar-clave/")
+    def test_las_opciones_de_la_cuenta_estan_en_el_menu_del_usuario(self) -> None:
+        pagina = self.client.get("/panel_usuario/").content.decode()
+        self.assertIn('class="cuenta-menu"', pagina)
+        self.assertIn("/panel_usuario/cambiar-clave/", pagina)
+        self.assertIn('action="/panel_usuario/bloquear/"', pagina)
+        self.assertIn('action="/panel_usuario/salir/"', pagina)
+        self.assertNotIn('class="menu-sesion', pagina)
 
 
 class PruebasDelMenu(TestCase):
