@@ -15,6 +15,35 @@
 
   /* ------------------------------------------------------ el menú del móvil */
 
+  /* Deja visible la opción de la pantalla actual dentro de su menú: abre su
+   * apartado y desplaza el lateral para que quede en su sitio. */
+  function enfocarActivo(contenedor) {
+    if (!contenedor) {
+      return;
+    }
+    var activo = contenedor.querySelector(".sidenav li.active");
+    if (!activo) {
+      return;
+    }
+    var detalles = activo.closest("details");
+    if (detalles) {
+      detalles.open = true;
+    }
+    var caja = contenedor.closest(".rail") || contenedor;
+    var rectActivo = activo.getBoundingClientRect();
+    var rectCaja = caja.getBoundingClientRect();
+    if (!rectCaja.height) {
+      return;
+    }
+    if (rectActivo.top < rectCaja.top || rectActivo.bottom > rectCaja.bottom) {
+      caja.scrollTop += rectActivo.top - rectCaja.top - (rectCaja.height - rectActivo.height) / 2;
+    }
+  }
+
+  document.querySelectorAll(".rail, .panel-menu").forEach(function (contenedor) {
+    enfocarActivo(contenedor);
+  });
+
   var boton = document.getElementById("abrir-menu");
   var panel = document.getElementById("panel-menu");
   var velo = document.getElementById("velo");
@@ -23,6 +52,9 @@
     var menu = function (abierto) {
       document.body.classList.toggle("menu-abierto", abierto);
       boton.setAttribute("aria-expanded", abierto ? "true" : "false");
+      if (abierto) {
+        enfocarActivo(panel);
+      }
     };
 
     boton.addEventListener("click", function () {

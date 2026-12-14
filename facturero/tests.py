@@ -300,6 +300,37 @@ class PruebasDelMenu(TestCase):
         # Dos veces: el lateral de escritorio y el panel que abre el botón del móvil.
         self.assertEqual(pagina.count('class="sidenav"'), 2)
 
+    def test_el_menu_deja_abierto_el_apartado_de_una_opcion_nueva(self) -> None:
+        pagina = self._pagina("/panel_usuario/multitienda/")
+        apartados = self._apartados(pagina)
+
+        self.assertTrue(apartados["Sistema"])
+        self.assertRegex(
+            pagina,
+            r'<li class="active"[^>]*>\s*<a href="/panel_usuario/multitienda/"',
+        )
+
+    def test_el_menu_abre_y_marca_un_apartado_creado_desde_la_aplicacion(self) -> None:
+        from personalize_options.models import Opcion
+
+        Opcion.objects.create(
+            clave="merma_bodega",
+            nombre="Merma de bodega",
+            grupo="Bodega",
+            url="/panel_usuario/multitienda/tiendas/nueva/",
+            icono="database",
+            orden=99,
+            en_menu=True,
+        )
+        pagina = self._pagina("/panel_usuario/multitienda/tiendas/nueva/")
+        apartados = self._apartados(pagina)
+
+        self.assertTrue(apartados["Bodega"])
+        self.assertRegex(
+            pagina,
+            r'<li class="active"[^>]*>\s*<a href="/panel_usuario/multitienda/tiendas/nueva/"',
+        )
+
 
 class PruebasDelMenuConPermisos(TestCase):
     """El menú enseña solo lo que se puede ver.

@@ -95,3 +95,69 @@ def puede_subir(context: Any, pk: int) -> bool:
 def puede_bajar(context: Any, pk: int) -> bool:
     """¿Tiene esa opción otra después en su apartado?"""
     return _vecinos(context).get(pk, (False, False))[1]
+
+
+# --------------------------------------------------------- la opción activa
+
+#: La dirección de la aplicación: la opción raíz (el tablero) solo se marca en su
+#: propia página; el resto de opciones también cuando se está en una hija suya.
+RAIZ_PRIVADA = "/panel_usuario/"
+
+
+def _coincide(ruta: str, url: str) -> bool:
+    """¿La ruta actual es esa opción o una pantalla que cuelga de ella?"""
+    url = (url or "").strip()
+    if not url.startswith("/"):
+        return False
+    if ruta == url:
+        return True
+    if url in ("/", RAIZ_PRIVADA):
+        return False
+    return ruta.startswith(url.rstrip("/") + "/")
+
+
+def _estado_del_menu(context: Any) -> Tuple[str, set]:
+    """La clave de la opción activa y los apartados que deben quedar abiertos.
+
+    Se calcula una sola vez por petición: el menú se pinta dos veces y cada
+    apartado y opción consulta lo mismo.
+    """
+    peticion = context.get("request")
+    guardado = getattr(peticion, "_estado_del_menu", None) if peticion else None
+    if guardado is not None:
+        return guardado
+
+    ruta = getattr(peticion, "path", "") or ""
+    filas = list(
+        Opcion.objects.filter(activo=True).exclude(url="").values_list("clave", "grupo", "url")
+    )
+    activa = ""
+    mejor_largo = -1
+    abiertos = set()
+    for clave, grupo, url in filas:
+        if not _coincide(ruta, url):
+            continue
+        abiertos.add(grupo)
+        largo = len((url or "").strip())
+        if largo > mejor_largo:
+            mejor_largo = largo
+            activa = clave
+    if ruta.startswith("/panel_usuario/admin/"):
+        abiertos.add("Sistema")
+
+    guardado = (activa, abiertos)
+    if peticion is not None:
+        peticion._estado_del_menu = guardado
+    return guardado
+
+
+@register.simple_tag(takes_context=True)
+def menu_activa(context: Any) -> str:
+    """La clave de la opción que corresponde a la pantalla en la que se está."""
+    return _estado_del_menu(context)[0]
+
+
+@register.simple_tag(takes_context=True)
+def menu_abiertos(context: Any) -> set:
+    """Los apartados que deben salir desplegados en esta pantalla."""
+    return _estado_del_menu(context)[1]
