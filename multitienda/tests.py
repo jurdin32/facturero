@@ -145,6 +145,14 @@ class PruebasDeTiendas(TestCase):
 
         pantalla = self.client.get(reverse("multitienda:mi_tienda"))
         self.assertEqual(pantalla.status_code, 200)
+        lista = self.client.get(reverse("multitienda:usuarios_tienda"))
+        self.assertEqual(lista.status_code, 200)
+        self.assertContains(lista, 'id="modal-usuario"')
+        self.assertContains(lista, 'data-abrir-modal="modal-usuario"')
+        self.assertContains(lista, "data-formulario-usuario")
+        lista_nueva = self.client.get(reverse("multitienda:usuarios_tienda") + "?nuevo=1")
+        self.assertContains(lista_nueva, 'id="modal-usuario"')
+        self.assertNotContains(lista_nueva, 'id="modal-usuario" hidden')
         respuesta = self.client.post(
             reverse("multitienda:usuario_tienda_nuevo"),
             {
@@ -167,6 +175,79 @@ class PruebasDeTiendas(TestCase):
                 tienda=tienda, usuario=nuevo, rol=MiembroTienda.Rol.VENDEDOR
             ).exists()
         )
+
+    def test_el_administrador_crea_y_edita_usuarios_en_el_modal(self):
+        tienda = self._crear_tienda()
+        admin = get_user_model().objects.create_user("admin_tienda2", password="clave-admin")
+        MiembroTienda.objects.create(
+            tienda=tienda, usuario=admin, rol=MiembroTienda.Rol.ADMINISTRADOR
+        )
+        tienda.administrador = admin
+        tienda.save()
+        self.client.force_login(admin)
+
+        respuesta = self.client.post(
+            reverse("multitienda:usuarios_tienda"),
+            {
+                "username": "modal_vendedor",
+                "first_name": "Luis",
+                "last_name": "Pérez",
+                "email": "luis@example.com",
+                "is_active": "on",
+                "clave": "Clave-Segura-2026!",
+                "clave2": "Clave-Segura-2026!",
+                "rol": MiembroTienda.Rol.VENDEDOR,
+            },
+        )
+        self.assertRedirects(respuesta, reverse("multitienda:usuarios_tienda"))
+        creado = get_user_model().objects.get(username="modal_vendedor")
+        self.assertTrue(
+            MiembroTienda.objects.filter(tienda=tienda, usuario=creado).exists()
+        )
+
+        pagina = self.client.get(reverse("multitienda:usuarios_tienda"))
+        self.assertContains(pagina, f'data-usuario-id="{creado.pk}"')
+
+        respuesta = self.client.post(
+            reverse("multitienda:usuarios_tienda"),
+            {
+                "usuario_id": str(creado.pk),
+                "username": "modal_vendedor",
+                "first_name": "Luis Alberto",
+                "last_name": "Pérez",
+                "email": "luis@example.com",
+                "is_active": "on",
+                "clave": "",
+                "clave2": "",
+                "rol": MiembroTienda.Rol.CAJERO,
+            },
+        )
+        self.assertRedirects(respuesta, reverse("multitienda:usuarios_tienda"))
+        creado.refresh_from_db()
+        self.assertEqual(creado.first_name, "Luis Alberto")
+        self.assertTrue(
+            MiembroTienda.objects.filter(
+                tienda=tienda, usuario=creado, rol=MiembroTienda.Rol.CAJERO
+            ).exists()
+        )
+
+        # Un error de validación vuelve a abrir el modal con el formulario.
+        respuesta = self.client.post(
+            reverse("multitienda:usuarios_tienda"),
+            {
+                "username": "modal_vendedor",
+                "first_name": "Luis",
+                "last_name": "Pérez",
+                "email": "luis@example.com",
+                "is_active": "on",
+                "clave": "corta",
+                "clave2": "corta",
+                "rol": MiembroTienda.Rol.VENDEDOR,
+            },
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertNotContains(respuesta, 'id="modal-usuario" hidden')
+        self.assertContains(respuesta, "data-formulario-usuario")
 
     def test_el_administrador_no_toca_usuarios_de_otra_tienda(self):
         tienda_a = self._crear_tienda("tienda-a")

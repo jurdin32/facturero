@@ -5848,6 +5848,8 @@ body.densidad-compacta .table td { padding-top: 6px; padding-bottom: 6px; }
 .formulario-rejilla .campo-caja textarea,
 .formulario-rejilla .campo-caja input,
 .formulario-rejilla .campo-caja select { width: 100%; }
+.formulario-rejilla .campo-caja input[type="checkbox"],
+.formulario-rejilla .campo-caja input[type="radio"] { width: auto; }
 .campo-color { display: flex; align-items: center; gap: 8px; }
 .campo-color > .campo-color-selector {
   flex: 0 0 46px;
@@ -6125,3 +6127,18 @@ body.densidad-compacta .table td { padding-top: 6px; padding-bottom: 6px; }
   .registro { padding: var(--e4); }
   .registro-rejilla { grid-template-columns: 1fr; }
 }
+
+
+/* Iconos que usan los formularios y que no traía la hoja del paquete de iconos. */
+.mif-user:before { content: "\ea11"; }
+.mif-envelope:before { content: "\e615"; }
+.mif-id-card:before { content: "\e905"; }
+.mif-shield:before { content: "\e618"; }
+.mif-cloud-done:before { content: "\ea69"; }
+.mif-checkmark-circle:before { content: "\e9ab"; }
+
+/* Los permisos de la aplicación son una lista de casillas, no barras anchas. */
+.campo-caja-ancho { grid-column: 1 / -1; }
+#id_roles { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+#id_roles > div { min-width: 170px; }
+#id_roles label { display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--tinta); }

@@ -458,8 +458,38 @@ def mi_tienda(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def usuarios_tienda(request: HttpRequest) -> HttpResponse:
-    """Los usuarios de la tienda del administrador, con su rol y su estado."""
+    """Los usuarios de la tienda, con su alta y edición en la misma ventana."""
     tienda = _tienda_administrada(request)
+    persona = None
+    abrir_modal = False
+
+    if request.method == "POST":
+        usuario_id = (request.POST.get("usuario_id") or "").strip()
+        if usuario_id:
+            membresia = get_object_or_404(
+                MiembroTienda.objects.select_related("usuario"),
+                tienda=tienda,
+                usuario_id=usuario_id,
+            )
+            persona = membresia.usuario
+        formulario_usuario = FormularioUsuarioTienda(
+            request.POST,
+            tienda=tienda,
+            persona=persona,
+            instance=persona,
+        )
+        if formulario_usuario.is_valid():
+            guardada = formulario_usuario.save()
+            messages.success(
+                request, f"Usuario «{guardada.username}» guardado en {tienda.nombre}."
+            )
+            return redirect("multitienda:usuarios_tienda")
+        messages.error(request, "Revise lo que está marcado en rojo.")
+        abrir_modal = True
+    else:
+        formulario_usuario = FormularioUsuarioTienda(tienda=tienda)
+        abrir_modal = request.GET.get("nuevo") == "1"
+
     lista = (
         MiembroTienda.objects.filter(tienda=tienda)
         .select_related("usuario")
@@ -473,6 +503,9 @@ def usuarios_tienda(request: HttpRequest) -> HttpResponse:
             **marco(request),
             "tienda": tienda,
             "miembros": lista,
+            "formulario_usuario": formulario_usuario,
+            "usuario_editado": persona,
+            "abrir_modal_usuario": abrir_modal,
             "titulo_seccion": f"Usuarios de {tienda.nombre}",
         },
     )
