@@ -55,7 +55,7 @@ class PruebasDeTiendas(TestCase):
             },
         )
         tienda = Tienda.objects.get(slug="compuventas")
-        self.assertRedirects(respuesta, f"/wadmin/multitienda/tiendas/{tienda.pk}/")
+        self.assertRedirects(respuesta, f"/panel_usuario/multitienda/tiendas/{tienda.pk}/")
         self.assertIsNotNone(tienda.administrador)
         self.assertEqual(tienda.administrador.username, "admin_compuventas")
         self.assertTrue(tienda.administrador.check_password("Clave-Segura-2026!"))
@@ -91,7 +91,7 @@ class PruebasDeTiendas(TestCase):
     def test_una_tienda_no_puede_usar_una_direccion_reservada(self):
         from django.core.exceptions import ValidationError
 
-        tienda = Tienda(nombre="Admin", slug="wadmin")
+        tienda = Tienda(nombre="Admin", slug="panel_usuario")
         with self.assertRaises(ValidationError):
             tienda.full_clean()
 

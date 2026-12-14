@@ -2,10 +2,10 @@
 
 Dos puertas:
 
-* **Control de la plataforma** (``/wadmin/multitienda/``): el dueño ve todas las
+* **Control de la plataforma** (``/panel_usuario/multitienda/``): el dueño ve todas las
   tiendas, todos los movimientos y la ganancia que deja cada venta; fija el
   porcentaje general y el de cada tienda.
-* **Mi tienda** (``/wadmin/mi-tienda/``): el administrador de una tienda crea y
+* **Mi tienda** (``/panel_usuario/mi-tienda/``): el administrador de una tienda crea y
   edita sus usuarios y ve el movimiento de su propio negocio.
 """
 

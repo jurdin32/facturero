@@ -1,6 +1,6 @@
 """Las direcciones de la trastienda: lo que se administra desde la aplicación.
 
-Vive detrás de ``/wadmin/tienda/``, con sesión y con los permisos de la tienda.
+Vive detrás de ``/panel_usuario/tienda/``, con sesión y con los permisos de la tienda.
 """
 
 from __future__ import annotations

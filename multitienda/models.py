@@ -24,7 +24,7 @@ __all__ = ["Tienda", "MiembroTienda", "MovimientoMonetario", "SLUGS_RESERVADOS"]
 #: Primeros segmentos que no pueden ser el de una tienda: son de la aplicación, de
 #: los estáticos o de la administración.
 SLUGS_RESERVADOS = {
-    "wadmin",
+    "panel_usuario",
     "admin",
     "static",
     "media",

@@ -139,7 +139,7 @@ def enlace_viejo(request: HttpRequest, resto: str = "") -> HttpResponse:
     primero = limpio.split("/")[0]
     destino = "/" + limpio
     if primero in DE_LA_TRASTIENDA:
-        destino = "/wadmin/tienda/" + limpio
+        destino = "/panel_usuario/tienda/" + limpio
     return redirect(destino, permanent=True)
 
 

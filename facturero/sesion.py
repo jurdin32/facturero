@@ -30,16 +30,16 @@ BLOQUEADA = "bloqueada"
 
 #: La aplicación vive detrás de esta ruta; lo demás —la tienda— es público y no se
 #: bloquea nunca.
-PRIVADO = "/wadmin/"
+PRIVADO = "/panel_usuario/"
 
 #: Rutas que se atienden aunque la pantalla esté bloqueada (si no, no habría forma
 #: de desbloquear ni de cargar la propia pantalla).
 EXENTAS = (
-    "/wadmin/entrar/",
-    "/wadmin/salir/",
-    "/wadmin/bloquear/",
-    "/wadmin/desbloquear/",
-    "/wadmin/admin/jsi18n/",
+    "/panel_usuario/entrar/",
+    "/panel_usuario/salir/",
+    "/panel_usuario/bloquear/",
+    "/panel_usuario/desbloquear/",
+    "/panel_usuario/admin/jsi18n/",
     "/static/",
     "/media/",
     "/favicon.ico",

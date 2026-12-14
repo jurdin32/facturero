@@ -1,4 +1,4 @@
-"""Las direcciones de la aplicación: todo lo que va detrás de ``/wadmin/``.
+"""Las direcciones de la aplicación: todo lo que va detrás de ``/panel_usuario/``.
 
 La tienda pública queda fuera, en la raíz. Aquí está el día a día —facturar,
 catálogos, inventario, contabilidad, caja—, la trastienda de la tienda, la

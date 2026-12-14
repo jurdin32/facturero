@@ -445,7 +445,7 @@ class AsistenteTests(TestCase):
 
         self.assertIn("En uso", texto)
         self.assertIn("Está viendo", texto)  # la que se usa es la de pruebas
-        self.assertIn(f"/wadmin/configuracion/sri/{nueva.pk}/usar/", texto)
+        self.assertIn(f"/panel_usuario/configuracion/sri/{nueva.pk}/usar/", texto)
 
     def test_el_menu_lleva_al_asistente(self):
         respuesta = self.client.get(reverse("facturacion:tablero"))

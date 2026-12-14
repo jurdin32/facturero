@@ -677,7 +677,7 @@ class PruebasDelLogoDeLaEmpresa(TestCase):
 
 
 class PruebasDeLasDirecciones(TestCase):
-    """La tienda en la raíz y lo de la empresa detrás de ``/wadmin/``."""
+    """La tienda en la raíz y lo de la empresa detrás de ``/panel_usuario/``."""
 
     def test_la_tienda_esta_en_la_raiz(self):
         respuesta = self.client.get("/")
@@ -685,11 +685,11 @@ class PruebasDeLasDirecciones(TestCase):
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, "Tienda en línea")
 
-    def test_la_trastienda_queda_detras_de_wadmin(self):
-        self.assertEqual(reverse("gestion_tienda:pedidos"), "/wadmin/tienda/pedidos/")
-        self.assertEqual(reverse("gestion_tienda:categorias"), "/wadmin/tienda/categorias/")
-        self.assertEqual(reverse("facturacion:facturas"), "/wadmin/facturas/")
-        self.assertEqual(reverse("entrar"), "/wadmin/entrar/")
+    def test_la_trastienda_queda_detras_de_panel_usuario(self):
+        self.assertEqual(reverse("gestion_tienda:pedidos"), "/panel_usuario/tienda/pedidos/")
+        self.assertEqual(reverse("gestion_tienda:categorias"), "/panel_usuario/tienda/categorias/")
+        self.assertEqual(reverse("facturacion:facturas"), "/panel_usuario/facturas/")
+        self.assertEqual(reverse("entrar"), "/panel_usuario/entrar/")
 
     def test_las_direcciones_de_antes_llevan_a_su_sitio(self):
         """Los enlaces repartidos cuando la tienda vivía en ``/tienda/``."""
@@ -702,13 +702,13 @@ class PruebasDeLasDirecciones(TestCase):
         respuesta = self.client.get("/tienda/pedidos/")
 
         self.assertEqual(respuesta.status_code, 301)
-        self.assertEqual(respuesta["Location"], "/wadmin/tienda/pedidos/")
+        self.assertEqual(respuesta["Location"], "/panel_usuario/tienda/pedidos/")
 
     def test_la_pantalla_de_entrar_de_antes(self):
         respuesta = self.client.get("/entrar/")
 
         self.assertEqual(respuesta.status_code, 301)
-        self.assertEqual(respuesta["Location"], "/wadmin/entrar/")
+        self.assertEqual(respuesta["Location"], "/panel_usuario/entrar/")
 
 
 class PruebasDeLaTiendaPublica(TestCase):
@@ -884,45 +884,45 @@ class PruebasDeLosPedidos(TestCase):
 
     def test_sin_sesion_no_se_entra(self):
         self.client.logout()
-        respuesta = self.client.get("/wadmin/tienda/pedidos/")
+        respuesta = self.client.get("/panel_usuario/tienda/pedidos/")
         self.assertEqual(respuesta.status_code, 302)
-        self.assertIn("/wadmin/entrar/", respuesta["Location"])
+        self.assertIn("/panel_usuario/entrar/", respuesta["Location"])
 
     def test_la_lista_y_el_detalle_cargan(self):
-        lista = self.client.get("/wadmin/tienda/pedidos/")
-        detalle = self.client.get(f"/wadmin/tienda/pedidos/{self.pedido.pk}/")
+        lista = self.client.get("/panel_usuario/tienda/pedidos/")
+        detalle = self.client.get(f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/")
         self.assertEqual(lista.status_code, 200)
         self.assertEqual(detalle.status_code, 200)
         self.assertContains(lista, self.pedido.numero)
 
     def test_facturar_arma_la_factura_con_sus_lineas(self):
-        respuesta = self.client.post(f"/wadmin/tienda/pedidos/{self.pedido.pk}/facturar/")
+        respuesta = self.client.post(f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/facturar/")
 
         self.pedido.refresh_from_db()
         self.assertIsNotNone(self.pedido.factura_id)
         factura = self.pedido.factura
         self.assertEqual(respuesta.status_code, 302)
-        self.assertEqual(respuesta["Location"], f"/wadmin/facturar/{factura.pk}/")
+        self.assertEqual(respuesta["Location"], f"/panel_usuario/facturar/{factura.pk}/")
         self.assertEqual(factura.detalles.count(), 1)
         self.assertEqual(factura.receptor, self.pedido.cliente)
         self.assertEqual(factura.detalles.first().precio_unitario, Decimal("10.00"))
         self.assertIn(self.pedido.numero, factura.observaciones)
 
     def test_facturar_dos_veces_no_duplica(self):
-        self.client.post(f"/wadmin/tienda/pedidos/{self.pedido.pk}/facturar/")
-        self.client.post(f"/wadmin/tienda/pedidos/{self.pedido.pk}/facturar/")
+        self.client.post(f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/facturar/")
+        self.client.post(f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/facturar/")
         self.assertEqual(Factura.objects.count(), 1)
         self.assertEqual(Pedido.objects.get(pk=self.pedido.pk).factura.detalles.count(), 1)
 
     def test_un_pedido_anulado_no_se_factura(self):
         self.pedido.anulado = True
         self.pedido.save()
-        self.client.post(f"/wadmin/tienda/pedidos/{self.pedido.pk}/facturar/")
+        self.client.post(f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/facturar/")
         self.pedido.refresh_from_db()
         self.assertIsNone(self.pedido.factura_id)
 
     def test_se_puede_anular_mientras_no_tenga_factura(self):
-        respuesta = self.client.post(f"/wadmin/tienda/pedidos/{self.pedido.pk}/anular/")
+        respuesta = self.client.post(f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/anular/")
         self.assertEqual(respuesta.status_code, 302)
         self.pedido.refresh_from_db()
         self.assertTrue(self.pedido.anulado)
@@ -932,7 +932,7 @@ class PruebasDeLosPedidos(TestCase):
 
         opcion = Opcion.objects.get(clave="pedidos")
         self.assertTrue(opcion.en_menu)
-        self.assertEqual(opcion.url, "/wadmin/tienda/pedidos/")
+        self.assertEqual(opcion.url, "/panel_usuario/tienda/pedidos/")
         # La tienda tiene su apartado, después de Catálogo.
         self.assertEqual(opcion.grupo, "Tienda")
         self.assertGreater(opcion.categoria.orden, 40)   # Catálogo
@@ -948,23 +948,23 @@ class PruebasDeLasCategorias(TestCase):
 
     def test_sin_sesion_no_se_entra(self):
         self.client.logout()
-        respuesta = self.client.get("/wadmin/tienda/categorias/")
+        respuesta = self.client.get("/panel_usuario/tienda/categorias/")
         self.assertEqual(respuesta.status_code, 302)
-        self.assertIn("/wadmin/entrar/", respuesta["Location"])
+        self.assertIn("/panel_usuario/entrar/", respuesta["Location"])
 
     def test_la_pantalla_lista_las_categorias(self):
         Categoria.objects.create(nombre="Ropa")
-        respuesta = self.client.get("/wadmin/tienda/categorias/")
+        respuesta = self.client.get("/panel_usuario/tienda/categorias/")
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, "Ropa")
 
     def test_se_crea_una_categoria(self):
         respuesta = self.client.post(
-            "/wadmin/tienda/categorias/nueva/",
+            "/panel_usuario/tienda/categorias/nueva/",
             {"nombre": "Ropa de niño", "padre": "", "descripcion": "", "orden": "0",
              "activa": "on", "slug": ""},
         )
-        self.assertRedirects(respuesta, "/wadmin/tienda/categorias/")
+        self.assertRedirects(respuesta, "/panel_usuario/tienda/categorias/")
         categoria = Categoria.objects.get()
         self.assertEqual(categoria.nombre, "Ropa de niño")
         self.assertEqual(categoria.slug, "ropa-de-nino")
@@ -975,7 +975,7 @@ class PruebasDeLasCategorias(TestCase):
         camisetas = Categoria.objects.create(nombre="Camisetas", padre=ropa)
 
         respuesta = self.client.post(
-            f"/wadmin/tienda/categorias/{ropa.pk}/",
+            f"/panel_usuario/tienda/categorias/{ropa.pk}/",
             {"nombre": "Ropa", "padre": camisetas.pk, "descripcion": "", "orden": "0",
              "activa": "on", "slug": ropa.slug},
         )
@@ -990,7 +990,7 @@ class PruebasDeLasCategorias(TestCase):
 
         opcion = Opcion.objects.get(clave="categorias_tienda")
         self.assertEqual(opcion.grupo, "Tienda")
-        self.assertEqual(opcion.url, "/wadmin/tienda/categorias/")
+        self.assertEqual(opcion.url, "/panel_usuario/tienda/categorias/")
         self.assertLess(opcion.orden, Opcion.objects.get(clave="pedidos").orden)
 
 
@@ -1205,9 +1205,9 @@ class PruebasDeLasPreguntas(TestCase):
         self.gente = User.objects.get(username="quien-lleva-la-tienda")
 
     def test_sin_sesion_no_se_entra_a_la_pantalla(self):
-        respuesta = self.client.get("/wadmin/tienda/preguntas/")
+        respuesta = self.client.get("/panel_usuario/tienda/preguntas/")
         self.assertEqual(respuesta.status_code, 302)
-        self.assertIn("/wadmin/entrar/", respuesta["Location"])
+        self.assertIn("/panel_usuario/entrar/", respuesta["Location"])
 
     def test_cualquiera_deja_una_pregunta(self):
         respuesta = self.client.post(
@@ -1257,9 +1257,9 @@ class PruebasDeLasPreguntas(TestCase):
         )
         self.client.force_login(self.gente)
         respuesta = self.client.post(
-            f"/wadmin/tienda/preguntas/{pregunta.pk}/responder/", {"respuesta": "Sí, el lunes."}
+            f"/panel_usuario/tienda/preguntas/{pregunta.pk}/responder/", {"respuesta": "Sí, el lunes."}
         )
-        self.assertRedirects(respuesta, "/wadmin/tienda/preguntas/")
+        self.assertRedirects(respuesta, "/panel_usuario/tienda/preguntas/")
         pregunta.refresh_from_db()
         self.assertTrue(pregunta.contestada)
         self.assertEqual(pregunta.respondida_por, self.gente)
@@ -1271,7 +1271,7 @@ class PruebasDeLasPreguntas(TestCase):
             respuesta="Sí, llega.",
         )
         self.client.force_login(self.gente)
-        self.client.post(f"/wadmin/tienda/preguntas/{pregunta.pk}/responder/", {"respuesta": "  "})
+        self.client.post(f"/panel_usuario/tienda/preguntas/{pregunta.pk}/responder/", {"respuesta": "  "})
         pregunta.refresh_from_db()
         self.assertEqual(pregunta.respuesta, "Sí, llega.")
 
@@ -1280,17 +1280,17 @@ class PruebasDeLasPreguntas(TestCase):
             producto=self.producto, nombre="Ana", texto="¿Llega?", respuesta="Sí"
         )
         self.client.force_login(self.gente)
-        self.client.post(f"/wadmin/tienda/preguntas/{pregunta.pk}/publicar/")
+        self.client.post(f"/panel_usuario/tienda/preguntas/{pregunta.pk}/publicar/")
         pregunta.refresh_from_db()
         self.assertFalse(pregunta.publicada)
-        self.client.post(f"/wadmin/tienda/preguntas/{pregunta.pk}/publicar/")
+        self.client.post(f"/panel_usuario/tienda/preguntas/{pregunta.pk}/publicar/")
         pregunta.refresh_from_db()
         self.assertTrue(pregunta.publicada)
 
     def test_la_pantalla_cuenta_las_que_faltan(self):
         Pregunta.objects.create(producto=self.producto, nombre="Ana", texto="Una")
         self.client.force_login(self.gente)
-        respuesta = self.client.get("/wadmin/tienda/preguntas/")
+        respuesta = self.client.get("/panel_usuario/tienda/preguntas/")
         self.assertEqual(respuesta.context["sin_responder"], 1)
 
     def test_las_opciones_del_menu_tienen_su_orden(self):
@@ -1299,8 +1299,8 @@ class PruebasDeLasPreguntas(TestCase):
         preguntas = Opcion.objects.get(clave="preguntas_tienda")
         resenas = Opcion.objects.get(clave="resenas_tienda")
         self.assertEqual(preguntas.grupo, "Tienda")
-        self.assertEqual(preguntas.url, "/wadmin/tienda/preguntas/")
-        self.assertEqual(resenas.url, "/wadmin/tienda/resenas/")
+        self.assertEqual(preguntas.url, "/panel_usuario/tienda/preguntas/")
+        self.assertEqual(resenas.url, "/panel_usuario/tienda/resenas/")
         self.assertLess(Opcion.objects.get(clave="pedidos").orden, preguntas.orden)
         self.assertLess(preguntas.orden, resenas.orden)
 
@@ -1387,11 +1387,11 @@ class PruebasDeLasResenas(TestCase):
         )
         self.client.force_login(self.gente)
 
-        self.client.post(f"/wadmin/tienda/resenas/{resena.pk}/moderar/", {"accion": "aprobar"})
+        self.client.post(f"/panel_usuario/tienda/resenas/{resena.pk}/moderar/", {"accion": "aprobar"})
         resena.refresh_from_db()
         self.assertTrue(resena.aprobada)
 
-        self.client.post(f"/wadmin/tienda/resenas/{resena.pk}/moderar/", {"accion": "retirar"})
+        self.client.post(f"/panel_usuario/tienda/resenas/{resena.pk}/moderar/", {"accion": "retirar"})
         resena.refresh_from_db()
         self.assertFalse(resena.aprobada)
 
@@ -1400,7 +1400,7 @@ class PruebasDeLasResenas(TestCase):
             producto=self.producto, nombre="Ana", calificacion=5, comentario="Bueno"
         )
         self.client.force_login(self.gente)
-        respuesta = self.client.get("/wadmin/tienda/resenas/")
+        respuesta = self.client.get("/panel_usuario/tienda/resenas/")
         self.assertEqual(respuesta.context["pendientes"], 1)
         self.assertEqual(respuesta.context["cuantas"], 1)
 
@@ -1459,18 +1459,18 @@ class PruebasDelEditorDeLaDescripcion(TestCase):
 
     def test_el_campo_lleva_la_marca_del_editor(self):
         producto = crear_producto()
-        respuesta = self.client.get(f"/wadmin/catalogos/productos/{producto.pk}/")
+        respuesta = self.client.get(f"/panel_usuario/catalogos/productos/{producto.pk}/")
         self.assertContains(respuesta, "data-editor-rico")
         self.assertContains(respuesta, "contenteditable=\"true\"")
 
     def test_la_pantalla_carga_el_guion_del_editor(self):
         producto = crear_producto()
-        respuesta = self.client.get(f"/wadmin/catalogos/productos/{producto.pk}/")
+        respuesta = self.client.get(f"/panel_usuario/catalogos/productos/{producto.pk}/")
         self.assertContains(respuesta, "js/editor_rico.js")
 
     def test_la_barra_de_la_tabla_trae_unir_y_dividir(self):
         producto = crear_producto()
-        respuesta = self.client.get(f"/wadmin/catalogos/productos/{producto.pk}/")
+        respuesta = self.client.get(f"/panel_usuario/catalogos/productos/{producto.pk}/")
 
         self.assertContains(respuesta, 'data-tabla="unir"')
         self.assertContains(respuesta, 'data-tabla="dividir"')
@@ -1502,7 +1502,7 @@ class PruebasDeLasFotos(TestCase):
         self.producto = crear_producto()
 
     def test_la_pantalla_trae_la_zona_de_soltar(self):
-        respuesta = self.client.get(f"/wadmin/catalogos/productos/{self.producto.pk}/")
+        respuesta = self.client.get(f"/panel_usuario/catalogos/productos/{self.producto.pk}/")
 
         self.assertContains(respuesta, "data-fotos")
         self.assertContains(respuesta, "Arrastre las fotos o los videos aquí")
@@ -1528,12 +1528,12 @@ class PruebasDeLasFotos(TestCase):
         self.assertNotContains(respuesta, "Sin foto")
 
     def test_la_pantalla_carga_el_guion_de_las_fotos(self):
-        respuesta = self.client.get(f"/wadmin/catalogos/productos/{self.producto.pk}/")
+        respuesta = self.client.get(f"/panel_usuario/catalogos/productos/{self.producto.pk}/")
 
         self.assertContains(respuesta, "js/fotos_producto.js")
 
     def test_sin_javascript_sigue_estando_el_campo_de_archivo(self):
-        respuesta = self.client.get(f"/wadmin/catalogos/productos/{self.producto.pk}/")
+        respuesta = self.client.get(f"/panel_usuario/catalogos/productos/{self.producto.pk}/")
 
         # El input del formset no se toca: solo se esconde con JavaScript.
         self.assertContains(respuesta, 'type="file"')
@@ -1569,7 +1569,7 @@ class PruebasDeLasFotos(TestCase):
             ),
         }
 
-        self.client.post(f"/wadmin/catalogos/productos/{self.producto.pk}/", datos)
+        self.client.post(f"/panel_usuario/catalogos/productos/{self.producto.pk}/", datos)
 
         foto = ImagenProducto.objects.get(producto=self.producto)
         self.assertEqual(foto.alt, "De frente")

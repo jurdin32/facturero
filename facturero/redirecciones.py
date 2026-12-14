@@ -1,6 +1,6 @@
-"""Las direcciones de antes de la mudanza a ``/wadmin/``.
+"""Las direcciones de antes de la mudanza a ``/panel_usuario/``.
 
-La aplicación se movió detrás de ``/wadmin/`` para dejar la raíz a la tienda. Los
+La aplicación se movió detrás de ``/panel_usuario/`` para dejar la raíz a la tienda. Los
 marcadores y los enlaces que ya se habían repartido se quedaron con la dirección
 vieja, y sin esto dan un 404: aquí se mandan a su sitio con un 301.
 """
@@ -14,7 +14,7 @@ from django.shortcuts import redirect
 
 __all__ = ["al_admin", "al_privado"]
 
-#: Lo que ahora cuelga de ``/wadmin/`` y antes estaba en la raíz.
+#: Lo que ahora cuelga de ``/panel_usuario/`` y antes estaba en la raíz.
 PRIVADOS = (
     "admin",
     "facturas",
@@ -37,12 +37,12 @@ def _con_la_cadena(request: HttpRequest, destino: str) -> str:
 
 
 def al_admin(request: HttpRequest, resto: str = "") -> HttpResponse:
-    """El admin de Django, que ahora vive en ``/wadmin/admin/``."""
-    return redirect(_con_la_cadena(request, "/wadmin/admin/" + resto), permanent=True)
+    """El admin de Django, que ahora vive en ``/panel_usuario/admin/``."""
+    return redirect(_con_la_cadena(request, "/panel_usuario/admin/" + resto), permanent=True)
 
 
 def al_privado(request: HttpRequest, resto: str = "") -> HttpResponse:
-    """Cualquier pantalla de la aplicación, que ahora vive detrás de ``/wadmin/``."""
+    """Cualquier pantalla de la aplicación, que ahora vive detrás de ``/panel_usuario/``."""
     camino = request.path
-    destino = "/wadmin" + camino
+    destino = "/panel_usuario" + camino
     return redirect(_con_la_cadena(request, destino), permanent=True)

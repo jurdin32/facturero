@@ -27,7 +27,7 @@ Está hecho con **Django 6** y se apoya en dos paquetes de la casa:
 - **Catálogo e inventario**: clientes, productos y servicios, conductores, vehículos,
   existencias y kardex.
 - **Tienda en línea**: el catálogo público en la raíz del dominio —lo privado vive
-  detrás de `/wadmin/`— con buscador, ofertas,
+  detrás de `/panel_usuario/`— con buscador, ofertas,
   listados con filtros, lo más vendido y una ficha por producto —galería, precio con
   IVA, características, opiniones con estrellas y «Comprar ahora»—, carrito en la
   sesión y pedidos sin crear cuenta, con **seguimiento por número y correo**. Desde la
