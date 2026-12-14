@@ -18,6 +18,11 @@ urlpatterns = [
     path("c/<slug:slug>/", views.categoria, name="categoria"),
     path("p/<slug:slug>/", views.producto, name="producto"),
     path("p/<slug:slug>/preguntar/", views.preguntar, name="preguntar"),
+    path(
+        "p/<slug:slug>/pregunta/<int:pk>/responder/",
+        views.responder_pregunta,
+        name="responder_pregunta",
+    ),
     path("p/<slug:slug>/resenar/", views.resenar, name="resenar"),
     path("seguimiento/", views.seguimiento, name="seguimiento"),
     path("buscar/", views.buscar, name="buscar"),
@@ -28,6 +33,11 @@ urlpatterns = [
     path("carrito/linea/", views.linea_carrito, name="linea_carrito"),
     path("confirmar/", views.confirmar, name="confirmar"),
     path("gracias/<uuid:referencia>/", views.gracias, name="gracias"),
+    path("cuenta/", views.cuenta, name="cuenta"),
+    path("cuenta/entrar/", views.entrar, name="entrar"),
+    path("cuenta/registro/", views.registrar, name="registrar"),
+    path("cuenta/clave/", views.cambiar_clave, name="cambiar_clave"),
+    path("cuenta/salir/", views.salir, name="salir"),
 ]
 
 # La misma vitrina bajo la dirección propia de cada tienda: /<slug>/...
@@ -39,6 +49,11 @@ urlpatterns += [
         "<slug:tienda_slug>/p/<slug:slug>/preguntar/",
         views.preguntar,
         name="preguntar_tienda",
+    ),
+    path(
+        "<slug:tienda_slug>/p/<slug:slug>/pregunta/<int:pk>/responder/",
+        views.responder_pregunta,
+        name="responder_pregunta_tienda",
     ),
     path(
         "<slug:tienda_slug>/p/<slug:slug>/resenar/",
@@ -66,4 +81,9 @@ urlpatterns += [
         views.gracias,
         name="gracias_tienda",
     ),
+    path("<slug:tienda_slug>/cuenta/", views.cuenta, name="cuenta_tienda"),
+    path("<slug:tienda_slug>/cuenta/entrar/", views.entrar, name="entrar_tienda"),
+    path("<slug:tienda_slug>/cuenta/registro/", views.registrar, name="registrar_tienda"),
+    path("<slug:tienda_slug>/cuenta/clave/", views.cambiar_clave, name="cambiar_clave_tienda"),
+    path("<slug:tienda_slug>/cuenta/salir/", views.salir, name="salir_tienda"),
 ]

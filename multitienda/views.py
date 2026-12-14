@@ -86,6 +86,21 @@ def _exigir_control(request: HttpRequest) -> None:
         raise PermissionDenied("Esta pantalla es del control de la plataforma.")
 
 
+def _sin_tienda_de_control(request: HttpRequest) -> bool:
+    """El superadministrador sin tienda que entra por una pantalla de tienda."""
+    return puede_controlar(request.user) and tienda_de_usuario(request.user) is None
+
+
+def _volver_al_control(request: HttpRequest) -> Optional[HttpResponse]:
+    if not _sin_tienda_de_control(request):
+        return None
+    messages.info(
+        request,
+        "Como superadministrador, gestione las tiendas desde Control monetario.",
+    )
+    return redirect("multitienda:control")
+
+
 def _tienda_administrada(request: HttpRequest) -> Tienda:
     if not request.user.is_authenticated:
         raise PermissionDenied("Inicie sesión para entrar a su tienda.")
@@ -434,6 +449,9 @@ def tienda_detalle(request: HttpRequest, pk: int) -> HttpResponse:
 @login_required
 def mi_tienda(request: HttpRequest) -> HttpResponse:
     """Lo que ve el administrador de una tienda: su vitrina, sus usuarios y su dinero."""
+    redireccion = _volver_al_control(request)
+    if redireccion is not None:
+        return redireccion
     tienda = _tienda_administrada(request)
     filtro, periodos = _periodo(request)
     movs = list(
@@ -459,6 +477,9 @@ def mi_tienda(request: HttpRequest) -> HttpResponse:
 @login_required
 def usuarios_tienda(request: HttpRequest) -> HttpResponse:
     """Los usuarios de la tienda, con su alta y edición en la misma ventana."""
+    redireccion = _volver_al_control(request)
+    if redireccion is not None:
+        return redireccion
     tienda = _tienda_administrada(request)
     persona = None
     abrir_modal = False
@@ -514,6 +535,9 @@ def usuarios_tienda(request: HttpRequest) -> HttpResponse:
 @login_required
 def usuario_tienda_form(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
     """Crea o corrige un usuario de la tienda; nunca toca cuentas de otra tienda."""
+    redireccion = _volver_al_control(request)
+    if redireccion is not None:
+        return redireccion
     tienda = _tienda_administrada(request)
     persona = None
     if pk is not None:
@@ -552,6 +576,9 @@ def usuario_tienda_form(request: HttpRequest, pk: Optional[int] = None) -> HttpR
 @login_required
 def movimientos_tienda(request: HttpRequest) -> HttpResponse:
     """El dinero de la propia tienda, solo para leer."""
+    redireccion = _volver_al_control(request)
+    if redireccion is not None:
+        return redireccion
     tienda = _tienda_administrada(request)
     filtro, periodos = _periodo(request)
     lista = list(
@@ -710,6 +737,9 @@ def registro_tienda(request: HttpRequest, token: Any) -> HttpResponse:
 @login_required
 def mi_tienda_config(request: HttpRequest) -> HttpResponse:
     """Configuración de la vitrina de la propia tienda, por su administrador."""
+    redireccion = _volver_al_control(request)
+    if redireccion is not None:
+        return redireccion
     tienda = _tienda_administrada(request)
     if request.method == "POST":
         formulario = FormularioConfiguracionTienda(request.POST, instance=tienda)

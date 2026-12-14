@@ -110,8 +110,7 @@ class PruebasDeTiendas(TestCase):
         tienda = self._crear_tienda()
         productotienda = ProductoTienda.objects.create(
             codigo_principal="P-100",
-            descripcion="Laptop",
-            titulo="Laptop 14",
+            descripcion="Laptop 14",
             tienda=tienda,
             publicado=True,
             precio_web=Decimal("500.00"),
@@ -300,8 +299,25 @@ class PruebasDeTiendas(TestCase):
         )
 
     def test_las_opciones_de_la_plataforma_estan_en_el_menu(self):
-        for clave in ("control_monetario", "tiendas", "mi_tienda", "usuarios_tienda"):
+        for clave in (
+            "control_monetario",
+            "tiendas",
+            "mi_tienda",
+            "usuarios_tienda",
+        ):
             self.assertTrue(Opcion.objects.filter(clave=clave, activo=True, en_menu=True).exists())
+
+    def test_el_dueno_genera_enlaces_desde_tiendas_sin_una_opcion_duplicada(self):
+        self.assertFalse(Opcion.objects.filter(clave="enlaces_registro").exists())
+        menu = self.client.get("/panel_usuario/contabilidad/")
+        self.assertNotContains(menu, "Enlaces de registro")
+        self.assertContains(menu, "/panel_usuario/multitienda/tiendas/")
+        control = self.client.get(reverse("multitienda:control"))
+        self.assertNotContains(control, "Enlaces de registro")
+        self.assertContains(control, reverse("multitienda:tiendas"))
+        tiendas = self.client.get(reverse("multitienda:tiendas"))
+        self.assertContains(tiendas, "Generar enlace")
+        self.assertContains(tiendas, reverse("multitienda:invitacion_nueva"))
 
 
     def test_una_tienda_creada_por_el_superadmin_carga_los_datos_del_sri(self):
@@ -484,6 +500,12 @@ class PruebasDeLaReputacion(TestCase):
         self.assertContains(respuesta, "Reputación de la tienda")
         self.assertContains(respuesta, "Muy buena")
 
+    def test_la_vitrina_muestra_la_tienda_nueva_con_su_nombre(self):
+        respuesta = self.client.get(f"/{self.tienda.slug}/")
+        self.assertContains(respuesta, "Compuventas")
+        self.assertContains(respuesta, "Sin reseñas todavía")
+        self.assertContains(respuesta, "☆☆☆☆☆")
+
     def test_la_vitrina_respeta_el_minimo_de_resenas(self):
         self._resena(5)
         anterior = ajustes.entero("reputacion_minimo_resenas", 1)
@@ -623,6 +645,9 @@ class PruebasDeEnlacesDeRegistro(TestCase):
             Permiso.objects.filter(rol=rol, opcion="control_monetario").exists()
         )
         self.assertFalse(Permiso.objects.filter(rol=rol, opcion="tiendas").exists())
+        self.assertFalse(
+            Permiso.objects.filter(rol=rol, opcion="enlaces_registro").exists()
+        )
 
         self.client.force_login(admin)
         self.assertEqual(
@@ -634,6 +659,12 @@ class PruebasDeEnlacesDeRegistro(TestCase):
         self.assertEqual(
             self.client.get(reverse("multitienda:tienda_nueva")).status_code, 403
         )
+        self.assertEqual(
+            self.client.get(reverse("multitienda:invitacion_nueva")).status_code, 403
+        )
+        menu = self.client.get(reverse("multitienda:mi_tienda")).content.decode()
+        self.assertNotIn("Enlaces de registro", menu)
+        self.assertNotIn("/panel_usuario/multitienda/tiendas/#enlaces-registro", menu)
         self.assertEqual(
             self.client.get(reverse("multitienda:mi_tienda")).status_code, 200
         )
@@ -708,6 +739,40 @@ class PruebasDeEnlacesDeRegistro(TestCase):
         self.assertEqual(tienda.color_primario, "#ff5500")
         pagina = self.client.get(reverse("multitienda:mi_tienda_config"))
         self.assertContains(pagina, 'value="#ff5500"')
+
+    def test_el_superadmin_no_entra_a_mi_tienda_y_se_le_lleva_al_control(self):
+        respuesta = self.client.get(reverse("multitienda:mi_tienda"))
+        self.assertRedirects(respuesta, reverse("multitienda:control"))
+        menu = self.client.get(reverse("multitienda:control")).content.decode()
+        self.assertNotIn("/panel_usuario/multitienda/mi-tienda/", menu)
+
+    def test_el_superadmin_al_entrar_va_al_control_monetario(self):
+        self.client.logout()
+        respuesta = self.client.post(
+            reverse("entrar"),
+            {"username": self.dueno.username, "password": "clave-de-pruebas"},
+        )
+        self.assertRedirects(respuesta, reverse("multitienda:control"))
+
+    def test_el_color_de_la_tienda_se_aplica_en_su_vitrina_y_en_el_panel(self):
+        tienda = Tienda.objects.create(
+            nombre="Compuventas",
+            slug="compuventas",
+            color_primario="#ff5500",
+        )
+        admin = get_user_model().objects.create_user("admin-color", password="x")
+        tienda.administrador = admin
+        tienda.save()
+
+        vitrina = self.client.get(f"/{tienda.slug}/")
+        self.assertContains(vitrina, "--marca: #ff5500;")
+        self.assertContains(vitrina, "--marca-tinte: #ffeee6;")
+
+        self.client.force_login(admin)
+        panel = self.client.get("/panel_usuario/catalogos/productos/")
+        self.assertContains(panel, "--marca: #ff5500;")
+        self.assertContains(panel, "--marca-tinte: #ffeee6;")
+        self.assertContains(panel, "--marca-osc: #d14600;")
 
     def test_la_tienda_nueva_carga_su_sri_y_no_ve_el_de_otra(self):
         from configuracion.models import EmisorDeTienda

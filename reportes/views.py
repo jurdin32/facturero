@@ -24,6 +24,7 @@ from conta_ec.django.models import Cuenta
 from factec.django import conf
 
 from facturero.marco import marco
+from multitienda.tenencia import tienda_de_trabajo
 
 from . import catalogo, manual, salidas
 from .periodos import PERIODOS, Filtro, resolver
@@ -108,7 +109,7 @@ def indice(request: HttpRequest) -> HttpResponse:
             "cuantos_totales": sum(len(reportes) for _grupo, reportes in todos),
             "cuantos_grupos": len([g for g, r in todos if r]),
             "periodos": PERIODOS,
-            "filtro": resolver(request.GET),
+            "filtro": resolver(request.GET, tienda=tienda_de_trabajo(request)),
             "q": texto,
             "grupo_elegido": grupo_elegido,
         },
@@ -128,7 +129,11 @@ def reporte(request: HttpRequest, clave: str) -> HttpResponse:
         raise PermissionDenied(f"No tiene permiso para el reporte «{definicion.nombre}».")
 
     cuenta = _la_cuenta(request) if definicion.pide_cuenta else None
-    filtro = resolver(request.GET, cuenta=cuenta.pk if cuenta else None)
+    filtro = resolver(
+        request.GET,
+        cuenta=cuenta.pk if cuenta else None,
+        tienda=tienda_de_trabajo(request),
+    )
     tabla = catalogo.construir(definicion, filtro, cuenta=cuenta)
 
     empresa, ruc = _emisor()

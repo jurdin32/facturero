@@ -15,6 +15,18 @@
       <p class="tarjeta-meta">
         Con esto le preparamos la factura. Si no pone la cédula, se factura a consumidor final.
       </p>
+      {% if request.user.is_authenticated %}
+        <p class="ayuda">
+          Comprando con la cuenta de <strong>{{ request.user.get_full_name|default:request.user.email }}</strong>.
+        </p>
+      {% else %}
+        <p class="ayuda">
+          ¿Ya tiene cuenta?
+          <a href="{% url_tienda 'entrar' %}?next={{ request.get_full_path|urlencode }}">Entre</a>
+          para completar sus datos o
+          <a href="{% url_tienda 'registrar' %}?next={{ request.get_full_path|urlencode }}">cree una cuenta</a>.
+        </p>
+      {% endif %}
 
       <form method="post" novalidate>
         {% csrf_token %}

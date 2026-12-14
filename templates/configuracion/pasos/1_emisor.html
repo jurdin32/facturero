@@ -139,7 +139,8 @@ y el certificado) se completa después.
       {{ formulario.campos_adicionales }}
       {% if formulario.campos_adicionales.errors %}<p class="error">{{ formulario.campos_adicionales.errors.0 }}</p>{% endif %}
       <p class="ayuda">
-        Hasta 15 campos, en formato NOMBRE=VALOR separados por «;»: VENDEDOR=JOHNNY; SUCURSAL=NORTE.
+        Cada campo lleva un nombre y un valor unidos por «=» y se separan con «;» (hasta 15):
+        VENDEDOR=JOHNNY; SUCURSAL=NORTE. No es texto libre.
         Lo que se escriba en una factura manda sobre esto.
       </p>
     </div>

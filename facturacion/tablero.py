@@ -36,12 +36,9 @@ def hoy_y_ayer() -> tuple[date, date]:
 def _facturas_de(tienda: Any = None) -> Any:
     if tienda is None:
         return Factura.objects.all()
-    from .models import RegistroComprobante
+    from multitienda.tenencia import filtrar_documento
 
-    ids = RegistroComprobante.objects.filter(
-        tipo=RegistroComprobante.Tipo.FACTURA, tienda=tienda
-    ).values("objeto_id")
-    return Factura.objects.filter(pk__in=ids)
+    return filtrar_documento(Factura.objects.all(), "01", tienda)
 
 
 def contadores(hoy: date, tienda: Any = None) -> dict[str, Any]:
@@ -168,11 +165,7 @@ def mas_movidos(
     )
     filtro_factura = {"factura__fecha_emision__gte": desde, "factura__fecha_emision__lte": hoy}
     if tienda is not None:
-        from .models import RegistroComprobante
-
-        filtro_factura["factura_id__in"] = RegistroComprobante.objects.filter(
-            tipo=RegistroComprobante.Tipo.FACTURA, tienda=tienda
-        ).values("objeto_id")
+        filtro_factura["factura_id__in"] = _facturas_de(tienda).values("pk")
     filas = list(
         FacturaDetalle.objects.filter(**filtro_factura)
         .values("descripcion")
@@ -215,13 +208,20 @@ def mas_movidos(
     }
 
 
-def bajo_minimo(limite: int = 5) -> list[Existencia]:
+def bajo_minimo(limite: int = 5, tienda: Any = None) -> list[Existencia]:
     """Existencias por debajo de su mínimo (o en cero)."""
     from factec.django.documentos import TipoProducto
+    from multitienda.tenencia import filtrar_productos
 
+    productos = filtrar_productos(
+        __import__("factec.django.documentos", fromlist=["Producto"]).Producto.objects.filter(
+            tipo=TipoProducto.PRODUCTO.value
+        ),
+        tienda,
+    )
     existencias = list(
         Existencia.objects.select_related("producto")
-        .filter(producto__tipo=TipoProducto.PRODUCTO.value)
+        .filter(producto__in=productos)
         .order_by("cantidad")
     )
     return [existencia for existencia in existencias if existencia.bajo_minimo][:limite]

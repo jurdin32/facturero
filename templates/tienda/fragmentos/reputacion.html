@@ -1,6 +1,7 @@
 {% if reputacion_tienda and reputacion_tienda.visible %}
 <section class="reputacion-tienda" aria-label="Reputación de la tienda">
   <div class="reputacion-tienda-nota">
+    <span class="reputacion-tienda-nombre">{{ nombre_tienda }}</span>
     <span class="reputacion-estrellas" aria-hidden="true">
       {% for i in "12345" %}{% if forloop.counter <= reputacion_tienda.estrellas %}★{% else %}☆{% endif %}{% endfor %}
     </span>
@@ -12,5 +13,14 @@
     <span style="width: {{ reputacion_tienda.puntaje }}%"></span>
   </div>
   <span class="reputacion-puntaje">{{ reputacion_tienda.puntaje }} / 100</span>
+</section>
+{% elif reputacion_tienda and reputacion_tienda.mostrar and not reputacion_tienda.total_resenas %}
+<section class="reputacion-tienda" aria-label="Reputación de la tienda">
+  <div class="reputacion-tienda-nota">
+    <span class="reputacion-tienda-nombre">{{ nombre_tienda }}</span>
+    <span class="reputacion-estrellas" aria-hidden="true">☆☆☆☆☆</span>
+    <span class="reputacion-nivel">Tienda nueva</span>
+    <span class="reputacion-total">Sin reseñas todavía</span>
+  </div>
 </section>
 {% endif %}

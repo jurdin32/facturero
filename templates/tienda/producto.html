@@ -2,7 +2,7 @@
 {% load tiendas %}
 
 {% block titulo %}{{ producto.nombre }}{% endblock %}
-{% block descripcion %}{{ producto.resumen|default:producto.nombre }}{% endblock %}
+{% block descripcion %}{{ producto.resumen_html|striptags|default:producto.nombre }}{% endblock %}
 
 {% block contenido %}
 <div class="lienzo">
@@ -57,13 +57,7 @@
           Código {{ producto.codigo_principal }}
         </p>
         <h1>{{ producto.nombre }}</h1>
-        {% if promedio %}
-          <p class="estrellas-linea">
-            <span class="estrellas" aria-label="{{ promedio }} de 5">{{ promedio }} ★</span>
-            {{ resenas|length }} opinión{{ resenas|length|pluralize:"es" }}
-          </p>
-        {% endif %}
-        {% if producto.resumen %}<p class="meta">{{ producto.resumen }}</p>{% endif %}
+        {% if producto.resumen %}<div class="meta resumen-producto">{{ producto.resumen_html }}</div>{% endif %}
 
         <p class="precio">
           {% if producto.precio_anterior %}
@@ -83,6 +77,30 @@
         {% elif producto.oferta_programada %}
           <p class="precio-detalle">Oferta del {{ producto.oferta_desde|date:"j \d\e F" }}
             {% if producto.oferta_hasta %}al {{ producto.oferta_hasta|date:"j \d\e F" }}{% endif %}.</p>
+        {% endif %}
+        <div class="estrellas-linea">
+          <span class="estrellas" aria-hidden="true">
+            {% for i in "12345" %}{% if forloop.counter <= promedio|default:0 %}★{% else %}☆{% endif %}{% endfor %}
+          </span>
+          {% if promedio %}
+            <span class="estrellas-resumen"><strong>{{ promedio|floatformat:1 }}</strong> · {{ resenas|length }} opinión{{ resenas|length|pluralize:"es" }}</span>
+          {% else %}
+            <span class="estrellas-resumen">Sin opiniones todavía</span>
+          {% endif %}
+        </div>
+        {% if reputacion_tienda and reputacion_tienda.mostrar %}
+          <div class="estrellas-linea estrellas-tienda">
+            <span class="estrellas-tienda-nombre">Tienda {{ nombre_tienda }}</span>
+            {% if reputacion_tienda.visible %}
+              <span class="estrellas" aria-hidden="true">
+                {% for i in "12345" %}{% if forloop.counter <= reputacion_tienda.estrellas %}★{% else %}☆{% endif %}{% endfor %}
+              </span>
+              <span class="estrellas-resumen"><strong>{{ reputacion_tienda.promedio|floatformat:1 }}</strong> · {{ reputacion_tienda.nivel }} · {{ reputacion_tienda.total_resenas }} reseña{{ reputacion_tienda.total_resenas|pluralize }}</span>
+            {% else %}
+              <span class="estrellas" aria-hidden="true">☆☆☆☆☆</span>
+              <span class="estrellas-resumen">{% if reputacion_tienda.total_resenas %}Aún sin calificaciones suficientes{% else %}Sin calificaciones todavía{% endif %}</span>
+            {% endif %}
+          </div>
         {% endif %}
         <p class="{% if producto.con_stock %}disponible{% else %}agotado{% endif %}">
           {% if producto.con_stock %}Disponible · entrega a coordinar{% else %}Agotado por ahora{% endif %}
@@ -184,8 +202,34 @@
           <li>
             <p class="pregunta"><strong>{{ pregunta.nombre }}</strong> preguntó:</p>
             <p>{{ pregunta.texto }}</p>
-            <p class="respuesta"><span class="etiqueta-vendedor">Respuesta del vendedor</span>
-              {{ pregunta.respuesta }}</p>
+            {% for respuesta in pregunta.respuestas.all %}
+              <div class="respuesta{% if not respuesta.es_vendedor %} respuesta-comprador{% endif %}">
+                <span class="etiqueta-vendedor">
+                  {% if respuesta.es_vendedor %}Respuesta del vendedor{% else %}Respuesta de {{ respuesta.nombre }}{% endif %}
+                </span>
+                {{ respuesta.texto }}
+              </div>
+            {% empty %}
+              {% if pregunta.respuesta %}
+                <p class="respuesta"><span class="etiqueta-vendedor">Respuesta del vendedor</span>
+                  {{ pregunta.respuesta }}</p>
+              {% endif %}
+            {% endfor %}
+            {% if request.user.is_authenticated and request.user.pk == pregunta.usuario_id %}
+              <details class="formulario-plegable respuesta-comprador-form">
+                <summary>Responder al vendedor</summary>
+                <form method="post" action="{% url_tienda 'responder_pregunta' producto.slug pregunta.pk %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <div class="campo">
+                    <label for="id_respuesta_pregunta_{{ pregunta.pk }}">Su respuesta</label>
+                    <textarea id="id_respuesta_pregunta_{{ pregunta.pk }}" name="texto" rows="2"
+                              maxlength="2000" required placeholder="Escriba su respuesta"></textarea>
+                  </div>
+                  <button class="boton" type="submit">Enviar respuesta</button>
+                </form>
+              </details>
+            {% endif %}
           </li>
         {% endfor %}
       </ul>
@@ -193,27 +237,30 @@
       <p class="meta">Todavía no hay preguntas sobre este producto.</p>
     {% endif %}
 
-    <details class="formulario-plegable">
-      <summary>Hacer una pregunta</summary>
-      <form method="post" action="{% url_tienda 'preguntar' producto.slug %}">
-        {% csrf_token %}
-        {{ formulario_pregunta.trampa }}
-        <div class="campo">
-          <label for="id_pregunta_nombre">Su nombre</label>
-          <input type="text" id="id_pregunta_nombre" name="nombre" maxlength="120" required>
-        </div>
-        <div class="campo">
-          <label for="id_pregunta_email">Correo (opcional)</label>
-          <input type="email" id="id_pregunta_email" name="email" maxlength="254">
-        </div>
-        <div class="campo">
-          <label for="id_pregunta_texto">Su pregunta</label>
-          <textarea id="id_pregunta_texto" name="texto" rows="3" maxlength="1000" required
-                    placeholder="¿Qué quiere saber del producto?"></textarea>
-        </div>
-        <button class="boton" type="submit">Enviar la pregunta</button>
-      </form>
-    </details>
+    {% if request.user.is_authenticated %}
+      <details class="formulario-plegable">
+        <summary>Hacer una pregunta</summary>
+        <p class="tarjeta-meta">
+          Preguntando como <strong>{{ request.user.get_full_name|default:request.user.email }}</strong>.
+        </p>
+        <form method="post" action="{% url_tienda 'preguntar' producto.slug %}">
+          {% csrf_token %}
+          {{ formulario_pregunta.trampa }}
+          <div class="campo">
+            <label for="id_pregunta_texto">Su pregunta</label>
+            <textarea id="id_pregunta_texto" name="texto" rows="3" maxlength="1000" required
+                      placeholder="¿Qué quiere saber del producto?"></textarea>
+          </div>
+          <button class="boton" type="submit">Enviar la pregunta</button>
+        </form>
+      </details>
+    {% else %}
+      <p class="tarjeta-meta">
+        <a href="{% url_tienda 'entrar' %}?next={{ request.get_full_path|urlencode }}">Inicie sesión</a>
+        o <a href="{% url_tienda 'registrar' %}?next={{ request.get_full_path|urlencode }}">cree una cuenta</a>
+        para hacer una pregunta al vendedor.
+      </p>
+    {% endif %}
   </div>
 
   <div class="descripcion" id="opiniones">
@@ -247,40 +294,59 @@
       <p class="meta">Todavía no hay opiniones. Sea el primero en opinar.</p>
     {% endfor %}
 
-    <details class="formulario-plegable">
-      <summary>Escribir una opinión</summary>
-      <form method="post" action="{% url_tienda 'resenar' producto.slug %}">
-        {% csrf_token %}
-        {{ formulario_resena.trampa }}
-        <div class="campo">
-          <label for="id_resena_nombre">Su nombre</label>
-          <input type="text" id="id_resena_nombre" name="nombre" maxlength="120" required>
-        </div>
-        <div class="campo">
-          <label for="id_resena_email">Correo (opcional, no se publica)</label>
-          <input type="email" id="id_resena_email" name="email" maxlength="254">
-        </div>
-        <div class="campo">
-          <span class="etiqueta-estrellas" id="etiqueta-calificacion">Su calificación</span>
-          <div class="estrellas-elige" role="radiogroup" aria-labelledby="etiqueta-calificacion">
-            {% for nota, palabra in notas %}
-              <input type="radio" name="calificacion" id="calificacion-{{ nota }}"
-                     value="{{ nota }}"{% if nota == 5 %} checked{% endif %}>
-              <label for="calificacion-{{ nota }}" title="{{ palabra }}">
-                <span aria-hidden="true">★</span><span class="sr-only">{{ palabra }}</span>
-              </label>
-            {% endfor %}
+    {% if request.user.is_authenticated %}
+      {% if puede_resenar %}
+        {% if mi_resena %}
+          <div class="aviso info">
+            Tiene una compra nueva de este producto: puede dejar otra opinión.
           </div>
-          <p class="estrellas-texto" data-estrellas-texto>Excelente</p>
+        {% endif %}
+        <details class="formulario-plegable">
+          <summary>{% if mi_resena %}Escribir otra opinión{% else %}Escribir una opinión{% endif %}</summary>
+          <p class="tarjeta-meta">
+            Calificando como <strong>{{ request.user.get_full_name|default:request.user.email }}</strong>.
+          </p>
+          <form method="post" action="{% url_tienda 'resenar' producto.slug %}">
+            {% csrf_token %}
+            {{ formulario_resena.trampa }}
+            <div class="campo">
+              <span class="etiqueta-estrellas" id="etiqueta-calificacion">Su calificación</span>
+              <div class="estrellas-elige" role="radiogroup" aria-labelledby="etiqueta-calificacion">
+                {% for nota, palabra in notas %}
+                  <input type="radio" name="calificacion" id="calificacion-{{ nota }}"
+                         value="{{ nota }}"{% if nota == 5 %} checked{% endif %}>
+                  <label for="calificacion-{{ nota }}" title="{{ palabra }}">
+                    <span aria-hidden="true">★</span><span class="sr-only">{{ palabra }}</span>
+                  </label>
+                {% endfor %}
+              </div>
+              <p class="estrellas-texto" data-estrellas-texto>Excelente</p>
+            </div>
+            <div class="campo">
+              <label for="id_resena_comentario">Su opinión</label>
+              <textarea id="id_resena_comentario" name="comentario" rows="4" maxlength="2000"
+                        required placeholder="Qué le pareció el producto"></textarea>
+            </div>
+            <button class="boton" type="submit">Enviar la opinión</button>
+          </form>
+        </details>
+      {% else %}
+        <div class="aviso info">
+          {% if mi_resena.aprobada %}
+            Ya publicó su opinión para este producto.
+          {% else %}
+            Ya envió su opinión para este producto; está pendiente de revisión.
+          {% endif %}
+          Para comentarlo de nuevo, primero compre este producto otra vez.
         </div>
-        <div class="campo">
-          <label for="id_resena_comentario">Su opinión</label>
-          <textarea id="id_resena_comentario" name="comentario" rows="4" maxlength="2000"
-                    required placeholder="Qué le pareció el producto"></textarea>
-        </div>
-        <button class="boton" type="submit">Enviar la opinión</button>
-      </form>
-    </details>
+      {% endif %}
+    {% else %}
+      <p class="tarjeta-meta">
+        <a href="{% url_tienda 'entrar' %}?next={{ request.get_full_path|urlencode }}">Inicie sesión</a>
+        o <a href="{% url_tienda 'registrar' %}?next={{ request.get_full_path|urlencode }}">cree una cuenta</a>
+        para dejar su opinión. Cada persona puede calificar un producto una sola vez.
+      </p>
+    {% endif %}
   </div>
 
   {% if relacionados %}

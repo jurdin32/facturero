@@ -50,6 +50,8 @@ __all__ = [
     "ImagenProducto",
     "Pedido",
     "LineaPedido",
+    "Pregunta",
+    "RespuestaPregunta",
     "EXTENSIONES_IMAGEN",
     "EXTENSIONES_VIDEO",
     "TAMANO_MAXIMO_IMAGEN",
@@ -270,11 +272,11 @@ class ProductoTienda(Producto):
         blank=True,
         help_text="Opcional. Si se deja vacío se usa la descripción del producto.",
     )
-    resumen = models.CharField(
+    resumen = models.TextField(
         "resumen",
-        max_length=300,
+        max_length=500,
         blank=True,
-        help_text="Una o dos líneas para los listados y el buscador.",
+        help_text="Resumen con formato para los listados y el buscador.",
     )
     descripcion_larga = models.TextField(
         "descripción larga",
@@ -419,8 +421,8 @@ class ProductoTienda(Producto):
 
     @property
     def nombre(self) -> str:
-        """El nombre que se ve en la web."""
-        return (self.titulo or "").strip() or self.descripcion
+        """El nombre que se ve en la web: la misma descripción del producto."""
+        return self.descripcion
 
     # ------------------------------------------------------------- los precios
 
@@ -544,6 +546,11 @@ class ProductoTienda(Producto):
         de antes se sigue convirtiendo.
         """
         return a_html(self.descripcion_larga)
+
+    @property
+    def resumen_html(self) -> str:
+        """El resumen enriquecido, limpio y listo para los listados y la ficha."""
+        return a_html(self.resumen)
 
     @property
     def resenas_aprobadas(self) -> Any:
@@ -671,6 +678,15 @@ class Pedido(models.Model):
         on_delete=models.SET_NULL,
         related_name="pedidos_de_tienda",
         help_text="Al que se le factura: se busca por la identificación o se crea.",
+    )
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="cuenta del comprador",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="pedidos_de_tienda",
+        help_text="La cuenta con la que se confirmó el pedido, si había sesión.",
     )
     factura = models.OneToOneField(
         "sri_fe.Factura",
@@ -800,6 +816,15 @@ class Pregunta(models.Model):
         on_delete=models.CASCADE,
         related_name="preguntas",
     )
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="usuario",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="preguntas_de_tienda",
+        help_text="La cuenta que hizo la pregunta.",
+    )
     nombre = models.CharField("nombre", max_length=120)
     email = models.EmailField("correo", blank=True)
     texto = models.TextField("pregunta", max_length=1000)
@@ -830,12 +855,77 @@ class Pregunta(models.Model):
     def contestada(self) -> bool:
         return bool(self.respuesta.strip())
 
-    def responder(self, texto: str, usuario: Any = None) -> None:
-        """Deja la respuesta y quién la escribió."""
-        self.respuesta = (texto or "").strip()
+    @property
+    def espera_vendedor(self) -> bool:
+        """¿La pregunta necesita respuesta del vendedor?
+
+        También cuenta cuando el comprador acaba de replicar: la conversación
+        vuelve a quedar pendiente hasta que el vendedor conteste.
+        """
+        if not self.respuesta.strip():
+            return True
+        ultima = self.respuestas.last()
+        return ultima is not None and not ultima.es_vendedor
+
+    def responder(self, texto: str, usuario: Any = None) -> Optional["RespuestaPregunta"]:
+        """Deja una respuesta del vendedor y la añade a la conversación."""
+        limpio = (texto or "").strip()
+        if not limpio:
+            return None
+        self.respuesta = limpio
         self.respondida = timezone.now()
         self.respondida_por = usuario
         self.save(update_fields=["respuesta", "respondida", "respondida_por"])
+        nombre = ""
+        if usuario is not None:
+            nombre = (
+                getattr(usuario, "get_full_name", lambda: "")()
+                or getattr(usuario, "first_name", "")
+                or getattr(usuario, "username", "")
+            )
+        return RespuestaPregunta.objects.create(
+            pregunta=self,
+            usuario=usuario if getattr(usuario, "pk", None) else None,
+            nombre=(nombre or "Vendedor")[:120],
+            texto=limpio,
+            es_vendedor=True,
+        )
+
+
+class RespuestaPregunta(models.Model):
+    """Un mensaje de la conversación de una pregunta: del comprador o del vendedor."""
+
+    pregunta = models.ForeignKey(
+        Pregunta,
+        verbose_name="pregunta",
+        on_delete=models.CASCADE,
+        related_name="respuestas",
+    )
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="usuario",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="respuestas_de_tienda",
+        help_text="Cuenta que escribió este mensaje.",
+    )
+    nombre = models.CharField("nombre", max_length=120)
+    texto = models.TextField("respuesta", max_length=2000)
+    es_vendedor = models.BooleanField(
+        "es del vendedor", default=False,
+        help_text="Distingue la respuesta del vendedor de la del comprador.",
+    )
+    creada = models.DateTimeField("creada", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "respuesta a pregunta"
+        verbose_name_plural = "respuestas a preguntas"
+        ordering = ["creada", "pk"]
+
+    def __str__(self) -> str:
+        papel = "Vendedor" if self.es_vendedor else "Comprador"
+        return f"{papel} · {self.nombre}: {self.texto[:50]}"
 
 
 class Resena(models.Model):
@@ -850,6 +940,24 @@ class Resena(models.Model):
         verbose_name="producto",
         on_delete=models.CASCADE,
         related_name="resenas",
+    )
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="usuario",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="resenas_de_tienda",
+        help_text="Quien calificó. Cada usuario puede calificar una vez por compra.",
+    )
+    pedido = models.ForeignKey(
+        Pedido,
+        verbose_name="pedido",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="resenas",
+        help_text="La compra que dio lugar a esta opinión, si la hubo.",
     )
     nombre = models.CharField("nombre", max_length=120)
     email = models.EmailField("correo", blank=True)
@@ -868,6 +976,12 @@ class Resena(models.Model):
         verbose_name = "reseña"
         verbose_name_plural = "reseñas"
         ordering = ["-creada", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["producto", "usuario", "pedido"],
+                name="tienda_resena_unica_por_compra",
+            )
+        ]
 
     def __str__(self) -> str:
         return f"{self.calificacion}★ · {self.nombre}"

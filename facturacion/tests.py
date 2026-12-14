@@ -24,6 +24,7 @@ from factec.sri.fechas import hoy_en_ecuador
 from inventario.models import Existencia
 
 from caja.servicios import abrir as abrir_caja
+from tienda.models import ProductoTienda
 
 __all__ = ["EnvioDeLaHoja", "PruebasDeLaHojaDeFacturar", "PruebasDelGraficoDelTablero"]
 
@@ -243,9 +244,48 @@ class PruebasDeLaHojaDeFacturar(TestCase):
         fila = por_nombre["resultados"][0]
         # La línea se arma con esto sin volver a preguntar por el producto.
         for clave in ("pk", "descripcion", "codigo_principal", "unidad_medida",
-                      "precio_unitario", "codigo_porcentaje_iva"):
+                      "precio_costo", "porcentaje_ganancia", "ganancia_unitaria",
+                      "precio_unitario", "precio_con_iva", "codigo_porcentaje_iva"):
             self.assertIn(clave, fila)
         self.assertEqual(fila["descripcion"], "CAJA DE DOCE")
+        self.assertEqual(fila["precio_con_iva"], "12.08")
+
+    def test_el_buscador_trae_el_precio_final_y_el_costo_igual_al_precio(self) -> None:
+        Producto.objects.create(
+            tipo="servicio",
+            codigo_principal="PRECIO-UNICO-1",
+            descripcion="SERVICIO CON PRECIO ÚNICO",
+            unidad_medida="HORA",
+            precio_unitario=Decimal("10.50"),
+            porcentaje_ganancia=Decimal("15.00"),
+            codigo_porcentaje_iva="4",
+        )
+
+        respuesta = self.client.get(
+            "/panel_usuario/productos/buscar/", {"q": "PRECIO-UNICO-1"}
+        ).json()
+
+        fila = respuesta["resultados"][0]
+        self.assertEqual(fila["precio_unitario"], "10.5")
+        self.assertEqual(fila["precio_costo"], "10.5")
+        self.assertEqual(fila["porcentaje_ganancia"], "15")
+        self.assertEqual(fila["precio_con_iva"], "12.08")
+
+    def test_el_buscador_usa_el_precio_promocional_vigente_en_la_factura_manual(self) -> None:
+        extension = ProductoTienda.extender(self.producto)
+        extension.precio_oferta = Decimal("7.50")
+        extension.save()
+
+        respuesta = self.client.get(
+            "/panel_usuario/productos/buscar/", {"q": "CAJA-12"}
+        ).json()
+
+        fila = respuesta["resultados"][0]
+        self.assertTrue(fila["en_oferta"])
+        self.assertEqual(fila["precio_normal"], "10.5")
+        self.assertEqual(fila["precio_promocional"], "7.5")
+        self.assertEqual(fila["precio_unitario"], "7.5")
+        self.assertEqual(fila["precio_con_iva"], "8.63")
 
     def test_el_buscador_de_clientes_encuentra_por_nombre_y_por_identificacion(self) -> None:
         por_nombre = self.client.get("/panel_usuario/clientes/buscar/", {"q": "prueba"}).json()

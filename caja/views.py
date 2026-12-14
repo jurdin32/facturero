@@ -18,6 +18,13 @@ from personalize_options import permisos
 from personalize_options.decoradores import exigir_escritura, requiere_lectura
 
 from facturero.marco import marco
+from multitienda.tenencia import (
+    TIENDA_NINGUNA,
+    tienda_de_trabajo,
+    tiene_tienda,
+    usuarios_con_tienda,
+    usuarios_de_tienda,
+)
 
 from . import servicios
 from .acta import acta as acta_pdf
@@ -25,6 +32,34 @@ from .forms import AbrirCajaForm, CerrarCajaForm, MovimientoCajaForm, ValeCajaFo
 from .models import MovimientoCaja, SesionCaja
 
 __all__ = ["acta", "revision", "tablero", "vale_nuevo", "vale_pdf", "vales"]
+
+
+def _sesiones_de_tienda(request: HttpRequest) -> Any:
+    consulta = SesionCaja.objects.select_related("usuario", "revisada_por")
+    tienda = tienda_de_trabajo(request)
+    if tiene_tienda(tienda):
+        return consulta.filter(usuario_id__in=usuarios_de_tienda(tienda))
+    if tienda is TIENDA_NINGUNA:
+        return consulta.exclude(usuario_id__in=usuarios_con_tienda())
+    return consulta
+
+
+def _vales_de_tienda(request: HttpRequest) -> Any:
+    from .models import ValeCaja
+
+    consulta = ValeCaja.objects.select_related("responsable", "sesion", "creado_por")
+    tienda = tienda_de_trabajo(request)
+    if tiene_tienda(tienda):
+        usuarios = usuarios_de_tienda(tienda)
+        return consulta.filter(
+            Q(responsable_id__in=usuarios) | Q(creado_por_id__in=usuarios)
+        )
+    if tienda is TIENDA_NINGUNA:
+        ajenos = usuarios_con_tienda()
+        return consulta.exclude(
+            Q(responsable_id__in=ajenos) | Q(creado_por_id__in=ajenos)
+        )
+    return consulta
 
 
 def _movimientos(sesion: SesionCaja | None, request: HttpRequest):
@@ -159,9 +194,7 @@ def acta(request: HttpRequest, pk: int) -> HttpResponse:
     # de quien supervisa.
     completo = quien.puede_leer("revision_caja")
 
-    sesion = get_object_or_404(
-        SesionCaja.objects.select_related("usuario"), pk=pk
-    )
+    sesion = get_object_or_404(_sesiones_de_tienda(request), pk=pk)
     if sesion.abierta:
         messages.warning(
             request, "Esta caja está abierta: el acta se genera al cerrarla."
@@ -213,7 +246,9 @@ def revision(request: HttpRequest) -> HttpResponse:
 
     if request.method == "POST":
         exigir_escritura(request, "revision_caja")
-        sesion = get_object_or_404(SesionCaja, pk=request.POST.get("sesion") or 0)
+        sesion = get_object_or_404(
+            _sesiones_de_tienda(request), pk=request.POST.get("sesion") or 0
+        )
         decision = request.POST.get("decision") or ""
         nota = request.POST.get("nota") or ""
         try:
@@ -235,7 +270,7 @@ def revision(request: HttpRequest) -> HttpResponse:
         "mes": hoy.replace(day=1),
     }.get(desde)
 
-    sesiones = SesionCaja.objects.select_related("usuario", "revisada_por")
+    sesiones = _sesiones_de_tienda(request)
     if limite is not None:
         # Vale la caja que se abrió en el período o la que se cerró en él: un turno
         # que empieza a las once de la noche y termina de madrugada cuenta igual.
@@ -287,13 +322,13 @@ def vales(request: HttpRequest) -> HttpResponse:
     from .models import ValeCaja
 
     estado = request.GET.get("estado") or ""
-    lista = ValeCaja.objects.select_related("responsable", "sesion", "creado_por")
+    lista = _vales_de_tienda(request)
     if estado in ValeCaja.Estado.values:
         lista = lista.filter(estado=estado)
 
     if request.method == "POST":
         exigir_escritura(request, "vales_caja")
-        vale = get_object_or_404(ValeCaja, pk=request.POST.get("vale") or 0)
+        vale = get_object_or_404(_vales_de_tienda(request), pk=request.POST.get("vale") or 0)
         que = request.POST.get("que") or ""
         try:
             if que == "cobrar":
@@ -331,9 +366,7 @@ def vale_pdf(request: HttpRequest, pk: int) -> HttpResponse:
     from .models import ValeCaja
     from .vale import vale as vale_pdf_bytes
 
-    el_vale = get_object_or_404(
-        ValeCaja.objects.select_related("responsable", "sesion", "creado_por"), pk=pk
-    )
+    el_vale = get_object_or_404(_vales_de_tienda(request), pk=pk)
     respuesta = HttpResponse(vale_pdf_bytes(el_vale), content_type="application/pdf")
     respuesta["Content-Disposition"] = f'inline; filename="vale-{el_vale.numero}.pdf"'
     respuesta["Cache-Control"] = "no-store"
@@ -344,7 +377,9 @@ def vale_pdf(request: HttpRequest, pk: int) -> HttpResponse:
 @requiere_lectura("vales_caja")
 def vale_nuevo(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
     """Hacer un vale: sobre un turno con faltante o suelto (anticipo, gasto)."""
-    sesion = get_object_or_404(SesionCaja, pk=pk) if pk else None
+    sesion = (
+        get_object_or_404(_sesiones_de_tienda(request), pk=pk) if pk else None
+    )
     if request.method == "POST":
         exigir_escritura(request, "vales_caja")
         formulario = ValeCajaForm(request.POST, sesion=sesion)

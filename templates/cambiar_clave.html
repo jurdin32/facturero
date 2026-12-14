@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titulo %}Cambiar mi clave{% endblock %}
+{% block contenido %}
+
+<div class="titulo-fila">
+  <div>
+    <p class="migas">Mi cuenta · {{ request.user.get_username }}</p>
+    <h1 class="titulo">Cambiar mi clave</h1>
+    <p class="subtitulo">Escriba su clave actual y la nueva clave que quiere usar.</p>
+  </div>
+</div>
+
+<form method="post" class="bloque" novalidate>
+  {% csrf_token %}
+  {% include "multitienda/_formulario.html" with formulario=form %}
+  <div class="acciones-fila acciones-separadas">
+    <button type="submit" class="button primary">
+      <span class="mif-checkmark" aria-hidden="true"></span> Guardar la nueva clave
+    </button>
+    <a class="button small" href="{% url 'facturacion:tablero' %}">Volver</a>
+  </div>
+</form>
+
+{% endblock %}

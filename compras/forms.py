@@ -157,14 +157,19 @@ class FormularioFacturaCompra(forms.ModelForm):
             "propina": forms.TextInput(attrs=numero(icono="dollar")),
         }
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, tienda: Any = None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        proveedores = Proveedor.objects.all().order_by("razon_social")
+        from multitienda.tenencia import filtrar_clientes
+        from django.db.models import Q
+
+        proveedores = filtrar_clientes(Proveedor.objects.all(), tienda).order_by("razon_social")
         if self.instance.pk and self.instance.proveedor_id:
-            proveedores = Proveedor.objects.filter(
-                activo=True
-            ) | Proveedor.objects.filter(pk=self.instance.proveedor_id)
-            proveedores = proveedores.order_by("razon_social")
+            proveedores = filtrar_clientes(
+                Proveedor.objects.filter(
+                    Q(activo=True) | Q(pk=self.instance.proveedor_id)
+                ),
+                tienda,
+            ).order_by("razon_social")
         else:
             proveedores = proveedores.filter(activo=True)
         campo_proveedor = self.fields["proveedor"]
@@ -246,14 +251,21 @@ class LineaCompraForm(forms.ModelForm):
             "codigo_porcentaje_iva", "ingresa_inventario",
         ]
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, tienda: Any = None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        productos = Producto.objects.filter(activo=True).order_by("descripcion")
+        from multitienda.tenencia import filtrar_productos
+        from django.db.models import Q
+
+        productos = filtrar_productos(
+            Producto.objects.filter(activo=True), tienda
+        ).order_by("descripcion")
         if self.instance.pk and self.instance.producto_id:
-            productos = Producto.objects.filter(
-                activo=True
-            ) | Producto.objects.filter(pk=self.instance.producto_id)
-            productos = productos.order_by("descripcion")
+            productos = filtrar_productos(
+                Producto.objects.filter(
+                    Q(activo=True) | Q(pk=self.instance.producto_id)
+                ),
+                tienda,
+            ).order_by("descripcion")
         self.fields["producto"].queryset = productos
         self.fields["producto"].label_from_instance = (
             lambda p: f"{p.codigo_principal} · {p.descripcion}"

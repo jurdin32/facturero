@@ -102,7 +102,7 @@
   --sombra-1: 0 1px 2px rgba(16, 24, 40, .05);
   --sombra-2: 0 1px 3px rgba(16, 24, 40, .1), 0 1px 2px rgba(16, 24, 40, .06);
   --sombra-3: 0 4px 8px -2px rgba(16, 24, 40, .1), 0 2px 4px -2px rgba(16, 24, 40, .06);
-  --anillo: 0 0 0 3px rgba(21, 112, 239, .16);
+  --anillo: 0 0 0 3px var(--marca-anillo);
 
   /* Una sola letra para todo: la fuente que viaja en static/fonts/ y, si no
    * cargara, la del sistema. Los números van con cifras de ancho fijo
@@ -150,7 +150,7 @@
   --sidenav-icon-color: var(--lateral-tinta);
   --sidenav-background-hover: var(--lateral-activo);
   --sidenav-color-hover: #fff;
-  --sidenav-background-active: rgba(21, 112, 239, .18);
+  --sidenav-background-active: var(--marca-activo);
   --sidenav-color-active: #fff;
 
   --table-border-color: var(--linea);
@@ -354,7 +354,7 @@ a:hover { color: var(--marca-osc); text-decoration: none; }
 }
 
 .rail::-webkit-scrollbar { width: 10px; }
-.rail::-webkit-scrollbar-thumb { background: #344054; border-radius: 999px; border: 3px solid var(--lateral-fondo); }
+.rail::-webkit-scrollbar-thumb { background: var(--lateral-activo); border-radius: 999px; border: 3px solid var(--lateral-fondo); }
 .rail::-webkit-scrollbar-track { background: transparent; }
 
 .rail-cabecera {
@@ -425,7 +425,7 @@ a:hover { color: var(--marca-osc); text-decoration: none; }
   box-shadow: inset 2px 0 0 var(--marca);
 }
 
-.rail .sidenav > li.active .icon { color: #84adff; }
+.rail .sidenav > li.active .icon { color: var(--marca-clara); }
 .rail .sidenav > li > a:hover { background: var(--lateral-activo); color: #fff; }
 .rail .sidenav > li > a:hover .icon { color: #fff; }
 
@@ -462,7 +462,7 @@ a:hover { color: var(--marca-osc); text-decoration: none; }
 /* El apartado desplegado se lee como el activo: es donde uno está. */
 .sidenav .menu-grupo > details[open] > summary { color: #fff; }
 .sidenav .menu-grupo > details[open] > summary .icon,
-.sidenav .menu-grupo > details[open] > summary .menu-grupo-flecha { color: #84adff; }
+.sidenav .menu-grupo > details[open] > summary .menu-grupo-flecha { color: var(--marca-clara); }
 .sidenav .menu-grupo > details > summary:hover .icon,
 .sidenav .menu-grupo > details > summary:hover .menu-grupo-flecha { color: #fff; }
 
@@ -522,7 +522,7 @@ a:hover { color: var(--marca-osc); text-decoration: none; }
   font-weight: 500;
   box-shadow: inset 2px 0 0 var(--marca);
 }
-.sidenav .menu-submenu > li.active .icon { color: #84adff; }
+.sidenav .menu-submenu > li.active .icon { color: var(--marca-clara); }
 
 /* Metro pinta el `li` entero al pasar por encima: en un apartado eso encendería
  * también a sus opciones, así que ahí el fondo se deja al `<details>`. */
@@ -738,7 +738,7 @@ select { padding-right: var(--e6); }
 }
 .aviso:last-child { margin-bottom: 0; }
 
-.aviso-info    { border-left-color: var(--marca); background: var(--marca-tinte); border-color: #b2ddff; color: var(--marca-osc); }
+.aviso-info    { border-left-color: var(--marca); background: var(--marca-tinte); border-color: var(--marca-tinte); color: var(--marca-osc); }
 .aviso-success { border-left-color: var(--verde); background: var(--verde-tinte); border-color: #abefc6; color: var(--verde); }
 .aviso-warning { border-left-color: var(--ambar); background: var(--ambar-tinte); border-color: #fedf89; color: #93370d; }
 .aviso-error,
@@ -861,6 +861,16 @@ select { padding-right: var(--e6); }
 }
 
 .tarjeta-ficha + .tarjeta-ficha { margin-top: var(--e4); }
+
+.estado-producto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e3);
+}
+.estado-producto .estado-inactivo { display: none; }
+.estado-producto:has(input[type="checkbox"]:not(:checked)) .estado-activo { display: none; }
+.estado-producto:has(input[type="checkbox"]:not(:checked)) .estado-inactivo { display: inline-flex; }
 
 .tarjeta-ficha-titulo {
   margin: 0 0 var(--e4);
@@ -1242,7 +1252,7 @@ select { padding-right: var(--e6); }
   width: 22px;
   height: 22px;
   border-radius: 6px;
-  background: linear-gradient(150deg, var(--marca), #5ba6e8);
+  background: linear-gradient(150deg, var(--marca-osc), var(--marca));
 }
 
 .pie-texto { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
@@ -1491,7 +1501,7 @@ table[data-tabla] th:not([class*="col-"]):not([class*="sortable"]) {
 /* La hoja de líneas de la factura: es un formulario, no una tabla de leer. */
 .libro-lineas { min-width: 640px; table-layout: fixed; }
 .libro-lineas th { background: transparent; border-bottom: 1px solid var(--linea); }
-.libro-lineas td { padding: var(--e1) 3px; border-bottom: 1px solid var(--linea); vertical-align: middle; }
+.libro-lineas td { padding: var(--e1) 3px; border-bottom: 1px solid var(--linea); vertical-align: top; }
 .libro-lineas tr:last-child td { border-bottom: 1px solid var(--linea); }
 
 .libro-lineas input, .libro-lineas select {
@@ -1540,7 +1550,7 @@ table[data-tabla] th:not([class*="col-"]):not([class*="sortable"]) {
   box-shadow: none;
 }
 
-.libro-lineas tbody td.col-importe { font-size: var(--texto-m); color: var(--tinta); padding-right: var(--e2); }
+.libro-lineas tbody td.col-importe { font-size: var(--texto-m); color: var(--tinta); padding-right: var(--e2); line-height: 32px; }
 
 /* La fila de la hoja no se escribe: se lee. El campo de verdad sigue ahí —es el
  * que se envía—, pero escondido; en su sitio va su valor, escrito como se lee.
@@ -1570,6 +1580,16 @@ table[data-tabla] th:not([class*="col-"]):not([class*="sortable"]) {
   gap: var(--e2);
 }
 .libro-lineas td.col-acciones .quitar { width: 32px; height: 32px; margin-left: 0; }
+.libro-lineas td.col-quitar .quitar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  box-shadow: none;
+}
 
 /* El + de añadir, al pie de la tabla y a la derecha: debajo de «Opción». */
 .fila-anadir { display: flex; justify-content: flex-end; padding: var(--e3) 0 var(--e2); }
@@ -1657,7 +1677,7 @@ table[data-tabla] th:not([class*="col-"]):not([class*="sortable"]) {
   left: 24px;
   height: 3px;
   border-radius: 0 0 3px 3px;
-  background: linear-gradient(90deg, var(--marca), #5ba6e8);
+  background: linear-gradient(90deg, var(--marca-osc), var(--marca));
   content: "";
 }
 
@@ -1961,8 +1981,8 @@ table[data-tabla] th:not([class*="col-"]):not([class*="sortable"]) {
 .entrar-campo input:focus {
   outline: none;
   background: #fff;
-  border-color: rgba(21, 112, 239, .8);
-  box-shadow: 0 0 0 3px rgba(21, 112, 239, .25);
+  border-color: var(--marca-borde);
+  box-shadow: 0 0 0 3px var(--marca-halo);
 }
 
 .entrar-campo-clave input { padding-right: 52px; }
@@ -2253,8 +2273,8 @@ body.menu-abierto { overflow: hidden; }
   box-shadow: var(--sombra-3);
 }
 
-.aviso-flotante a { color: #84adff; text-decoration: underline; }
-.aviso-flotante a:hover { color: #b2ddff; }
+.aviso-flotante a { color: var(--marca-clara); text-decoration: underline; }
+.aviso-flotante a:hover { color: var(--marca-tinte); }
 .aviso-flotante .aviso-icono { font-size: 17px; line-height: 1.25; }
 
 .aviso-flotante-success { border-left-color: #47cd89; }
@@ -2523,13 +2543,6 @@ thead th.sort-desc::after { content: "↓"; color: var(--marca); opacity: 1; }
 /* Lo que el documento lleva pero no se pregunta: viaja, no se ve. */
 .linea-oculta { display: none; }
 
-.linea-pie {
-  display: block;
-  margin-top: 3px;
-  font-size: var(--texto-xs);
-  color: var(--tinta-4);
-}
-
 .lineas-vacio {
   margin-bottom: var(--e4);
   padding: var(--e6) var(--e5);
@@ -2589,8 +2602,8 @@ thead th.sort-desc::after { content: "↓"; color: var(--marca); opacity: 1; }
   font-size: var(--texto-m);
 }
 
-/* La barra de búsqueda de la hoja de facturar: se escribe y al hacer clic se
- * abre el buscador con lo escrito dentro. */
+/* La barra de búsqueda de la hoja de facturar: se escribe y con Enter —o con el
+ * botón— se abre el buscador con las coincidencias. */
 .buscador-barra {
   display: flex;
   flex-wrap: wrap;
@@ -2621,9 +2634,13 @@ thead th.sort-desc::after { content: "↓"; color: var(--marca); opacity: 1; }
 .ventana-codigos .buscador-libro td:nth-child(4) { text-align: right; white-space: nowrap; }
 .ventana-codigos .buscador-libro td:nth-child(1) { white-space: nowrap; font-weight: 600; }
 .buscador-libro .col-elegir { width: 38px; padding-right: 0; text-align: left; }
-.buscador-libro .col-codigo { width: 112px; }
+.buscador-libro .col-codigo { width: 100px; }
 .buscador-libro .col-cifra { width: 96px; }
-.buscador-libro .col-iva { width: 104px; }
+.buscador-libro .col-oferta { width: 94px; }
+.buscador-libro .col-ganancia { width: 94px; }
+.buscador-libro .col-iva { width: 94px; }
+.buscador-libro .col-final { width: 106px; }
+.buscador-libro .col-stock { width: 76px; }
 .buscador-libro .num { text-align: right; }
 
 .buscador-todos, .buscador-elegir { cursor: pointer; }
@@ -2840,7 +2857,7 @@ body.con-ventana { overflow: hidden; }
   color: var(--marca-osc) !important;
   border-color: var(--marca) !important;
 }
-.button.info:hover { background-color: #d1e9ff !important; color: var(--marca-osc) !important; }
+.button.info:hover { background-color: var(--marca-tinte) !important; color: var(--marca-osc) !important; }
 
 .button.dark,
 .button.dark:focus {
@@ -4159,7 +4176,7 @@ input.campo-fecha::-webkit-calendar-picker-indicator:hover { opacity: 1; }
 .matriz-fila select:focus {
   border-color: var(--marca);
   outline: 0;
-  box-shadow: 0 0 0 3px rgba(21, 112, 239, .12);
+  box-shadow: 0 0 0 3px var(--marca-anillo);
 }
 
 .marcar-todo { margin-top: var(--e4); padding-top: var(--e3); border-top: 1px solid var(--linea); }
@@ -4817,6 +4834,7 @@ body.con-modal { overflow: hidden; }
   background: var(--hoja-2);
 }
 .modal-caja-pie .button { margin: 0; }
+.modal-caja-pie .modal-caja-eliminar { margin-right: auto; }
 
 /* La tabla del desglose: una fila por denominación, con aire para escribir la
  * cantidad sin que el número toque el borde. */
@@ -5623,6 +5641,7 @@ td.col-clave {
 }
 .editor-rico.editor-rico-rte { border: 0; border-radius: 0; background: transparent; overflow: visible; }
 .editor-rico-rte .editor-rico-host { min-height: 340px; }
+.editor-rico-rte.editor-rico-resumen .editor-rico-host { min-height: 150px; }
 .editor-rico-rte .richtexteditor {
   --rte-accent: var(--marca);
   border-radius: var(--radio-m);

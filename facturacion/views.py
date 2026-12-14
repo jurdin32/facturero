@@ -31,6 +31,7 @@ from factec.django.documentos import (
     Producto,
 )
 from factec.excepciones import ErrorFacturacion, ErrorRevision
+from factec.modelos import cuantizar
 from factec.sri.fechas import hoy_en_ecuador
 from caja import servicios as caja_servicios
 
@@ -48,6 +49,13 @@ from facturero.documentos_sri import (
     totales_de,
 )
 from facturero.marco import marco, puede_emitir, primera_pantalla
+from multitienda.tenencia import (
+    asignar,
+    filtrar_clientes,
+    filtrar_productos,
+    tienda_de_trabajo,
+)
+from tienda.models import ProductoTienda
 from inventario.servicios import descontar_de_la_factura
 
 from configuracion.models import LogoEmisor
@@ -71,26 +79,19 @@ __all__ = [
 def _tienda_del_usuario(request: HttpRequest) -> Optional[Any]:
     """La tienda del usuario si es un usuario de tienda; ``None`` para el control total."""
     try:
-        from multitienda.servicios import puede_controlar, tienda_de_usuario
-
-        if puede_controlar(request.user):
-            return None
-        return tienda_de_usuario(request.user)
+        return tienda_de_trabajo(request)
     except Exception:  # noqa: BLE001
         return None
 
 
 def _facturas_de_la_tienda(request: HttpRequest, consulta: Any) -> Any:
-    """Deja solo las facturas de la tienda del usuario cuando pertenece a una."""
+    """Deja solo las facturas que corresponden a la tienda del usuario."""
     tienda = _tienda_del_usuario(request)
     if tienda is None:
         return consulta
-    from .models import RegistroComprobante
+    from multitienda.tenencia import filtrar_documento
 
-    ids = RegistroComprobante.objects.filter(
-        tipo=RegistroComprobante.Tipo.FACTURA, tienda=tienda
-    ).values("objeto_id")
-    return consulta.filter(pk__in=ids)
+    return filtrar_documento(consulta, "01", tienda)
 
 
 # ------------------------------------------------------------------ el tablero
@@ -134,7 +135,7 @@ def tablero(request: HttpRequest) -> HttpResponse:
         "movidos": consultas.mas_movidos(hoy, dias, orden, tienda=tienda),
         "orden": orden,
         "ordenes": consultas.ORDENES,
-        "bajo_minimo": consultas.bajo_minimo(),
+        "bajo_minimo": consultas.bajo_minimo(tienda=tienda),
         "aviso_emisor": puede_emitir(conf.configuracion_activa()),
     }
     return render(request, "facturacion/tablero.html", contexto)
@@ -190,7 +191,9 @@ def facturas(request: HttpRequest) -> HttpResponse:
         "facturas": facturas,
         "filtros": {"estado": estado, "desde": desde, "hasta": hasta, "cliente": cliente, "q": texto},
         "estados": ESTADOS,
-        "clientes": Cliente.objects.order_by("razon_social"),
+        "clientes": filtrar_clientes(
+            Cliente.objects.order_by("razon_social"), _tienda_del_usuario(request)
+        ),
         "cuantas": len(facturas),
     }
     return render(request, "facturacion/facturas.html", contexto)
@@ -225,10 +228,15 @@ def facturar(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
         )
         return redirect("caja:tablero")
 
+    tienda_trabajo = _tienda_del_usuario(request)
     if request.method == "POST":
         exigir_escritura(request, "facturar")
-        formulario = FormularioFactura(request.POST, instance=factura)
-        detalles = DetallesDeFactura(request.POST, instance=factura)
+        formulario = FormularioFactura(
+            request.POST, instance=factura, tienda=tienda_trabajo
+        )
+        detalles = DetallesDeFactura(
+            request.POST, instance=factura, form_kwargs={"tienda": tienda_trabajo}
+        )
         if formulario.is_valid() and detalles.is_valid():
             faltantes = _stock_faltante(detalles)
             if not _hay_lineas(detalles):
@@ -255,8 +263,12 @@ def facturar(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
         elegido = request.GET.get("cliente")
         if elegido and not factura.pk:
             inicial["receptor"] = elegido
-        formulario = FormularioFactura(instance=factura, initial=inicial)
-        detalles = DetallesDeFactura(instance=factura)
+        formulario = FormularioFactura(
+            instance=factura, initial=inicial, tienda=tienda_trabajo
+        )
+        detalles = DetallesDeFactura(
+            instance=factura, form_kwargs={"tienda": tienda_trabajo}
+        )
 
     contexto = {
         **marco(request),
@@ -267,7 +279,9 @@ def facturar(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
         "tipos_identificacion": dict(OPCIONES_TIPO_IDENTIFICACION),
         # De una factura sin guardar no se pueden leer las líneas: se empieza en cero.
         "totales": totales_de(factura) if factura.pk else {},
-        "productos": Producto.objects.filter(activo=True).order_by("descripcion"),
+        "productos": filtrar_productos(
+            Producto.objects.filter(activo=True), tienda_trabajo
+        ).order_by("descripcion"),
         # Las tarifas de IVA con las que el paquete calcula, para la cuenta de la hoja.
         "porcentajes_iva": {codigo: str(tasa) for codigo, tasa in PORCENTAJE_IVA.items()},
     }
@@ -523,6 +537,17 @@ def xml(request: HttpRequest, pk: int, cual: str = "autorizado") -> HttpResponse
 # --------------------------------------------------------------- el catálogo
 
 
+def _texto_decimal(valor: Any) -> str:
+    if valor is None:
+        return ""
+    return f"{valor:.6f}".rstrip("0").rstrip(".") or "0"
+
+
+def _precio_con_iva_de(precio: Decimal, codigo_iva: str) -> Decimal:
+    tasa = PORCENTAJE_IVA.get(codigo_iva, Decimal("0"))
+    return cuantizar(precio * (Decimal("1") + tasa / Decimal("100")))
+
+
 def _producto_json(datos: Producto) -> dict[str, Any]:
     """Un producto como lo espera la hoja de facturar.
 
@@ -531,26 +556,46 @@ def _producto_json(datos: Producto) -> dict[str, Any]:
     """
     existencia = getattr(datos, "existencia", None)
     hay = existencia.cantidad if existencia is not None else Decimal("0")
+    precio_normal = datos.precio_unitario
+    precio_efectivo = precio_normal
+    en_oferta = False
+    extension = ProductoTienda.de(datos)
+    if extension is not None and extension.oferta_vigente:
+        precio_efectivo = extension.precio_sin_iva
+        en_oferta = True
+    precio_costo = datos.precio_costo if datos.precio_costo is not None else precio_normal
     return {
         "pk": datos.pk,
         "descripcion": datos.descripcion,
         "codigo_principal": datos.codigo_principal,
         "codigo_auxiliar": datos.codigo_auxiliar,
         "unidad_medida": datos.unidad_medida,
-        "precio_unitario": f"{datos.precio_unitario:.6f}".rstrip("0").rstrip("."),
+        "precio_costo": _texto_decimal(precio_costo),
+        "porcentaje_ganancia": _texto_decimal(datos.porcentaje_ganancia),
+        "ganancia_unitaria": "",
+        "precio_normal": _texto_decimal(precio_normal),
+        "precio_promocional": _texto_decimal(precio_efectivo) if en_oferta else "",
+        "en_oferta": en_oferta,
+        "precio_unitario": _texto_decimal(precio_efectivo),
+        "precio_con_iva": _texto_decimal(
+            _precio_con_iva_de(precio_efectivo, datos.codigo_porcentaje_iva)
+        ),
         "codigo_porcentaje_iva": datos.codigo_porcentaje_iva,
         "datos_adicionales": datos.datos_adicionales,
         "tipo": datos.tipo,
         "es_servicio": datos.es_servicio,
-        "existencia": f"{hay:.3f}".rstrip("0").rstrip(".") or "0",
+        "existencia": _texto_decimal(hay),
     }
 
 
 @login_required
 def producto(request: HttpRequest, pk: int) -> JsonResponse:
     """Los datos de un producto, para completar la línea sin volver a escribirlos."""
+    producto = get_object_or_404(
+        filtrar_productos(Producto.objects.all(), _tienda_del_usuario(request)), pk=pk
+    )
     return JsonResponse(
-        _producto_json(get_object_or_404(Producto, pk=pk)),
+        _producto_json(producto),
         json_dumps_params={"ensure_ascii": False},
     )
 
@@ -559,7 +604,9 @@ def producto(request: HttpRequest, pk: int) -> JsonResponse:
 def buscar_productos(request: HttpRequest) -> JsonResponse:
     """El buscador de la hoja: productos y servicios por código o descripción."""
     buscado = (request.GET.get("q") or "").strip()
-    productos = Producto.objects.filter(activo=True)
+    productos = filtrar_productos(
+        Producto.objects.filter(activo=True), _tienda_del_usuario(request)
+    )
     if buscado:
         productos = productos.filter(
             Q(descripcion__icontains=buscado)
@@ -580,7 +627,7 @@ def buscar_productos(request: HttpRequest) -> JsonResponse:
 def buscar_clientes(request: HttpRequest) -> JsonResponse:
     """El buscador de la hoja: clientes por razón social o identificación."""
     buscado = (request.GET.get("q") or "").strip()
-    clientes = Cliente.objects.all()
+    clientes = filtrar_clientes(Cliente.objects.all(), _tienda_del_usuario(request))
     if buscado:
         clientes = clientes.filter(
             Q(razon_social__icontains=buscado) | Q(identificacion__icontains=buscado)
@@ -624,9 +671,14 @@ def cliente_nuevo(request: HttpRequest) -> HttpResponse:
         messages.error(request, "El cliente necesita razón social e identificación.")
         return redirect("facturacion:facturar")
 
-    cliente, creado = Cliente.objects.get_or_create(
-        identificacion=datos["identificacion"], defaults=datos
-    )
+    tienda_trabajo = _tienda_del_usuario(request)
+    cliente = filtrar_clientes(
+        Cliente.objects.filter(identificacion=datos["identificacion"]), tienda_trabajo
+    ).first()
+    creado = cliente is None
+    if cliente is None:
+        cliente = Cliente.objects.create(**datos)
+        asignar(cliente, "cliente", tienda_trabajo)
     if creado:
         messages.success(request, f"Cliente «{cliente.razon_social}» creado.")
     else:

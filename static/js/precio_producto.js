@@ -1,9 +1,4 @@
-/* El precio de venta del producto a partir del costo y el porcentaje de ganancia.
- *
- * Mientras se escribe el costo o la ganancia se actualiza el precio de venta sin
- * IVA y se muestra el valor final (sin IVA y con el IVA elegido). Si se cambia el
- * precio de venta a mano, se recalcula el porcentaje para que las cuentas cuadren.
- */
+/* Muestra el valor final del producto sumando el IVA al precio sin IVA. */
 (function () {
   "use strict";
 
@@ -46,24 +41,15 @@
     return valor === null ? "—" : "$ " + formatoDinero.format(valor);
   }
 
-  function entradaNumero(valor) {
-    return valor.toFixed(2).replace(".", ",");
-  }
-
-  function porcentajeTexto(valor) {
-    return String(redondear(valor)).replace(".", ",");
-  }
-
   function montar(formulario) {
     if (!formulario || formulario.dataset.precioListo === "1") {
       return;
     }
-    var costo = formulario.querySelector('[name="precio_costo"]');
-    var porcentaje = formulario.querySelector('[name="porcentaje_ganancia"]');
     var precio = formulario.querySelector('[name="precio_unitario"]');
+    var porcentaje = formulario.querySelector('[name="porcentaje_ganancia"]');
     var iva = formulario.querySelector('[name="codigo_porcentaje_iva"]');
     var caja = formulario.querySelector("[data-precio-final]");
-    if (!costo || !porcentaje || !precio || !iva || !caja) {
+    if (!precio || !porcentaje || !iva || !caja) {
       return;
     }
     formulario.dataset.precioListo = "1";
@@ -71,99 +57,36 @@
     var gananciaTexto = caja.querySelector("[data-precio-ganancia]");
     var sinIvaTexto = caja.querySelector("[data-precio-sin-iva]");
     var conIvaTexto = caja.querySelector("[data-precio-con-iva]");
-    var actualizando = false;
-
-    function valorBase() {
-      var valorCosto = numero(costo.value);
-      var valorPorcentaje = numero(porcentaje.value);
-      var valorPrecio = numero(precio.value);
-      if (valorCosto !== null && valorPorcentaje !== null) {
-        return {
-          costo: valorCosto,
-          porcentaje: valorPorcentaje,
-          base: redondear(valorCosto * (1 + valorPorcentaje / 100)),
-        };
-      }
-      return {
-        costo: valorCosto,
-        porcentaje: valorPorcentaje,
-        base: valorPrecio,
-      };
-    }
 
     function pintar() {
-      var datos = valorBase();
+      var costo = numero(precio.value);
+      var tasaGanancia = numero(porcentaje.value);
+      var base =
+        costo === null
+          ? null
+          : tasaGanancia === null
+            ? costo
+            : redondear(costo * (1 + tasaGanancia / 100));
       var tasa = TASAS_IVA[String(iva.value)];
       if (tasa === undefined) {
         tasa = 0;
       }
-      var conIva = datos.base === null ? null : redondear(datos.base * (1 + tasa / 100));
-      var ganancia =
-        datos.base !== null && datos.costo !== null
-          ? redondear(datos.base - datos.costo)
-          : null;
-
-      var textoGanancia = "—";
-      if (ganancia !== null) {
-        textoGanancia = dinero(ganancia);
-        if (datos.costo > 0 && datos.porcentaje !== null) {
-          textoGanancia += " (" + porcentajeTexto(datos.porcentaje) + " %)";
-        }
-      }
+      var conIva = base === null ? null : redondear(base * (1 + tasa / 100));
+      var ganancia = base === null || costo === null ? null : redondear(base - costo);
       if (gananciaTexto) {
-        gananciaTexto.textContent = textoGanancia;
+        gananciaTexto.textContent = dinero(ganancia);
       }
       if (sinIvaTexto) {
-        sinIvaTexto.textContent = dinero(datos.base);
+        sinIvaTexto.textContent = dinero(base);
       }
       if (conIvaTexto) {
         conIvaTexto.textContent = dinero(conIva);
       }
     }
 
-    function desdeCosto() {
-      if (actualizando) {
-        return;
-      }
-      var valorCosto = numero(costo.value);
-      var valorPorcentaje = numero(porcentaje.value);
-      if (valorCosto !== null && valorPorcentaje !== null) {
-        actualizando = true;
-        precio.value = entradaNumero(
-          redondear(valorCosto * (1 + valorPorcentaje / 100))
-        );
-        actualizando = false;
-      }
-      pintar();
-    }
-
-    function desdePrecio() {
-      if (actualizando) {
-        return;
-      }
-      var valorCosto = numero(costo.value);
-      var valorPrecio = numero(precio.value);
-      if (valorCosto !== null && valorCosto > 0 && valorPrecio !== null) {
-        actualizando = true;
-        porcentaje.value = porcentajeTexto((valorPrecio / valorCosto - 1) * 100);
-        actualizando = false;
-      }
-      pintar();
-    }
-
-    costo.addEventListener("input", desdeCosto);
-    porcentaje.addEventListener("input", desdeCosto);
-    precio.addEventListener("input", desdePrecio);
+    precio.addEventListener("input", pintar);
+    porcentaje.addEventListener("input", pintar);
     iva.addEventListener("change", pintar);
-
-    var inicial = valorBase();
-    if (
-      inicial.costo !== null &&
-      inicial.porcentaje !== null &&
-      numero(precio.value) === null
-    ) {
-      precio.value = entradaNumero(inicial.base);
-    }
     pintar();
   }
 

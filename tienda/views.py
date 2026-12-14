@@ -9,10 +9,13 @@ from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlencode
 
 from django.contrib import messages
+from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError
 from django.core.paginator import Paginator
 from django.utils import timezone
 from django.utils.formats import number_format
@@ -35,12 +38,27 @@ from multitienda.models import Tienda
 from .carrito import Carrito, LineaDelCarrito
 from .forms import (
     FormularioCategoria,
+    FormularioEntradaComprador,
     FormularioPedido,
     FormularioPregunta,
+    FormularioRegistroComprador,
     FormularioResena,
+    siguiente_seguro,
 )
-from .models import Categoria, Pedido, Pregunta, ProductoTienda, Resena
-from .servicios import crear_pedido, factura_del_pedido
+from .models import (
+    Categoria,
+    Pedido,
+    Pregunta,
+    ProductoTienda,
+    Resena,
+    RespuestaPregunta,
+)
+from .servicios import (
+    compras_sin_resenar,
+    crear_pedido,
+    factura_del_pedido,
+    puede_resenar,
+)
 
 __all__ = [
     "enlace_viejo",
@@ -64,8 +82,13 @@ __all__ = [
     "preguntar",
     "resenar",
     "seguimiento",
+    "cuenta",
+    "entrar",
+    "registrar",
+    "salir",
     "preguntas",
     "responder_pregunta",
+    "responder_pregunta_vendedor",
     "publicar_pregunta",
     "resenas",
     "moderar_resena",
@@ -270,6 +293,13 @@ def producto(request: HttpRequest, slug: str, tienda_slug: Optional[str] = None)
         else []
     )
     resenas = list(el_producto.resenas.filter(aprobada=True))
+    mi_resena = None
+    if request.user.is_authenticated:
+        mi_resena = (
+            Resena.objects.filter(producto=el_producto, usuario=request.user)
+            .order_by("-creada", "-pk")
+            .first()
+        )
     promedio = (
         round(sum(resena.calificacion for resena in resenas) / len(resenas), 1)
         if resenas
@@ -289,13 +319,19 @@ def producto(request: HttpRequest, slug: str, tienda_slug: Optional[str] = None)
         }
         for nota in range(5, 0, -1)
     ]
-    preguntas = list(el_producto.preguntas.filter(publicada=True).exclude(respuesta=""))
+    preguntas = list(
+        el_producto.preguntas.filter(publicada=True)
+        .exclude(respuesta="")
+        .prefetch_related("respuestas")
+    )
     _recordar_visto(request, el_producto, tienda)
     contexto = {
         **_publico(tienda),
         "producto": el_producto,
         "relacionados": relacionados,
         "resenas": resenas,
+        "mi_resena": mi_resena,
+        "puede_resenar": puede_resenar(request.user, el_producto),
         "promedio": promedio,
         "distribucion": distribucion,
         "preguntas": preguntas,
@@ -555,7 +591,13 @@ def confirmar(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpRe
             else:
                 return redirect(_url(request, "gracias", referencia=pedido.referencia))
     else:
-        formulario = FormularioPedido()
+        iniciales: Dict[str, Any] = {}
+        if request.user.is_authenticated:
+            if request.user.first_name:
+                iniciales["nombre"] = request.user.get_full_name() or request.user.first_name
+            if request.user.email:
+                iniciales["email"] = request.user.email
+        formulario = FormularioPedido(initial=iniciales)
 
     contexto = {
         **_publico(tienda),
@@ -577,44 +619,253 @@ def gracias(request: HttpRequest, referencia: Any, tienda_slug: Optional[str] = 
     return render(request, "tienda/gracias.html", {**_publico(tienda), "pedido": pedido})
 
 
+# ---------------------------------------------------------------- la cuenta
+
+
+def _volver_de_la_cuenta(request: HttpRequest, tienda_slug: Optional[str] = None) -> str:
+    """A dónde volver después de entrar o registrarse, dentro de esta tienda."""
+    propuesto = request.POST.get("next") or request.GET.get("next")
+    return siguiente_seguro(request, propuesto, _url(request, "portada"))
+
+
+def _contexto_de_la_cuenta(
+    tienda: Optional[Tienda], **extra: Any
+) -> Dict[str, Any]:
+    contexto = {**_publico(tienda), **extra}
+    return contexto
+
+
+def cuenta(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResponse:
+    """La pantalla de la cuenta del comprador: sus datos y sus pedidos."""
+    tienda = _tienda(request, tienda_slug)
+    if not request.user.is_authenticated:
+        return redirect(
+            f"{_url(request, 'entrar')}?{urlencode({'next': request.get_full_path()})}"
+        )
+    correo = (request.user.email or "").strip()
+    pedidos = (
+        _en_tienda(
+            Pedido.objects.select_related("factura").prefetch_related("lineas"), tienda
+        )
+        .filter(email__iexact=correo)
+        .order_by("-creado", "-pk")
+        if correo
+        else Pedido.objects.none()
+    )
+    preguntas = (
+        Pregunta.objects.filter(usuario=request.user)
+        .select_related("producto")
+        .prefetch_related("respuestas")
+        .order_by("-creada", "-pk")
+    )
+    return render(
+        request,
+        "tienda/cuenta.html",
+        _contexto_de_la_cuenta(tienda, pedidos=pedidos, preguntas=preguntas),
+    )
+
+
+def entrar(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResponse:
+    """La entrada a la cuenta del comprador desde la tienda pública."""
+    tienda = _tienda(request, tienda_slug)
+    siguiente = _volver_de_la_cuenta(request, tienda_slug)
+    if request.user.is_authenticated:
+        return redirect(siguiente)
+    formulario = FormularioEntradaComprador(
+        request.POST if request.method == "POST" else None, request=request
+    )
+    if request.method == "POST" and formulario.is_valid():
+        login(request, formulario.cleaned_data["usuario"])
+        messages.success(request, f"Bienvenido de nuevo, {_nombre_de(request.user)}.")
+        return redirect(_volver_de_la_cuenta(request, tienda_slug))
+    return render(
+        request,
+        "tienda/cuenta_entrar.html",
+        _contexto_de_la_cuenta(tienda, formulario=formulario, next=siguiente),
+    )
+
+
+def registrar(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResponse:
+    """Crear una cuenta de comprador desde la tienda pública."""
+    tienda = _tienda(request, tienda_slug)
+    siguiente = _volver_de_la_cuenta(request, tienda_slug)
+    if request.user.is_authenticated:
+        return redirect(siguiente)
+    formulario = FormularioRegistroComprador(
+        request.POST if request.method == "POST" else None
+    )
+    if request.method == "POST" and formulario.is_valid():
+        usuario = formulario.save()
+        login(request, usuario)
+        messages.success(
+            request,
+            "Su cuenta quedó creada. Ya puede comprar más rápido y ver sus pedidos.",
+        )
+        return redirect(_volver_de_la_cuenta(request, tienda_slug))
+    return render(
+        request,
+        "tienda/cuenta_registro.html",
+        _contexto_de_la_cuenta(tienda, formulario=formulario, next=siguiente),
+    )
+
+
+def cambiar_clave(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResponse:
+    """Cambiar la clave de la cuenta de comprador desde la tienda."""
+    from django.contrib.auth.forms import PasswordChangeForm
+
+    tienda = _tienda(request, tienda_slug)
+    if not request.user.is_authenticated:
+        destino = request.get_full_path()
+        return redirect(f"{_url(request, 'entrar')}?{urlencode({'next': destino})}")
+    formulario = PasswordChangeForm(
+        request.user, request.POST if request.method == "POST" else None
+    )
+    if request.method == "POST" and formulario.is_valid():
+        usuario = formulario.save()
+        update_session_auth_hash(request, usuario)
+        messages.success(request, "Su clave quedó actualizada.")
+        return redirect(_url(request, "cuenta"))
+    return render(
+        request,
+        "tienda/cuenta_clave.html",
+        _contexto_de_la_cuenta(tienda, formulario=formulario),
+    )
+
+
+def _nombre_de(usuario: Any) -> str:
+    return (
+        usuario.get_full_name()
+        or getattr(usuario, "first_name", "")
+        or getattr(usuario, "email", "")
+        or usuario.get_username()
+    )
+
+
+@require_POST
+def salir(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResponse:
+    """Cerrar la sesión del comprador y volver a la tienda."""
+    tienda = _tienda(request, tienda_slug)
+    if request.user.is_authenticated:
+        logout(request)
+        messages.info(request, "Su sesión se cerró. ¡Vuelva pronto!")
+    return redirect(_url(request, "portada"))
+
+
 @require_POST
 def preguntar(request: HttpRequest, slug: str, tienda_slug: Optional[str] = None) -> HttpResponse:
-    """Deja la pregunta de un comprador en la ficha del producto."""
+    """Deja la pregunta de un comprador en la ficha del producto.
+
+    Solo pregunta quien tiene sesión iniciada: el nombre y el correo salen de su
+    cuenta, no se escriben a mano.
+    """
     tienda = _tienda(request, tienda_slug)
     el_producto = get_object_or_404(
         _en_tienda(ProductoTienda.objects.publicadas(), tienda), slug=slug
     )
+    destino = _url(request, "producto", slug=slug)
+    if not request.user.is_authenticated:
+        messages.info(
+            request, "Inicie sesión o cree una cuenta para hacer su pregunta."
+        )
+        return redirect(f"{_url(request, 'entrar')}?{urlencode({'next': destino})}")
     formulario = FormularioPregunta(request.POST)
     if formulario.is_valid():
         pregunta = formulario.save(commit=False)
         pregunta.producto = el_producto
+        pregunta.usuario = request.user
+        pregunta.nombre = _nombre_de(request.user)[:120]
+        pregunta.email = request.user.email or ""
         pregunta.save()
         messages.success(
             request, "Su pregunta quedó enviada: la respuesta se publica aquí mismo."
         )
     else:
-        messages.error(request, "Revise la pregunta: falta algo o no se pudo enviar.")
-    return redirect(_url(request, "producto", slug=slug))
+        messages.error(request, "Revise la pregunta: falta el texto o no se pudo enviar.")
+    return redirect(destino)
 
 
 @require_POST
-def resenar(request: HttpRequest, slug: str, tienda_slug: Optional[str] = None) -> HttpResponse:
-    """Deja una reseña; se publica cuando se aprueba."""
+def responder_pregunta(
+    request: HttpRequest, slug: str, pk: int, tienda_slug: Optional[str] = None
+) -> HttpResponse:
+    """El comprador contesta a la respuesta del vendedor en la ficha."""
     tienda = _tienda(request, tienda_slug)
     el_producto = get_object_or_404(
         _en_tienda(ProductoTienda.objects.publicadas(), tienda), slug=slug
     )
+    pregunta = get_object_or_404(
+        Pregunta, pk=pk, producto=el_producto, publicada=True
+    )
+    destino = _url(request, "producto", slug=slug)
+    if not request.user.is_authenticated:
+        messages.info(
+            request, "Inicie sesión o cree una cuenta para responder."
+        )
+        return redirect(f"{_url(request, 'entrar')}?{urlencode({'next': destino})}")
+    if pregunta.usuario_id != request.user.pk:
+        messages.error(request, "Solo quien hizo la pregunta puede responderla.")
+        return redirect(destino)
+    volver = siguiente_seguro(request, request.POST.get("next"), destino)
+    texto = (request.POST.get("texto") or "").strip()
+    if not texto:
+        messages.error(request, "Escriba su respuesta.")
+    else:
+        RespuestaPregunta.objects.create(
+            pregunta=pregunta,
+            usuario=request.user,
+            nombre=_nombre_de(request.user)[:120],
+            texto=texto[:2000],
+            es_vendedor=False,
+        )
+        messages.success(request, "Su respuesta quedó publicada en la ficha.")
+    return redirect(volver)
+
+
+@require_POST
+def resenar(request: HttpRequest, slug: str, tienda_slug: Optional[str] = None) -> HttpResponse:
+    """Deja una reseña; se publica cuando se aprueba.
+
+    Cada comprador con sesión puede calificar un producto una sola vez: su cuenta
+    es la que identifica la opinión, también si queda pendiente de revisión.
+    """
+    tienda = _tienda(request, tienda_slug)
+    el_producto = get_object_or_404(
+        _en_tienda(ProductoTienda.objects.publicadas(), tienda), slug=slug
+    )
+    destino = _url(request, "producto", slug=slug)
+    if not request.user.is_authenticated:
+        messages.info(
+            request, "Inicie sesión o cree una cuenta para dejar su opinión."
+        )
+        return redirect(f"{_url(request, 'entrar')}?{urlencode({'next': destino})}")
+    if not puede_resenar(request.user, el_producto):
+        messages.info(
+            request,
+            "Ya calificó este producto. Podrá comentarlo de nuevo cuando lo compre otra vez.",
+        )
+        return redirect(destino)
     formulario = FormularioResena(request.POST)
     if formulario.is_valid():
         resena = formulario.save(commit=False)
         resena.producto = el_producto
-        resena.save()
-        messages.success(
-            request, "Gracias por la opinión: se publicará cuando la revisemos."
-        )
+        resena.usuario = request.user
+        resena.pedido = compras_sin_resenar(request.user, el_producto).first()
+        resena.nombre = _nombre_de(request.user)[:120]
+        resena.email = request.user.email or ""
+        try:
+            resena.save()
+        except IntegrityError:
+            messages.info(
+                request,
+                "Ya calificó este producto. Podrá comentarlo de nuevo cuando lo compre otra vez.",
+            )
+        else:
+            messages.success(
+                request, "Gracias por la opinión: se publicará cuando la revisemos."
+            )
     else:
-        messages.error(request, "Revise la reseña: falta la calificación o el nombre.")
-    return redirect(_url(request, "producto", slug=slug))
+        messages.error(request, "Revise la reseña: falta la calificación o el comentario.")
+    return redirect(destino)
 
 
 def seguimiento(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResponse:
@@ -914,25 +1165,38 @@ def _identificadores(datos: Any) -> List[int]:
 def preguntas(request: HttpRequest) -> HttpResponse:
     """Las preguntas de la tienda, con lo que falta por responder delante."""
     tienda, _todas = _espacio_de_trabajo(request)
-    lista = _en_tienda(
-        Pregunta.objects.select_related("producto", "respondida_por"),
+    consulta = _en_tienda(
+        Pregunta.objects.select_related("producto", "respondida_por").prefetch_related(
+            "respuestas"
+        ),
         tienda,
         campo="producto__tienda",
     )
     estado = request.GET.get("estado") or "sin_responder"
-    if estado == "sin_responder":
-        lista = lista.filter(respuesta="")
+    if estado == "ocultas":
+        lista = list(consulta.filter(publicada=False))
     elif estado == "respondidas":
-        lista = lista.exclude(respuesta="")
-    elif estado == "ocultas":
-        lista = lista.filter(publicada=False)
+        lista = [pregunta for pregunta in consulta if not pregunta.espera_vendedor]
+    elif estado == "sin_responder":
+        lista = [pregunta for pregunta in consulta if pregunta.espera_vendedor]
+    else:
+        lista = list(consulta)
 
+    todas = list(
+        _en_tienda(
+            Pregunta.objects.all().prefetch_related("respuestas"),
+            tienda,
+            campo="producto__tienda",
+        )
+    )
     contexto = {
         **marco(request),
         "preguntas": lista,
         "estado": estado,
-        "cuantas": lista.count(),
-        "sin_responder": Pregunta.objects.filter(respuesta="").count(),
+        "cuantas": len(lista),
+        "sin_responder": len(
+            [pregunta for pregunta in todas if pregunta.espera_vendedor]
+        ),
     }
     return render(request, "tienda/preguntas.html", contexto)
 
@@ -940,8 +1204,8 @@ def preguntas(request: HttpRequest) -> HttpResponse:
 @login_required
 @requiere_lectura("preguntas_tienda")
 @require_POST
-def responder_pregunta(request: HttpRequest, pk: int) -> HttpResponse:
-    """Contesta una pregunta; la respuesta sale en la ficha del producto."""
+def responder_pregunta_vendedor(request: HttpRequest, pk: int) -> HttpResponse:
+    """Añade una respuesta del vendedor a la conversación de una pregunta."""
     exigir_escritura(request, "preguntas_tienda")
     tienda, _todas = _espacio_de_trabajo(request)
     pregunta = get_object_or_404(

@@ -16,7 +16,7 @@ from __future__ import annotations
 import calendar
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Optional
+from typing import Any, Optional
 from urllib.parse import urlencode
 
 from factec.sri.fechas import hoy_en_ecuador
@@ -77,6 +77,7 @@ class Filtro:
     desde: date
     hasta: date
     cuenta: Optional[int] = None
+    tienda: Any = None
 
     @property
     def etiqueta(self) -> str:
@@ -167,7 +168,9 @@ def _fecha(texto: Optional[str]) -> Optional[date]:
         return None
 
 
-def resolver(datos: dict[str, str], cuenta: Optional[int] = None) -> Filtro:
+def resolver(
+    datos: dict[str, str], cuenta: Optional[int] = None, tienda: Any = None
+) -> Filtro:
     """El filtro que pide la dirección, sin fiarse de lo que llegue.
 
     Si el período no existe o las fechas no se entienden, se vuelve al de omisión:
@@ -191,7 +194,7 @@ def resolver(datos: dict[str, str], cuenta: Optional[int] = None) -> Filtro:
             hasta = hasta or desde
             if desde > hasta:  # se dan la vuelta: se pidió al revés
                 desde, hasta = hasta, desde
-            return Filtro(clave=clave, desde=desde, hasta=hasta, cuenta=cuenta)
+            return Filtro(clave=clave, desde=desde, hasta=hasta, cuenta=cuenta, tienda=tienda)
 
     if clave == "hoy":
         desde = hasta = hoy
@@ -219,11 +222,13 @@ def resolver(datos: dict[str, str], cuenta: Optional[int] = None) -> Filtro:
     else:  # «todo»
         desde, hasta = ULTIMO_DIA, hoy
 
-    return Filtro(clave=clave, desde=desde, hasta=hasta, cuenta=cuenta)
+    return Filtro(clave=clave, desde=desde, hasta=hasta, cuenta=cuenta, tienda=tienda)
 
 
 def anterior(filtro: Filtro) -> Filtro:
     """El tramo de la misma duración justo antes: sirve para comparar."""
     hasta = filtro.desde - timedelta(days=1)
     desde = hasta - timedelta(days=filtro.dias - 1)
-    return Filtro(clave="anterior", desde=desde, hasta=hasta, cuenta=filtro.cuenta)
+    return Filtro(
+        clave="anterior", desde=desde, hasta=hasta, cuenta=filtro.cuenta, tienda=filtro.tienda
+    )

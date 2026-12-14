@@ -49,24 +49,42 @@
         <span class="listado-chips">
           {% if not pregunta.publicada %}
             <span class="chip"><span class="label">oculta</span></span>
-          {% elif pregunta.contestada %}
-            <span class="chip success soft"><span class="label">respondida</span></span>
+          {% elif pregunta.espera_vendedor %}
+            {% if pregunta.contestada %}
+              <span class="chip warning soft"><span class="label">réplica pendiente</span></span>
+            {% else %}
+              <span class="chip warning soft"><span class="label">sin responder</span></span>
+            {% endif %}
           {% else %}
-            <span class="chip warning soft"><span class="label">sin responder</span></span>
+            <span class="chip success soft"><span class="label">respondida</span></span>
           {% endif %}
         </span>
       </div>
 
       <p>{{ pregunta.texto }}</p>
 
+      {% for respuesta in pregunta.respuestas.all %}
+        <div class="respuesta{% if not respuesta.es_vendedor %} respuesta-comprador{% endif %}">
+          <span class="etiqueta-vendedor">
+            {% if respuesta.es_vendedor %}Vendedor{% else %}Comprador{% endif %} ·
+            {{ respuesta.nombre }} · {{ respuesta.creada|date:"d/m/Y H:i" }}
+          </span>
+          {{ respuesta.texto }}
+        </div>
+      {% empty %}
+        {% if pregunta.respuesta %}
+          <div class="respuesta"><span class="etiqueta-vendedor">Vendedor</span>{{ pregunta.respuesta }}</div>
+        {% endif %}
+      {% endfor %}
+
       <form method="post" action="{% url 'gestion_tienda:responder_pregunta' pregunta.pk %}">
         {% csrf_token %}
         <div class="filtro">
           <label class="etiqueta" for="respuesta-{{ pregunta.pk }}">
-            {% if pregunta.contestada %}Cambiar la respuesta{% else %}Respuesta{% endif %}
+            {% if pregunta.contestada %}Nueva respuesta{% else %}Respuesta{% endif %}
           </label>
           <textarea id="respuesta-{{ pregunta.pk }}" name="respuesta" rows="2" maxlength="2000"
-                    data-role="textarea">{{ pregunta.respuesta }}</textarea>
+                    data-role="textarea" placeholder="Escriba su respuesta para el comprador"></textarea>
         </div>
         <div class="filtro-boton acciones-bloque">
           <button type="submit" class="button small primary">

@@ -14,11 +14,13 @@ from datetime import datetime
 from typing import Any, Callable, Optional
 
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth import authenticate
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import LoginView, PasswordChangeView
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
-from django.urls import reverse
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_POST
@@ -39,6 +41,7 @@ EXENTAS = (
     "/panel_usuario/salir/",
     "/panel_usuario/bloquear/",
     "/panel_usuario/desbloquear/",
+    "/panel_usuario/admin/login/",
     "/panel_usuario/admin/jsi18n/",
     "/static/",
     "/media/",
@@ -204,3 +207,33 @@ def _error(request: HttpRequest, mensaje: str, de_fondo: bool) -> HttpResponse:
         return JsonResponse({"ok": False, "error": mensaje}, status=400)
     contexto = _contexto(request) | {"error": mensaje}
     return render(request, "bloqueado.html", contexto, status=400)
+
+
+class VistaEntrar(LoginView):
+    """La pantalla de entrar: al superadministrador lo lleva a su control."""
+
+    template_name = "entrar.html"
+    redirect_authenticated_user = True
+
+    def get_success_url(self) -> str:
+        siguiente = self.get_redirect_url()
+        if siguiente:
+            return siguiente
+        from multitienda.servicios import tienda_de_usuario
+
+        usuario = self.request.user
+        if usuario.is_superuser and tienda_de_usuario(usuario) is None:
+            return reverse("multitienda:control")
+        return super().get_success_url()
+
+
+class VistaCambiarClave(PasswordChangeView):
+    """Cada persona cambia su propia clave sin pasar por el administrador."""
+
+    template_name = "cambiar_clave.html"
+    success_url = reverse_lazy("cambiar_clave")
+
+    def form_valid(self, form: Any) -> HttpResponse:
+        respuesta = super().form_valid(form)
+        messages.success(self.request, "Su clave quedó actualizada.")
+        return respuesta

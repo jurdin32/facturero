@@ -167,9 +167,28 @@ class _Cabecera(forms.ModelForm):
     class Meta:
         abstract = True
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, tienda: Any = None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
+        self.tienda = tienda
+        from multitienda.tenencia import (
+            filtrar,
+            filtrar_clientes,
+            filtrar_productos,
+        )
+        from factec.django.documentos import Cliente, Producto
+
         for nombre, campo in self.fields.items():
+            if isinstance(campo, forms.ModelChoiceField):
+                modelo = getattr(campo.queryset, "model", None)
+                if modelo is not None:
+                    if issubclass(modelo, Cliente):
+                        campo.queryset = filtrar_clientes(campo.queryset, tienda)
+                    elif issubclass(modelo, Producto):
+                        campo.queryset = filtrar_productos(campo.queryset, tienda)
+                    elif modelo is Conductor:
+                        campo.queryset = filtrar(campo.queryset, "conductor", tienda)
+                    elif modelo is Vehiculo:
+                        campo.queryset = filtrar(campo.queryset, "vehiculo", tienda)
             if isinstance(campo.widget, forms.HiddenInput):
                 continue
             if isinstance(campo, forms.ModelChoiceField):
@@ -333,11 +352,19 @@ class FormularioGuiaRemision(_Cabecera):
             self.fields[nombre].required = False
         # Al volver a una guía guardada se deja elegido lo que tenía.
         if self.instance.pk:
-            self.fields["conductor"].initial = Conductor.objects.filter(
-                identificacion=self.instance.ruc_transportista
+            from multitienda.tenencia import filtrar
+
+            self.fields["conductor"].initial = filtrar(
+                Conductor.objects.filter(
+                    identificacion=self.instance.ruc_transportista
+                ),
+                "conductor",
+                self.tienda,
             ).first()
-            self.fields["vehiculo"].initial = Vehiculo.objects.filter(
-                placa=self.instance.placa
+            self.fields["vehiculo"].initial = filtrar(
+                Vehiculo.objects.filter(placa=self.instance.placa),
+                "vehiculo",
+                self.tienda,
             ).first()
 
     def save(self, commit: bool = True) -> Any:

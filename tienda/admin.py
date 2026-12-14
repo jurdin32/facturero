@@ -12,6 +12,7 @@ from decimal import Decimal
 from typing import Any
 
 from django.contrib import admin
+from django.forms.models import BaseInlineFormSet
 from django.db.models import Count
 from django.utils.html import format_html
 from factec.django.admin_documentos import ProductoAdmin as ProductoAdminFactec
@@ -50,6 +51,19 @@ class ImagenProductoInline(admin.TabularInline):
     fields = ("imagen", "alt", "orden")
 
 
+class ProductoTiendaInlineFormSet(BaseInlineFormSet):
+    """Crea la extensión copiando los campos heredados del producto padre."""
+
+    def save_new(self, form, commit=True):
+        padre = self.instance
+        hija = form.instance
+        if padre is not None:
+            setattr(hija, self.fk.name, padre)
+            for campo in padre._meta.concrete_fields:
+                setattr(hija, campo.attname, getattr(padre, campo.attname))
+        return super().save_new(form, commit=commit)
+
+
 class ProductoTiendaInline(admin.StackedInline):
     """La parte de tienda del producto, dentro de su pantalla del catálogo fiscal.
 
@@ -57,6 +71,7 @@ class ProductoTiendaInline(admin.StackedInline):
     """
 
     model = ProductoTienda
+    formset = ProductoTiendaInlineFormSet
     fk_name = "producto_ptr"
     extra = 0
     max_num = 1
@@ -71,9 +86,8 @@ class ProductoTiendaInline(admin.StackedInline):
                            "facturando igual.",
         }),
         ("Textos", {
-            "fields": ("titulo", "resumen", "descripcion_larga"),
-            "description": "El nombre de la web es opcional: si se deja vacío se usa "
-                           "la descripción del producto.",
+            "fields": ("resumen", "descripcion_larga"),
+            "description": "El nombre en la web es la descripción del producto.",
         }),
         ("Precio", {
             "fields": ("precio_web", "precio_oferta", "oferta_desde", "oferta_hasta"),
@@ -117,7 +131,7 @@ class ProductoTiendaAdmin(admin.ModelAdmin):
             "description": "El producto y su precio fiscal se editan en el catálogo "
                            "del SRI; aquí se decide cómo se ve en la tienda.",
         }),
-        ("Textos", {"fields": ("titulo", "resumen", "descripcion_larga")}),
+        ("Textos", {"fields": ("resumen", "descripcion_larga")}),
         ("Precio", {
             "fields": ("precio_web", "precio_oferta", "oferta_desde", "oferta_hasta"),
             "description": "Sin impuestos, como el precio del producto. En la web se "
@@ -254,9 +268,9 @@ class PedidoAdmin(admin.ModelAdmin):
 
 @admin.register(Pregunta)
 class PreguntaAdmin(admin.ModelAdmin):
-    list_display = ("producto", "nombre", "texto_corto", "estado", "creada")
+    list_display = ("producto", "nombre", "usuario", "texto_corto", "estado", "creada")
     list_filter = ("publicada", "producto__categoria")
-    search_fields = ("nombre", "texto", "respuesta", "producto__descripcion")
+    search_fields = ("nombre", "email", "usuario__email", "texto", "respuesta", "producto__descripcion")
     readonly_fields = ("creada", "respondida", "respondida_por")
     list_per_page = 50
 
@@ -273,9 +287,9 @@ class PreguntaAdmin(admin.ModelAdmin):
 
 @admin.register(Resena)
 class ResenaAdmin(admin.ModelAdmin):
-    list_display = ("producto", "nombre", "calificacion", "aprobada", "creada")
+    list_display = ("producto", "nombre", "usuario", "calificacion", "aprobada", "creada")
     list_filter = ("aprobada", "calificacion", "producto__categoria")
-    search_fields = ("nombre", "comentario", "producto__descripcion")
+    search_fields = ("nombre", "email", "usuario__email", "comentario", "producto__descripcion")
     readonly_fields = ("creada",)
     list_editable = ("aprobada",)
     list_per_page = 50

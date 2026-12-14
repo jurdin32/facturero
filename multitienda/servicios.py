@@ -326,6 +326,7 @@ def reputacion_de_tienda(tienda: Optional[Tienda]) -> dict:
     from tienda.models import Resena
 
     vacio = {
+        "mostrar": False,
         "promedio": 0.0,
         "total_resenas": 0,
         "puntaje": 0,
@@ -386,6 +387,7 @@ def reputacion_de_tienda(tienda: Optional[Tienda]) -> dict:
         mostrarse, minimo = True, 1
     visible = bool(mostrarse) and (total >= max(minimo, 0))
     return {
+        "mostrar": bool(mostrarse),
         "promedio": promedio,
         "total_resenas": total,
         "puntaje": puntaje,
@@ -428,6 +430,7 @@ def _crear_rol_con_permisos(nombre: str, descripcion: str, escribir: set[str], l
 _SOLO_PLATAFORMA = {
     "control_monetario",
     "tiendas",
+    "enlaces_registro",
     "roles",
     "usuarios",
     "opciones",

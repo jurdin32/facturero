@@ -13,6 +13,8 @@ from typing import Any, Dict
 
 from personalize_options import ajustes
 
+from .colores import paleta_lateral, paleta_marca
+
 __all__ = ["apariencia"]
 
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -37,13 +39,19 @@ def apariencia(request: Any) -> Dict[str, Any]:
     densidad = (ajustes.texto("interfaz_densidad", "comoda") or "comoda").lower()
     if densidad not in _DENSIDADES:
         densidad = "comoda"
+    color_marca = _color(ajustes.texto("interfaz_color_marca", "#1570ef"), "#1570ef")
+    color_lateral = _color(ajustes.texto("interfaz_color_lateral", "#101828"), "#101828")
+    paleta = paleta_marca(color_marca)
+    lateral = paleta_lateral(color_lateral)
     return {
         "apariencia": {
             "nombre": ajustes.texto("interfaz_nombre", "Facturación electrónica") or "Facturación electrónica",
-            "color_marca": _color(ajustes.texto("interfaz_color_marca", "#1570ef"), "#1570ef"),
-            "color_lateral": _color(ajustes.texto("interfaz_color_lateral", "#101828"), "#101828"),
+            "color_marca": color_marca,
+            "color_lateral": color_lateral,
             "radio": _entero(ajustes.texto("interfaz_radio", "8"), 8, 0, 20),
             "ancho": _entero(ajustes.texto("interfaz_ancho", "1560"), 1560, 960, 2400),
             "densidad": densidad,
+            **paleta,
+            **lateral,
         }
     }

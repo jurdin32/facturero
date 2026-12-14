@@ -22,6 +22,7 @@ urlpatterns = [
         name="productos_carga_importar",
     ),
     path("productos/nuevo/", views.producto, name="producto_nuevo"),
+    path("productos/<int:pk>/eliminar/", views.producto_eliminar, name="producto_eliminar"),
     path("productos/<int:pk>/", views.producto, name="producto"),
     path("clientes/", views.clientes, name="clientes"),
     path("clientes/nuevo/", views.cliente, name="cliente_nuevo"),

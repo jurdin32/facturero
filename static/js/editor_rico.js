@@ -68,7 +68,7 @@
     caja.dataset.editorRicoListo = "1";
 
     var configuracion = {
-      toolbar: "producto",
+      toolbar: caja.dataset.editorToolbar || "producto",
       toolbar_producto:
         "{bold,italic,underline,strike,forecolor,backcolor}" +
         "|{justifyleft,justifycenter,justifyright,justifyfull}" +
@@ -77,8 +77,15 @@
         " / {removeformat,find}|{insertlink,inserttable,insertcode}" +
         "|{preview,code,selectall}" +
         " #{fullscreenenter,fullscreenexit,undo,redo}",
-      height: "340px",
-      placeholder: "Materiales, medidas, qué incluye…",
+      toolbar_resumen:
+        "{bold,italic,underline,strike,forecolor,backcolor}" +
+        "|{justifyleft,justifycenter,justifyright,justifyfull}" +
+        "|{insertorderedlist,insertunorderedlist,insertblockquote}" +
+        "|{removeformat}|{insertlink}" +
+        "|{preview,code,selectall}" +
+        " #{fullscreenenter,fullscreenexit,undo,redo}",
+      height: caja.dataset.editorAlto || "340px",
+      placeholder: caja.dataset.editorPlaceholder || "Materiales, medidas, qué incluye…",
       skin: "rounded-corner",
     };
     var instancia = new window.RichTextEditor("#" + id, configuracion);

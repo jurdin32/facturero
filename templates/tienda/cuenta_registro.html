@@ -1,0 +1,62 @@
+{% extends "tienda/base.html" %}
+{% load tiendas %}
+
+{% block titulo %}Crear mi cuenta{% endblock %}
+
+{% block contenido %}
+<div class="lienzo">
+  <p class="migas"><a href="{% url_tienda 'portada' %}">Tienda</a> › Crear cuenta</p>
+  <div class="cuenta-caja">
+    <div class="panel cuenta-panel">
+      <p class="cuenta-eyebrow">Compradores</p>
+      <h1>Crear mi cuenta</h1>
+      <p class="tarjeta-meta">Es rápido: con su nombre, correo y una contraseña.</p>
+
+      {% if formulario.non_field_errors %}
+        <p class="aviso error" role="alert">{{ formulario.non_field_errors.0 }}</p>
+      {% endif %}
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+        <div class="campo">
+          <label for="{{ formulario.nombre.id_for_label }}">{{ formulario.nombre.label }}</label>
+          {{ formulario.nombre }}
+          {% if formulario.nombre.errors %}<p class="error">{{ formulario.nombre.errors.0 }}</p>{% endif %}
+        </div>
+        <div class="campo">
+          <label for="{{ formulario.email.id_for_label }}">{{ formulario.email.label }}</label>
+          {{ formulario.email }}
+          {% if formulario.email.errors %}<p class="error">{{ formulario.email.errors.0 }}</p>{% endif %}
+        </div>
+        <div class="campo">
+          <label for="{{ formulario.password1.id_for_label }}">{{ formulario.password1.label }}</label>
+          {{ formulario.password1 }}
+          {% if formulario.password1.help_text %}<p class="ayuda">{{ formulario.password1.help_text }}</p>{% endif %}
+          {% if formulario.password1.errors %}<p class="error">{{ formulario.password1.errors.0 }}</p>{% endif %}
+        </div>
+        <div class="campo">
+          <label for="{{ formulario.password2.id_for_label }}">{{ formulario.password2.label }}</label>
+          {{ formulario.password2 }}
+          {% if formulario.password2.errors %}<p class="error">{{ formulario.password2.errors.0 }}</p>{% endif %}
+        </div>
+        <button class="boton" style="width:100%" type="submit">Crear mi cuenta</button>
+      </form>
+
+      <p class="cuenta-otra">
+        ¿Ya tiene cuenta?
+        <a href="{% url_tienda 'entrar' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Iniciar sesión</a>
+      </p>
+    </div>
+
+    <aside class="cuenta-lateral">
+      <h2>Su compra, más simple</h2>
+      <ul>
+        <li>Ya no vuelve a escribir sus datos en cada pedido.</li>
+        <li>Consulta sus pedidos desde su cuenta.</li>
+        <li>Puede seguir comprando como invitado cuando quiera.</li>
+      </ul>
+    </aside>
+  </div>
+</div>
+{% endblock %}

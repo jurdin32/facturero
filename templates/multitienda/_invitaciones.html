@@ -9,15 +9,10 @@
       </p>
     </div>
   </div>
-  <div class="acciones-fila acciones-separadas">
-    <a class="button primary small" href="{% url 'multitienda:invitacion_nueva' %}">
-      <span class="mif-link"></span> Generar enlace
-    </a>
-    <span class="ayuda">
-      Antes de generar el enlace se consulta el SRI para verificar que el RUC esté
-      activo y no cerrado. El enlace queda atado a ese RUC y no se puede usar dos veces.
-    </span>
-  </div>
+  <p class="ayuda">
+    Antes de generar el enlace se consulta el SRI para verificar que el RUC esté
+    activo y no cerrado. El enlace queda atado a ese RUC y no se puede usar dos veces.
+  </p>
 
   {% if invitaciones %}
     <div class="desliza" style="margin-top:var(--e4)">

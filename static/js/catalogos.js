@@ -410,7 +410,7 @@
       }).length;
       if (notaFotos) {
         notaFotos.textContent = conFotos
-          ? "Se descargarán las fotos indicadas en " +
+          ? "Se cargarán las fotos indicadas en " +
             conFotos +
             " fila(s) al confirmar la importación."
           : "";
@@ -596,6 +596,38 @@
   }
 
   /* ------------------------------------------------------------ eventos */
+
+  document.addEventListener("submit", function (evento) {
+    var formulario = evento.target.closest("form[data-confirmar-eliminar]");
+    if (!formulario) {
+      return;
+    }
+    evento.preventDefault();
+    var confirmar = function () {
+      formulario.submit();
+    };
+    if (!window.Metro || !Metro.dialog) {
+      if (window.confirm(formulario.dataset.confirmarEliminar || "¿Eliminar el producto?")) {
+        confirmar();
+      }
+      return;
+    }
+    Metro.dialog.create({
+      title: formulario.dataset.titulo || "Eliminar el producto",
+      content: formulario.dataset.confirmarEliminar,
+      closeButton: true,
+      defaultActions: false,
+      clsDialog: "dialogo-confirmar",
+      customButtons: [
+        {
+          text: formulario.dataset.aceptar || "Eliminarlo",
+          cls: "js-dialog-close primary",
+          onclick: confirmar,
+        },
+        { text: "Cancelar", cls: "js-dialog-close" },
+      ],
+    });
+  });
 
   document.addEventListener("click", function (evento) {
     var enlaceProducto = evento.target.closest("[data-abrir-producto]");

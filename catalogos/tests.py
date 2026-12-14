@@ -12,6 +12,7 @@ import json
 import shutil
 import tempfile
 from decimal import Decimal
+from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
@@ -28,15 +29,18 @@ from factec.django.documentos import (
 )
 
 from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
 
 from catalogos.carga_masiva import COLUMNAS, COLUMNAS_OBLIGATORIAS, generar_plantilla
 from inventario.models import Existencia, Movimiento
+from multitienda.models import Tienda
 from tienda.models import Categoria, ImagenProducto, ProductoTienda
 
 __all__ = [
     "PruebasDelCatalogo",
     "PruebasDelTransporte",
     "PruebasDeLaTiendaEnElCatalogo",
+    "PruebasDeEliminarProducto",
 ]
 
 
@@ -101,6 +105,71 @@ class PruebasDelCatalogo(TestCase):
 
         self.assertNotIn('name="codigo_principal"', pagina)
         self.assertNotIn("Automático: P-001 para productos", pagina)
+
+    def test_la_descripcion_se_guarda_en_mayusculas_aunque_se_escriba_en_minusculas(self) -> None:
+        respuesta = self.client.post(
+            "/panel_usuario/catalogos/productos/nuevo/",
+            {
+                "tipo": "servicio",
+                "codigo_principal": "MAYUS-1",
+                "descripcion": "desarrollo de software a la medida",
+                "unidad_medida": "SERVICIO",
+                "precio_unitario": "200",
+                "codigo_porcentaje_iva": "4",
+                "activo": "on",
+            },
+        )
+
+        self.assertEqual(respuesta.status_code, 302)
+        producto = Producto.objects.get(codigo_principal="MAYUS-1")
+        self.assertEqual(producto.descripcion, "DESARROLLO DE SOFTWARE A LA MEDIDA")
+
+    def test_detalles_adicionales_explican_el_formato_si_se_escribe_texto_libre(self) -> None:
+        respuesta = self.client.post(
+            "/panel_usuario/catalogos/productos/nuevo/",
+            {
+                "tipo": "servicio",
+                "codigo_principal": "SRV-ADICIONALES",
+                "descripcion": "DESARROLLO DE SOFTWARE",
+                "unidad_medida": "SERVICIO",
+                "precio_unitario": "200",
+                "codigo_porcentaje_iva": "4",
+                "activo": "on",
+                "datos_adicionales": "desarrollo incluye supervisión y hosting por 3 meses",
+            },
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        pagina = respuesta.content.decode()
+        self.assertIn("debe escribirse como un par NOMBRE=VALOR", pagina)
+        self.assertIn("MARCA=ACME; GARANTIA=12 MESES", pagina)
+        self.assertIn("Observaciones o en la Descripción", pagina)
+        self.assertFalse(
+            Producto.objects.filter(codigo_principal="SRV-ADICIONALES").exists()
+        )
+
+    def test_la_lista_muestra_si_el_producto_esta_activo_o_inactivo(self) -> None:
+        activo = Producto.objects.create(
+            tipo="producto", codigo_principal="ACT-1", descripcion="PRODUCTO ACTIVO",
+            precio_unitario="10", activo=True,
+        )
+        inactivo = Producto.objects.create(
+            tipo="producto", codigo_principal="INA-1", descripcion="PRODUCTO INACTIVO",
+            precio_unitario="10", activo=False,
+        )
+
+        listado = self.client.get("/panel_usuario/catalogos/productos/")
+        self.assertContains(listado, ">Activo</span>")
+        self.assertContains(listado, ">Inactivo</span>")
+
+        ficha_activa = self.client.get(
+            f"/panel_usuario/catalogos/productos/{activo.pk}/"
+        )
+        ficha_inactiva = self.client.get(
+            f"/panel_usuario/catalogos/productos/{inactivo.pk}/"
+        )
+        self.assertContains(ficha_activa, ">Activo</span>")
+        self.assertContains(ficha_inactiva, ">Inactivo</span>")
 
     def test_la_lista_dice_cuantas_veces_se_ha_facturado_cada_producto(self) -> None:
         producto = Producto.objects.create(
@@ -385,6 +454,25 @@ class PruebasDeLaTiendaEnElCatalogo(TestCase):
 
         self.assertNotContains(respuesta, "verla en la tienda")
 
+    def test_el_resumen_es_texto_rico_con_maximo_500_caracteres(self) -> None:
+        pagina = self.client.get("/panel_usuario/catalogos/productos/nuevo/").content.decode()
+        self.assertIn("editor-rico-resumen", pagina)
+        self.assertIn("Máximo 500 caracteres", pagina)
+
+        datos = self.datos()
+        datos.update(self.datos_de_tienda(resumen="<p>Hola <strong>mundo</strong></p>"))
+        respuesta = self.client.post("/panel_usuario/catalogos/productos/nuevo/", datos)
+        self.assertEqual(respuesta.status_code, 302)
+        tienda = ProductoTienda.de(Producto.objects.get())
+        self.assertEqual(tienda.resumen, "<p>Hola <strong>mundo</strong></p>")
+        self.assertIn("<strong>mundo</strong>", tienda.resumen_html)
+
+        demasiado = self.datos()
+        demasiado.update(self.datos_de_tienda(resumen="x" * 501))
+        respuesta = self.client.post("/panel_usuario/catalogos/productos/nuevo/", demasiado)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(Producto.objects.count(), 1)
+
     def test_el_producto_se_publica_desde_su_pantalla(self) -> None:
         foto = SimpleUploadedFile("frente.png", b"\x89PNG\r\n\x1a\n", content_type="image/png")
         datos = self.datos()
@@ -407,7 +495,8 @@ class PruebasDeLaTiendaEnElCatalogo(TestCase):
         tienda = ProductoTienda.de(producto)
         self.assertIsNotNone(tienda)
         self.assertTrue(tienda.publicado)
-        self.assertEqual(tienda.titulo, "Caja de doce")
+        self.assertEqual(tienda.titulo, "")
+        self.assertEqual(tienda.nombre, "CAJA DE DOCE")
         self.assertEqual(tienda.precio_web, Decimal("9.99"))
         self.assertEqual(tienda.slug, "caja-de-doce")
         self.assertEqual(tienda.imagenes.count(), 1)
@@ -564,6 +653,123 @@ class PruebasDeLaTiendaEnElCatalogo(TestCase):
         self.assertFalse(tienda.publicado)
         self.assertEqual(tienda.imagenes.count(), 1)
 
+class PruebasDeEliminarProducto(TestCase):
+    """El administrador de una tienda elimina solo los productos de su tienda."""
+
+    def setUp(self) -> None:
+        self.tienda = Tienda.objects.create(nombre="Compuventas", slug="compuventas")
+        self.otra_tienda = Tienda.objects.create(nombre="Otra tienda", slug="otra")
+        self.admin = User.objects.create_user("admin-compuventas", password="x")
+        self.tienda.administrador = self.admin
+        self.tienda.save()
+        self.client.force_login(self.admin)
+
+    def _producto(self, descripcion: str, tienda=None) -> Producto:
+        producto = Producto.objects.create(
+            tipo="producto",
+            descripcion=descripcion,
+            precio_unitario=Decimal("10.00"),
+            unidad_medida="UNIDAD",
+        )
+        if tienda is not None:
+            extension = ProductoTienda.extender(producto)
+            extension.tienda = tienda
+            extension.save()
+        return producto
+
+    def _eliminar(self, producto: Producto):
+        return self.client.post(
+            f"/panel_usuario/catalogos/productos/{producto.pk}/eliminar/"
+        )
+
+    def test_el_admin_elimina_un_producto_de_su_tienda(self) -> None:
+        producto = self._producto("PRODUCTO DE COMPUVENTAS", self.tienda)
+
+        respuesta = self._eliminar(producto)
+
+        self.assertRedirects(respuesta, "/panel_usuario/catalogos/productos/")
+        self.assertFalse(Producto.objects.filter(pk=producto.pk).exists())
+        self.assertFalse(ProductoTienda.objects.filter(pk=producto.pk).exists())
+
+    def test_el_admin_no_elimina_un_producto_de_otra_tienda(self) -> None:
+        producto = self._producto("PRODUCTO DE OTRA TIENDA", self.otra_tienda)
+
+        respuesta = self._eliminar(producto)
+
+        self.assertEqual(respuesta.status_code, 404)
+        self.assertTrue(Producto.objects.filter(pk=producto.pk).exists())
+
+    def test_el_admin_no_ve_ni_elimina_un_producto_sin_tienda(self) -> None:
+        producto = self._producto("PRODUCTO SIN TIENDA")
+
+        listado = self.client.get("/panel_usuario/catalogos/productos/")
+        self.assertNotContains(listado, "PRODUCTO SIN TIENDA")
+        self.assertEqual(
+            self.client.get(
+                f"/panel_usuario/catalogos/productos/{producto.pk}/"
+            ).status_code,
+            404,
+        )
+
+        respuesta = self._eliminar(producto)
+
+        self.assertEqual(respuesta.status_code, 404)
+        self.assertTrue(Producto.objects.filter(pk=producto.pk).exists())
+
+    def test_eliminar_solo_se_ofrece_en_los_productos_de_su_tienda(self) -> None:
+        propio = self._producto("PROPIO", self.tienda)
+        compartido = self._producto("COMPARTIDO")
+        ajeno = self._producto("AJENO", self.otra_tienda)
+
+        listado = self.client.get("/panel_usuario/catalogos/productos/")
+        self.assertContains(listado, f"/productos/{propio.pk}/eliminar/")
+        self.assertNotContains(listado, f"/productos/{compartido.pk}/eliminar/")
+
+        ficha_propia = self.client.get(
+            f"/panel_usuario/catalogos/productos/{propio.pk}/"
+        )
+        self.assertContains(ficha_propia, f"/productos/{propio.pk}/eliminar/")
+
+        self.assertEqual(
+            self.client.get(
+                f"/panel_usuario/catalogos/productos/{compartido.pk}/"
+            ).status_code,
+            404,
+        )
+
+        ficha_ajena = self.client.get(
+            f"/panel_usuario/catalogos/productos/{ajeno.pk}/"
+        )
+        self.assertEqual(ficha_ajena.status_code, 404)
+
+    def test_el_superadmin_sin_tienda_no_ve_productos_de_ninguna_tienda(self) -> None:
+        producto = self._producto("PRODUCTO DE COMPUVENTAS", self.tienda)
+        superadmin = User.objects.create_superuser(
+            "superadmin-catalogo", "superadmin@example.com", "x"
+        )
+        self.client.force_login(superadmin)
+
+        listado = self.client.get("/panel_usuario/catalogos/productos/")
+
+        self.assertNotContains(listado, "PRODUCTO DE COMPUVENTAS")
+        self.assertEqual(
+            self.client.get(
+                f"/panel_usuario/catalogos/productos/{producto.pk}/"
+            ).status_code,
+            404,
+        )
+
+    def test_eliminar_exige_post(self) -> None:
+        producto = self._producto("PRODUCTO DE COMPUVENTAS", self.tienda)
+
+        respuesta = self.client.get(
+            f"/panel_usuario/catalogos/productos/{producto.pk}/eliminar/"
+        )
+
+        self.assertEqual(respuesta.status_code, 405)
+        self.assertTrue(Producto.objects.filter(pk=producto.pk).exists())
+
+
 class PruebasDeLaCargaMasiva(TestCase):
     """La plantilla, la vista previa y la importación de productos en lote."""
 
@@ -593,18 +799,13 @@ class PruebasDeLaCargaMasiva(TestCase):
             "codigo_porcentaje_iva": "IVA 15%",
             "unidad_medida": "CAJA",
             "codigo_auxiliar": "CAJ-12",
-            "datos_adicionales": "MARCA=ACME",
-            "activo": "Sí",
+            "porcentaje_ganancia": "15",
+            "detalle": "MARCA=ACME; GARANTIA=12 MESES",
             "stock_inicial": "12",
             "minimo": "5",
             "ubicacion": "Bodega A",
             "publicado": "Sí",
             "destacado": "No",
-            "orden": "2",
-            "titulo": "Caja de doce",
-            "resumen": "Doce unidades",
-            "descripcion_larga": "**Algodón**",
-            "precio_web": "9,99",
             "precio_oferta": "",
             "peso": "0,250",
             "oferta_desde": "",
@@ -636,10 +837,77 @@ class PruebasDeLaCargaMasiva(TestCase):
                 self.assertTrue(relleno.start_color.rgb.endswith("C00000"))
             else:
                 self.assertTrue(relleno.start_color.rgb.endswith("334155"))
-        self.assertIn("Precio de costo sin IVA", titulos)
+        self.assertIn("Detalle", titulos)
         self.assertIn("Porcentaje de ganancia (%)", titulos)
+        for repetida in ("Nombre en la web", "Resumen", "Descripción larga",
+                         "Precio en la web", "Detalles adicionales",
+                         "Se puede facturar", "Precio de costo sin IVA",
+                         "Orden"):
+            self.assertNotIn(repetida, titulos)
         self.assertIn("Instrucciones", libro.sheetnames)
         self.assertIn("Ejemplo", libro.sheetnames)
+
+    def test_la_plantilla_configura_desplegables_y_valida_sus_opciones(self):
+        Categoria.objects.create(nombre="ROPA")
+        libro = load_workbook(io.BytesIO(generar_plantilla(None)))
+        hoja = libro["Productos"]
+        letras = {
+            columna.clave: get_column_letter(indice)
+            for indice, columna in enumerate(COLUMNAS, 1)
+        }
+
+        def validacion(columna):
+            letra = letras[columna]
+            for dato in hoja.data_validations.dataValidation:
+                if any(get_column_letter(rango.min_col) == letra for rango in dato.sqref.ranges):
+                    return dato
+            self.fail(f"La columna «{columna}» no tiene lista desplegable.")
+
+        for columna in ("publicado", "destacado"):
+            dato = validacion(columna)
+            self.assertEqual(dato.type, "list")
+            self.assertEqual(dato.formula1, '"Sí,No"')
+            self.assertTrue(dato.showErrorMessage)
+            self.assertFalse(dato.showDropDown)
+
+        for columna in ("tipo", "codigo_porcentaje_iva"):
+            self.assertTrue(validacion(columna).showErrorMessage)
+
+        unidad = validacion("unidad_medida")
+        self.assertIn("UNIDAD", unidad.formula1)
+        self.assertIn("SERVICIO", unidad.formula1)
+        self.assertIn("CAJA", unidad.formula1)
+        self.assertIn("HORA", unidad.formula1)
+        self.assertFalse(unidad.showErrorMessage)
+
+        categoria = validacion("categoria")
+        self.assertIn("Listas!", categoria.formula1)
+        self.assertFalse(categoria.showErrorMessage)
+
+    def test_el_detalle_libre_se_usa_en_la_tienda_y_en_la_factura(self) -> None:
+        texto = "desarrollo incluye supervisión y hosting por 3 meses"
+        archivo = self._archivo([self._fila_valida(detalle=texto)])
+
+        revisar = self.client.post(
+            "/panel_usuario/catalogos/productos/carga-masiva/revisar/",
+            {"archivo": archivo},
+            HTTP_X_REQUESTED_WITH="fetch",
+        )
+        self.assertEqual(revisar.json()["resumen"]["validos"], 1)
+
+        archivo = self._archivo([self._fila_valida(detalle=texto)])
+        respuesta = self.client.post(
+            "/panel_usuario/catalogos/productos/carga-masiva/importar/",
+            {"archivo": archivo},
+            HTTP_X_REQUESTED_WITH="fetch",
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.json()["importados"], 1)
+        producto = Producto.objects.get(codigo_principal="P-001")
+        self.assertEqual(producto.datos_adicionales, f"DETALLE={texto.upper()}")
+        tienda = ProductoTienda.de(producto)
+        self.assertIn(texto, tienda.descripcion_larga)
 
     def test_la_vista_previa_senala_faltantes_sin_guardar(self):
         archivo = self._archivo(
@@ -682,7 +950,9 @@ class PruebasDeLaCargaMasiva(TestCase):
         self.assertEqual(datos["importados"], 1)
         self.assertEqual(datos["con_errores"], 0)
         producto = Producto.objects.get(codigo_principal="P-001")
-        self.assertEqual(producto.precio_unitario, Decimal("10.50"))
+        self.assertEqual(producto.precio_costo, Decimal("10.50"))
+        self.assertEqual(producto.porcentaje_ganancia, Decimal("15.00"))
+        self.assertEqual(producto.precio_unitario, Decimal("12.08"))
         self.assertEqual(producto.unidad_medida, "CAJA")
         self.assertTrue(producto.activo)
         existencia = Existencia.objects.get(producto=producto)
@@ -690,25 +960,22 @@ class PruebasDeLaCargaMasiva(TestCase):
         self.assertEqual(existencia.ubicacion, "Bodega A")
         movimiento = Movimiento.objects.get(producto=producto)
         self.assertEqual(movimiento.cantidad, Decimal("12"))
+        self.assertEqual(producto.datos_adicionales, "MARCA=ACME; GARANTIA=12 MESES")
         tienda = ProductoTienda.de(producto)
         self.assertIsNotNone(tienda)
         self.assertTrue(tienda.publicado)
-        self.assertEqual(tienda.titulo, "Caja de doce")
-        self.assertEqual(tienda.resumen, "Doce unidades")
-        self.assertIn("<strong>Algodón</strong>", tienda.descripcion_larga)
-        self.assertEqual(tienda.precio_web, Decimal("9.99"))
+        self.assertEqual(tienda.titulo, "")
+        self.assertEqual(tienda.nombre, "CAJA DE DOCE")
+        self.assertEqual(tienda.resumen, "")
+        self.assertIn("<strong>MARCA:</strong> ACME", tienda.descripcion_larga)
+        self.assertIn("<strong>GARANTIA:</strong> 12 MESES", tienda.descripcion_larga)
+        self.assertIsNone(tienda.precio_web)
+        self.assertEqual(tienda.precio_base_sin_iva, Decimal("12.08"))
         self.assertEqual(tienda.categoria.nombre, "Ropa")
-        self.assertEqual(tienda.orden, 2)
 
-    def test_importar_calcula_el_precio_con_costo_y_ganancia(self):
+    def test_la_descripcion_importada_se_guarda_en_mayusculas(self) -> None:
         archivo = self._archivo(
-            [
-                self._fila_valida(
-                    precio_unitario="",
-                    precio_costo="8,00",
-                    porcentaje_ganancia="31,25",
-                )
-            ]
+            [self._fila_valida(descripcion="desarrollo de software a la medida")]
         )
 
         respuesta = self.client.post(
@@ -720,9 +987,64 @@ class PruebasDeLaCargaMasiva(TestCase):
         self.assertEqual(respuesta.status_code, 200)
         self.assertEqual(respuesta.json()["importados"], 1)
         producto = Producto.objects.get(codigo_principal="P-001")
-        self.assertEqual(producto.precio_costo, Decimal("8.00"))
-        self.assertEqual(producto.porcentaje_ganancia, Decimal("31.25"))
+        self.assertEqual(producto.descripcion, "DESARROLLO DE SOFTWARE A LA MEDIDA")
+        self.assertEqual(ProductoTienda.de(producto).nombre, "DESARROLLO DE SOFTWARE A LA MEDIDA")
+
+    def test_el_detalle_se_guarda_en_mayusculas_aunque_se_escriba_en_minusculas(self):
+        archivo = self._archivo(
+            [self._fila_valida(detalle="marca=ninguna")],
+        )
+
+        respuesta = self.client.post(
+            "/panel_usuario/catalogos/productos/carga-masiva/importar/",
+            {"archivo": archivo},
+            HTTP_X_REQUESTED_WITH="fetch",
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.json()["importados"], 1)
+        producto = Producto.objects.get(codigo_principal="P-001")
+        self.assertEqual(producto.datos_adicionales, "MARCA=NINGUNA")
+        tienda = ProductoTienda.de(producto)
+        self.assertIn("<strong>MARCA:</strong> NINGUNA", tienda.descripcion_larga)
+
+    def test_la_oferta_se_valida_contra_el_precio_con_la_ganancia_sumada(self):
+        archivo = self._archivo(
+            [
+                self._fila_valida(
+                    precio_unitario="10,50",
+                    porcentaje_ganancia="20",
+                    precio_oferta="11,50",
+                )
+            ]
+        )
+
+        respuesta = self.client.post(
+            "/panel_usuario/catalogos/productos/carga-masiva/revisar/",
+            {"archivo": archivo},
+            HTTP_X_REQUESTED_WITH="fetch",
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.json()["resumen"]["validos"], 1)
+
+    def test_importar_deja_el_costo_igual_al_precio_unico(self):
+        archivo = self._archivo(
+            [self._fila_valida(precio_unitario="10,50", porcentaje_ganancia="")]
+        )
+
+        respuesta = self.client.post(
+            "/panel_usuario/catalogos/productos/carga-masiva/importar/",
+            {"archivo": archivo},
+            HTTP_X_REQUESTED_WITH="fetch",
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.json()["importados"], 1)
+        producto = Producto.objects.get(codigo_principal="P-001")
         self.assertEqual(producto.precio_unitario, Decimal("10.50"))
+        self.assertEqual(producto.precio_costo, Decimal("10.50"))
+        self.assertIsNone(producto.porcentaje_ganancia)
 
     def test_importar_acepta_csv_con_columnas_obligatorias(self):
         contenido = (
@@ -764,35 +1086,23 @@ class PruebasDeLaCargaMasiva(TestCase):
             ["P-001", "S-001"],
         )
 
-    def test_importar_descarga_las_fotos_indicadas(self):
-        class RespuestaFoto:
-            headers = {"Content-Type": "image/png"}
-            status_code = 200
-
-            def raise_for_status(self):
-                return None
-
-            def iter_content(self, tamano):
-                yield b"\x89PNG\r\n\x1a\n"
-
-            def close(self):
-                return None
-
+    def test_importar_carga_las_fotos_desde_una_ruta_local(self):
         with tempfile.TemporaryDirectory() as carpeta, override_settings(MEDIA_ROOT=carpeta):
-            with patch("catalogos.carga_masiva.requests.get", return_value=RespuestaFoto()):
-                archivo = self._archivo(
-                    [
-                        self._fila_valida(
-                            fotos="https://example.com/frente.png",
-                            fotos_alt="Frente de la caja",
-                        )
-                    ]
-                )
-                respuesta = self.client.post(
-                    "/panel_usuario/catalogos/productos/carga-masiva/importar/",
-                    {"archivo": archivo},
-                    HTTP_X_REQUESTED_WITH="fetch",
-                )
+            origen = Path(carpeta) / "frente.png"
+            origen.write_bytes(b"\x89PNG\r\n\x1a\n")
+            archivo = self._archivo(
+                [
+                    self._fila_valida(
+                        fotos=str(origen),
+                        fotos_alt="Frente de la caja",
+                    )
+                ]
+            )
+            respuesta = self.client.post(
+                "/panel_usuario/catalogos/productos/carga-masiva/importar/",
+                {"archivo": archivo},
+                HTTP_X_REQUESTED_WITH="fetch",
+            )
 
             self.assertEqual(respuesta.status_code, 200)
             self.assertEqual(respuesta.json()["importados"], 1)
@@ -801,6 +1111,52 @@ class PruebasDeLaCargaMasiva(TestCase):
             self.assertEqual(imagen.alt, "Frente de la caja")
             self.assertFalse(imagen.es_video)
             self.assertTrue(imagen.imagen.name.endswith(".png"))
+
+    def test_la_carga_masiva_rechaza_una_url_como_foto(self):
+        archivo = self._archivo(
+            [self._fila_valida(fotos="https://example.com/frente.png")]
+        )
+        respuesta = self.client.post(
+            "/panel_usuario/catalogos/productos/carga-masiva/revisar/",
+            {"archivo": archivo},
+            HTTP_X_REQUESTED_WITH="fetch",
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        datos = respuesta.json()
+        self.assertEqual(datos["resumen"]["validos"], 0)
+        self.assertTrue(
+            any("URL" in error and "ruta local" in error for error in datos["filas"][0]["errores"])
+        )
+
+    def test_la_categoria_nueva_se_crea_en_mayusculas_al_importar(self):
+        with tempfile.TemporaryDirectory() as carpeta, override_settings(MEDIA_ROOT=carpeta):
+            archivo = self._archivo(
+                [self._fila_valida(categoria="Ropa › Camisetas")]
+            )
+            revisar = self.client.post(
+                "/panel_usuario/catalogos/productos/carga-masiva/revisar/",
+                {"archivo": archivo},
+                HTTP_X_REQUESTED_WITH="fetch",
+            )
+            self.assertEqual(revisar.json()["resumen"]["validos"], 1)
+            self.assertFalse(Categoria.objects.filter(nombre="ROPA").exists())
+
+            archivo = self._archivo(
+                [self._fila_valida(categoria="Ropa › Camisetas")]
+            )
+            respuesta = self.client.post(
+                "/panel_usuario/catalogos/productos/carga-masiva/importar/",
+                {"archivo": archivo},
+                HTTP_X_REQUESTED_WITH="fetch",
+            )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.json()["importados"], 1)
+        categoria = Categoria.objects.get(nombre="CAMISETAS")
+        self.assertEqual(categoria.padre.nombre, "ROPA")
+        producto = Producto.objects.get(codigo_principal="P-001")
+        self.assertEqual(ProductoTienda.de(producto).categoria, categoria)
 
     def test_avisa_de_las_columnas_obligatorias_que_faltan(self):
         archivo = SimpleUploadedFile("productos.csv", b"Tipo;Descripcion\nServicio;Prueba\n")
@@ -869,41 +1225,33 @@ class PruebasDelModalDeProducto(TestCase):
         self.assertEqual(datos["redirect"], "/panel_usuario/catalogos/productos/")
         self.assertTrue(Producto.objects.filter(codigo_principal="HORA-MODAL").exists())
 
-    def test_guardar_con_costo_y_ganancia_calcula_el_precio_final(self):
+    def test_guardar_con_un_solo_precio_iguala_el_costo_y_conserva_la_ganancia(self):
         respuesta = self.client.post(
             "/panel_usuario/catalogos/productos/nuevo/",
             {
                 "tipo": "producto",
-                "codigo_principal": "COSTO-1",
-                "descripcion": "PRODUCTO CON COSTO",
+                "codigo_principal": "PRECIO-1",
+                "descripcion": "PRODUCTO CON PRECIO",
                 "unidad_medida": "UNIDAD",
-                "precio_costo": "8,00",
+                "precio_unitario": "10,50",
                 "porcentaje_ganancia": "31,25",
-                "precio_unitario": "",
                 "codigo_porcentaje_iva": "4",
                 "activo": "on",
             },
         )
 
         self.assertEqual(respuesta.status_code, 302)
-        producto = Producto.objects.get(codigo_principal="COSTO-1")
-        self.assertEqual(producto.precio_costo, Decimal("8.00"))
+        producto = Producto.objects.get(codigo_principal="PRECIO-1")
+        self.assertEqual(producto.precio_costo, Decimal("10.50"))
         self.assertEqual(producto.porcentaje_ganancia, Decimal("31.25"))
-        self.assertEqual(producto.precio_unitario, Decimal("10.50"))
+        self.assertEqual(producto.precio_unitario, Decimal("13.78"))
 
-    def test_la_lista_muestra_el_porcentaje_de_ganancia(self):
-        Producto.objects.create(
-            tipo="producto",
-            codigo_principal="GAN-1",
-            descripcion="CAJA",
-            precio_costo=Decimal("8.00"),
-            porcentaje_ganancia=Decimal("31.25"),
-        )
+    def test_el_formulario_de_producto_tiene_un_solo_precio_sin_iva(self):
+        pagina = self.client.get("/panel_usuario/catalogos/productos/nuevo/").content.decode()
 
-        pagina = self.client.get("/panel_usuario/catalogos/productos/").content.decode()
-
-        self.assertIn("Ganancia 31,25 %", pagina)
-        self.assertIn("Costo 8,00", pagina)
+        self.assertIn('name="precio_unitario"', pagina)
+        self.assertIn('name="porcentaje_ganancia"', pagina)
+        self.assertNotIn('name="precio_costo"', pagina)
 
     def test_guardar_desde_el_modal_vuelve_al_inventario_si_se_abrio_desde_ahi(self):
         respuesta = self.client.post(

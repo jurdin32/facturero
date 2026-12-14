@@ -42,6 +42,10 @@ from facturero.documentos_sri import (
 )
 from facturero.marco import marco, puede_emitir
 from facturacion import auditoria
+from multitienda.tenencia import (
+    filtrar_documento,
+    tienda_de_trabajo,
+)
 from personalize_options.decoradores import exigir_escritura, exigir_lectura
 
 from . import forms, grupos, registro
@@ -174,9 +178,13 @@ def _puede_tocar(request: HttpRequest, clave: str) -> None:
     exigir_escritura(request, _opcion(clave))
 
 
-def _listado(documento: registro.Documento) -> Any:
+def _listado(documento: registro.Documento, tienda: Any = None) -> Any:
     """Lo que se ve en la lista, ya resuelto para la plantilla."""
-    consulta = documento.modelo.objects.select_related("comprobante")
+    consulta = filtrar_documento(
+        documento.modelo.objects.select_related("comprobante"),
+        documento.modelo.TIPO_COMPROBANTE,
+        tienda,
+    )
     if documento.campo_contraparte:
         consulta = consulta.select_related(documento.campo_contraparte)
     return consulta
@@ -215,7 +223,7 @@ def lista(request: HttpRequest, clave: str) -> HttpResponse:
     """Los comprobantes de un tipo, lo más nuevo primero, con su buscador."""
     _puede_ver(request, clave)
     documento = _documento(clave)
-    consulta = _listado(documento)
+    consulta = _listado(documento, tienda_de_trabajo(request))
 
     buscado = (request.GET.get("q") or "").strip()
     estado = request.GET.get("estado") or ""
@@ -291,12 +299,17 @@ def buscar_documentos(request: HttpRequest) -> JsonResponse:
     desde = parse_date(request.GET.get("desde") or "")
     hasta = parse_date(request.GET.get("hasta") or "")
     tipo = request.GET.get("tipo") or ""
+    tienda = tienda_de_trabajo(request)
 
     filas = []
     for codigo, modelo, campo, importe in MODIFICABLES:
         if tipo and tipo != codigo:
             continue
-        consulta = modelo.objects.filter(comprobante__estado=EstadoComprobante.AUTORIZADO)
+        consulta = filtrar_documento(
+            modelo.objects.filter(comprobante__estado=EstadoComprobante.AUTORIZADO),
+            codigo,
+            tienda,
+        )
         if desde:
             consulta = consulta.filter(fecha_emision__gte=desde)
         if hasta:
@@ -337,7 +350,7 @@ def buscar_documentos(request: HttpRequest) -> JsonResponse:
     )
 
 
-def _con_la_contraparte(documento: registro.Documento, datos: Any) -> Any:
+def _con_la_contraparte(documento: registro.Documento, datos: Any, tienda: Any = None) -> Any:
     """Le pone a la nota el cliente del comprobante que modifica, si no lo trae.
 
     En estas notas el cliente no se elige a mano: sale del comprobante. Así no se puede
@@ -355,10 +368,14 @@ def _con_la_contraparte(documento: registro.Documento, datos: Any) -> Any:
     for codigo_documento, modelo, campo_modelo, _ in MODIFICABLES:
         if codigo_documento != codigo or not campo_modelo:
             continue
-        objeto = modelo.objects.filter(
-            comprobante__estab=partes[0],
-            comprobante__pto_emi=partes[1],
-            comprobante__secuencial=partes[2],
+        objeto = filtrar_documento(
+            modelo.objects.filter(
+                comprobante__estab=partes[0],
+                comprobante__pto_emi=partes[1],
+                comprobante__secuencial=partes[2],
+            ),
+            codigo_documento,
+            tienda,
         ).first()
         if objeto is None:
             continue
@@ -375,7 +392,17 @@ def formulario(request: HttpRequest, clave: str, pk: Optional[int] = None) -> Ht
     if request.method == "POST":
         _puede_tocar(request, clave)
     documento = _documento(clave)
-    objeto = get_object_or_404(documento.modelo, pk=pk) if pk else documento.modelo()
+    tienda = tienda_de_trabajo(request)
+    objeto = (
+        get_object_or_404(
+            filtrar_documento(
+                documento.modelo.objects.all(), documento.modelo.TIPO_COMPROBANTE, tienda
+            ),
+            pk=pk,
+        )
+        if pk
+        else documento.modelo()
+    )
 
     if pk and objeto.autorizado:
         messages.info(
@@ -388,8 +415,8 @@ def formulario(request: HttpRequest, clave: str, pk: Optional[int] = None) -> Ht
     # La cabecera y, si el comprobante lleva líneas, sus tablas.
     datos = request.POST or None
     if request.method == "POST" and documento.hijo is None:
-        datos = _con_la_contraparte(documento, request.POST)
-    form = documento.formulario(datos, instance=objeto)
+        datos = _con_la_contraparte(documento, request.POST, tienda)
+    form = documento.formulario(datos, instance=objeto, tienda=tienda)
     formset = (
         documento.lineas(datos, instance=objeto, prefix="lineas") if documento.lineas else None
     )
@@ -527,7 +554,12 @@ def _emitir(request: HttpRequest, documento: registro.Documento, objeto: Any) ->
 def _contexto_comprobante(request: HttpRequest, documento: registro.Documento, pk: int) -> dict[str, Any]:
     """Lo que necesitan la ficha y el RIDE: el comprobante y lo que dejó el envío."""
     objeto = get_object_or_404(
-        documento.modelo.objects.select_related("comprobante"), pk=pk
+        filtrar_documento(
+            documento.modelo.objects.select_related("comprobante"),
+            documento.modelo.TIPO_COMPROBANTE,
+            tienda_de_trabajo(request),
+        ),
+        pk=pk,
     )
     registro_sri = objeto.comprobante if objeto.comprobante_id else None
     contraparte = (
@@ -593,7 +625,14 @@ def documento_sri(request: HttpRequest, clave: str, pk: int, cual: str) -> HttpR
     """
     _puede_ver(request, clave)
     documento = _documento(clave)
-    objeto = get_object_or_404(documento.modelo, pk=pk)
+    objeto = get_object_or_404(
+        filtrar_documento(
+            documento.modelo.objects.all(),
+            documento.modelo.TIPO_COMPROBANTE,
+            tienda_de_trabajo(request),
+        ),
+        pk=pk,
+    )
     registro_sri = objeto.comprobante if objeto.comprobante_id else None
     archivo = DOCUMENTOS_POR_CLAVE.get(cual)
     contenido = ""
@@ -619,7 +658,14 @@ def accion(request: HttpRequest, clave: str, pk: int, que: str) -> HttpResponse:
     if que != "consultar":
         _puede_tocar(request, clave)
     documento = _documento(clave)
-    objeto = get_object_or_404(documento.modelo, pk=pk)
+    objeto = get_object_or_404(
+        filtrar_documento(
+            documento.modelo.objects.all(),
+            documento.modelo.TIPO_COMPROBANTE,
+            tienda_de_trabajo(request),
+        ),
+        pk=pk,
+    )
     registro_sri = objeto.comprobante if objeto.comprobante_id else None
     if registro_sri is None:
         messages.error(request, "Este comprobante todavía no se ha emitido.")

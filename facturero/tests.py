@@ -12,7 +12,7 @@ from datetime import timedelta
 from pathlib import Path as Ruta
 
 from django.contrib.auth.models import User
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 from personalize_options.models import Nivel, Permiso, Rol
 
@@ -204,6 +204,100 @@ class PruebasDeLaPantallaDeEntrar(TestCase):
         self.assertIn("entrar-flecha", pagina)
 
 
+class PruebasDeLaApariencia(TestCase):
+    def setUp(self) -> None:
+        self.dueno = User.objects.create_superuser("apariencia", "ap@example.com", "clave-larga-123")
+        self.client.force_login(self.dueno)
+
+    def test_los_colores_se_configuran_y_se_aplican_en_panel_y_login(self) -> None:
+        from personalize_options import ajustes
+
+        antes_marca = ajustes.texto("interfaz_color_marca", "#1570ef")
+        antes_lateral = ajustes.texto("interfaz_color_lateral", "#101828")
+        try:
+            pagina = self.client.get("/panel_usuario/seguridad/ajustes/").content.decode()
+            self.assertIn('type="color"', pagina)
+            self.assertIn("Color principal", pagina)
+            self.assertIn('id="bloque-apariencia"', pagina)
+
+            respuesta = self.client.post(
+                "/panel_usuario/seguridad/ajustes/",
+                {
+                    "clave": ["interfaz_color_marca", "interfaz_color_lateral"],
+                    "valor-interfaz_color_marca": "#ff5500",
+                    "valor-interfaz_color_lateral": "#14532d",
+                },
+            )
+            self.assertRedirects(respuesta, "/panel_usuario/seguridad/ajustes/")
+            panel = self.client.get("/panel_usuario/contabilidad/").content.decode()
+            self.assertIn("--marca: #ff5500", panel)
+            self.assertIn("--marca-osc: #d14600", panel)
+            self.assertIn("--lateral-fondo: #14532d", panel)
+
+            self.client.logout()
+            login = self.client.get("/panel_usuario/entrar/").content.decode()
+            self.assertIn("--marca: #ff5500", login)
+        finally:
+            ajustes.poner("interfaz_color_marca", antes_marca)
+            ajustes.poner("interfaz_color_lateral", antes_lateral)
+
+    def test_rechaza_un_color_con_formato_invalido(self) -> None:
+        from personalize_options import ajustes
+
+        antes = ajustes.texto("interfaz_color_marca", "#1570ef")
+        try:
+            respuesta = self.client.post(
+                "/panel_usuario/seguridad/ajustes/",
+                {
+                    "clave": ["interfaz_color_marca"],
+                    "valor-interfaz_color_marca": "rojo",
+                },
+                follow=True,
+            )
+            self.assertContains(respuesta, "debe ser un color")
+            self.assertEqual(ajustes.texto("interfaz_color_marca", "#1570ef"), antes)
+        finally:
+            ajustes.poner("interfaz_color_marca", antes)
+
+
+class PruebasDeCambiarClave(TestCase):
+    def setUp(self) -> None:
+        self.usuario = User.objects.create_user("cambia-clave", password="Clave-Vieja-2026!")
+        self.client.force_login(self.usuario)
+
+    def test_cada_usuario_cambia_su_propia_clave(self) -> None:
+        respuesta = self.client.post(
+            "/panel_usuario/cambiar-clave/",
+            {
+                "old_password": "Clave-Vieja-2026!",
+                "new_password1": "Clave-Nueva-2026!",
+                "new_password2": "Clave-Nueva-2026!",
+            },
+        )
+
+        self.assertRedirects(respuesta, "/panel_usuario/cambiar-clave/")
+        self.usuario.refresh_from_db()
+        self.assertTrue(self.usuario.check_password("Clave-Nueva-2026!"))
+
+    def test_no_cambia_la_clave_si_la_actual_no_es_correcta(self) -> None:
+        respuesta = self.client.post(
+            "/panel_usuario/cambiar-clave/",
+            {
+                "old_password": "otra-clave",
+                "new_password1": "Clave-Nueva-2026!",
+                "new_password2": "Clave-Nueva-2026!",
+            },
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.usuario.refresh_from_db()
+        self.assertTrue(self.usuario.check_password("Clave-Vieja-2026!"))
+
+    def test_la_opcion_esta_en_la_barra_de_la_aplicacion(self) -> None:
+        pagina = self.client.get("/panel_usuario/")
+        self.assertContains(pagina, "/panel_usuario/cambiar-clave/")
+
+
 class PruebasDelMenu(TestCase):
     """El menú: los apartados plegables y el de la pantalla en la que se está.
 
@@ -256,6 +350,18 @@ class PruebasDelMenu(TestCase):
             self.assertIn(etiqueta, pagina, etiqueta)
         # La administración de Django es solo del superadministrador.
         self.assertNotIn("/panel_usuario/admin/", pagina)
+
+    def test_un_token_csrf_vencido_del_admin_recarga_su_formulario(self) -> None:
+        cliente = Client(enforce_csrf_checks=True)
+        respuesta = cliente.post(
+            "/panel_usuario/admin/login/?next=/panel_usuario/admin/",
+            {"username": "admin", "password": "x", "csrfmiddlewaretoken": "vencido"},
+        )
+        self.assertRedirects(
+            respuesta,
+            "/panel_usuario/admin/login/?next=/panel_usuario/admin/",
+            fetch_redirect_response=False,
+        )
 
     def test_el_superadmin_si_ve_la_administracion_en_el_menu(self) -> None:
         dueno = User.objects.create_superuser("dueno-admin-menu", "dueno@example.com", "clave")

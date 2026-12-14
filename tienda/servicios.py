@@ -20,47 +20,65 @@ from factec.django.documentos import (
     FacturaDetalle,
 )
 
-from .models import LineaPedido, Pedido
+from .models import LineaPedido, Pedido, Resena
 
-__all__ = ["cliente_para", "crear_pedido", "factura_del_pedido"]
+__all__ = [
+    "cliente_para",
+    "compras_sin_resenar",
+    "crear_pedido",
+    "factura_del_pedido",
+    "puede_resenar",
+]
 
 
-def cliente_para(datos: dict) -> Cliente:
+def cliente_para(datos: dict, tienda: Any = None) -> Cliente:
     """El cliente al que se le factura: se busca por la identificación o se crea.
 
     Sin identificación se usa el consumidor final, que es lo que el SRI permite a
-    quien no quiere dar sus datos; todas esas compras caen en la misma ficha.
-
-    Dos compras a la vez del mismo cliente nuevo no pueden dejar dos fichas: la
-    creación va con ``get_or_create``, que aguanta la carrera.
+    quien no quiere dar sus datos. La ficha pertenece a la tienda: cada tienda lleva
+    sus propios clientes y no ve los de otra.
     """
+    from multitienda.tenencia import asignar, filtrar_clientes
+
     identificacion = (datos.get("identificacion") or "").strip()
     nombre = (datos.get("nombre") or "").strip() or "Consumidor Final"
     if not identificacion:
-        cliente, _ = Cliente.objects.get_or_create(
-            identificacion=Cliente.CONSUMIDOR_FINAL,
-            defaults={
-                "razon_social": "CONSUMIDOR FINAL",
-                "tipo_identificacion": "07",
-            },
+        base = filtrar_clientes(
+            Cliente.objects.filter(identificacion=Cliente.CONSUMIDOR_FINAL), tienda
         )
+        cliente = base.order_by("pk").first()
+        if cliente is None:
+            cliente = Cliente.objects.create(
+                identificacion=Cliente.CONSUMIDOR_FINAL,
+                razon_social="CONSUMIDOR FINAL",
+                tipo_identificacion="07",
+            )
+            asignar(cliente, "cliente", tienda)
         return cliente
 
-    try:
-        cliente, creado = Cliente.objects.get_or_create(
-            identificacion=identificacion,
-            defaults={
-                "razon_social": nombre,
-                "tipo_identificacion": "04" if len(identificacion) == 13 else "05",
-                "direccion": datos.get("direccion") or "",
-                "email": datos.get("email") or "",
-                "telefono": datos.get("telefono") or "",
-            },
-        )
-    except Cliente.MultipleObjectsReturned:
-        # El catálogo de antes puede tener la misma identificación dos veces.
-        cliente = Cliente.objects.filter(identificacion=identificacion).order_by("pk").first()
-        creado = False
+    base = filtrar_clientes(
+        Cliente.objects.filter(identificacion=identificacion), tienda
+    )
+    cliente = base.order_by("pk").first()
+    creado = cliente is None
+    if creado:
+        try:
+            cliente = Cliente.objects.create(
+                identificacion=identificacion,
+                razon_social=nombre,
+                tipo_identificacion="04" if len(identificacion) == 13 else "05",
+                direccion=datos.get("direccion") or "",
+                email=datos.get("email") or "",
+                telefono=datos.get("telefono") or "",
+            )
+            asignar(cliente, "cliente", tienda)
+        except Exception:
+            cliente = (
+                Cliente.objects.filter(identificacion=identificacion)
+                .order_by("pk")
+                .first()
+            )
+            creado = False
     if creado:
         return cliente
 
@@ -114,7 +132,8 @@ def crear_pedido(
             telefono=datos.get("telefono") or "",
             direccion=datos.get("direccion") or "",
             nota=datos.get("nota") or "",
-            cliente=cliente_para(datos),
+            cliente=cliente_para(datos, tienda=tienda),
+            usuario=usuario if getattr(usuario, "pk", None) else None,
         )
         for linea in lineas:
             producto = linea.producto
@@ -139,6 +158,45 @@ def crear_pedido(
     return pedido
 
 
+def compras_sin_resenar(usuario: Any, producto: Any) -> Any:
+    """Las compras del usuario de este producto que todavía no tienen opinión.
+
+    Cada pedido confirmado de un producto da derecho a una opinión de ese producto.
+    Los pedidos anulados no cuentan. Si una compra ya se usó para una reseña, no se
+    vuelve a ofrecer.
+    """
+    if not getattr(usuario, "is_authenticated", False) or producto is None:
+        return Pedido.objects.none()
+    ya_usados = Resena.objects.filter(
+        producto=producto,
+        usuario=usuario,
+        pedido__isnull=False,
+    ).values_list("pedido_id", flat=True)
+    return (
+        Pedido.objects.filter(
+            usuario=usuario,
+            anulado=False,
+            lineas__producto=producto,
+        )
+        .exclude(pk__in=ya_usados)
+        .distinct()
+        .order_by("creado", "pk")
+    )
+
+
+def puede_resenar(usuario: Any, producto: Any) -> bool:
+    """¿Puede dejar una opinión de este producto?
+
+    La primera opinión de un comprador siempre se permite; después solo se puede
+    volver a opinar cuando hay una compra nueva del producto sin reseñar.
+    """
+    if not getattr(usuario, "is_authenticated", False) or producto is None:
+        return False
+    if compras_sin_resenar(usuario, producto).exists():
+        return True
+    return not Resena.objects.filter(producto=producto, usuario=usuario).exists()
+
+
 def factura_del_pedido(pedido: Pedido) -> Factura:
     """Arma la factura en borrador para revisarla y emitirla desde la aplicación.
 
@@ -157,7 +215,8 @@ def factura_del_pedido(pedido: Pedido) -> Factura:
             "direccion": pedido.direccion,
             "email": pedido.email,
             "telefono": pedido.telefono,
-        }
+        },
+        tienda=pedido.tienda,
     )
     factura = Factura.objects.create(
         receptor=cliente,

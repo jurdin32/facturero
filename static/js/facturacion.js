@@ -148,18 +148,6 @@
     entrada.title = catalogo ? "Es el precio del catálogo." : "";
   }
 
-  /* El pie de la línea: lo que el documento lleva y no hace falta preguntar. */
-  function refrescarPie(fila) {
-    var pie = fila.querySelector("[data-pie]");
-    if (!pie) return;
-    var trozos = [valor(fila, "codigo_principal"), valor(fila, "unidad_medida")];
-    var codigo = valor(fila, "codigo_porcentaje_iva") || "0";
-    trozos.push(etiquetaIva(codigo));
-    var texto = trozos.filter(Boolean).join(" · ");
-    pie.textContent = texto;
-    pie.hidden = !texto;
-  }
-
   function sumarLinea(datos) {
     var disponible = null;
     if (datos && !datos.es_servicio) {
@@ -207,7 +195,6 @@
       }
     }
     marcarPrecio(fila);
-    refrescarPie(fila);
     calcular();
 
     // Con producto, el foco va a la cantidad: es lo siguiente que se escribe.
@@ -334,8 +321,11 @@
       { titulo: "Código", clase: "col-codigo", mono: true },
       { titulo: "Producto o servicio" },
       { titulo: "Precio", clase: "col-cifra", mono: true, num: true },
+      { titulo: "Oferta", clase: "col-oferta", mono: true, num: true },
+      { titulo: "Ganancia", clase: "col-ganancia", num: true },
       { titulo: "IVA", clase: "col-iva", num: true },
-      { titulo: "Stock", clase: "col-dato", mono: true, num: true },
+      { titulo: "Final + IVA", clase: "col-final", mono: true, num: true },
+      { titulo: "Stock", clase: "col-stock", mono: true, num: true },
     ],
   };
 
@@ -347,16 +337,23 @@
         icono: "<span class=\"mif-cube\"></span>",
         url: tabla ? tabla.dataset.urlProductos : "",
         pista: "Descripción o código…",
-        vacio: "No hay productos con eso. Puede escribir la línea a mano.",
+        vacio: "No hay productos con eso. Revise la búsqueda o cree el producto en el catálogo.",
         // Los productos se eligen de varios en varios y no cierran la ventana.
         varios: true,
         columnas: COLUMNAS.producto,
         celda: function (dato) {
+          var ganancia =
+            dato.porcentaje_ganancia === null || dato.porcentaje_ganancia === undefined || dato.porcentaje_ganancia === ""
+              ? "—"
+              : aImporte(aNumero(dato.porcentaje_ganancia)).replace(",00", "") + " %";
           return [
             dato.codigo_principal,
             dato.descripcion,
-            aImporte(aNumero(dato.precio_unitario)),
+            aImporte(aNumero(dato.precio_normal !== undefined && dato.precio_normal !== null ? dato.precio_normal : dato.precio_unitario)),
+            dato.en_oferta ? aImporte(aNumero(dato.precio_promocional)) : "—",
+            ganancia,
             etiquetaIva(dato.codigo_porcentaje_iva || "0"),
+            aImporte(aNumero(dato.precio_con_iva)),
             dato.es_servicio ? "—" : aCantidad(aNumero(dato.existencia)),
           ];
         },
@@ -407,7 +404,7 @@
     cerrarVentanas();
 
     var varios = !!ajustes.varios;
-    var ancho = Math.min(varios ? 780 : 620, window.innerWidth - 40);
+    var ancho = Math.min(varios ? 1000 : 620, window.innerWidth - 40);
     var alto = Math.min(varios ? 560 : 460, window.innerHeight - 80);
 
     var fondo = document.createElement("div");
@@ -1111,8 +1108,8 @@
 
   montarCliente();
 
-  // La barra de la hoja: al hacer clic —o al pulsar Enter— se abre el buscador
-  // con lo que haya escrito, y las coincidencias se ven en una tabla.
+  // La barra de la hoja: se escribe en el campo y al pulsar Enter —o al hacer
+  // clic en el botón— se abre el buscador con las coincidencias.
   function textoDeLaBarra() {
     var campo = document.getElementById("buscador-productos");
     return campo ? campo.value.trim() : "";
@@ -1131,8 +1128,10 @@
   }
 
   document.addEventListener("click", function (ev) {
-    if (ev.target.closest(".input-clear-button")) return; // el aspa de borrar
-    if (esDeLaBarra(ev.target)) buscarProductos();
+    var boton = ev.target.closest("#buscador-abrir");
+    if (!boton || !esDeLaBarra(boton)) return;
+    ev.preventDefault();
+    buscarProductos();
   });
 
   document.addEventListener(
@@ -1149,13 +1148,6 @@
   // buscador de la barra. Si quedara en alguna página antigua, se sigue escuchando.
   var anadirLinea = document.getElementById("anadir-linea");
   if (anadirLinea) anadirLinea.addEventListener("click", buscarProductos);
-
-  var suelta = document.getElementById("anadir-suelta");
-  if (suelta) {
-    suelta.addEventListener("click", function () {
-      sumarLinea();
-    });
-  }
 
   cuerpo.addEventListener("input", function (ev) {
     var nombre = ev.target.name || "";
@@ -1184,7 +1176,6 @@
     }
   });
 
-  filas().forEach(refrescarPie);
   filas().forEach(marcarPrecio);
   calcular();
   montarCatalogo();

@@ -403,8 +403,9 @@ QUE_HACE: dict[str, str] = {
         "ganancia por tienda, con el porcentaje general editable."
     ),
     "tiendas": (
-        "Las tiendas de la plataforma, su dirección en el dominio, su administrador y "
-        "su porcentaje de ganancia."
+        "Las tiendas de la plataforma, su dirección en el dominio, su administrador, "
+        "su porcentaje de ganancia y los enlaces únicos por RUC para registrar tiendas "
+        "nuevas con su usuario administrador."
     ),
     "mi_tienda": (
         "El resumen de la propia tienda: ventas, ganancia, reputación y accesos a sus "

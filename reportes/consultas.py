@@ -97,13 +97,17 @@ def _rango(consulta: Any, filtro: Filtro, campo: str = "fecha_emision") -> Any:
 
 def documentos_de_venta(filtro: Filtro) -> Iterator[tuple[str, Any, int, str]]:
     """Los comprobantes de venta autorizados del período, con su clase y su signo."""
+    from multitienda.tenencia import filtrar_documento
+
     for clase, modelo, campo_contraparte, signo in CLASES_DE_VENTA:
-        consulta = _rango(
+        consulta = filtrar_documento(
             modelo.objects.filter(
                 comprobante__estado=EstadoComprobante.AUTORIZADO.value
             ),
-            filtro,
-        ).select_related(campo_contraparte, "comprobante")
+            modelo.TIPO_COMPROBANTE,
+            filtro.tienda,
+        )
+        consulta = _rango(consulta, filtro).select_related(campo_contraparte, "comprobante")
         if hasattr(modelo, "detalles"):
             consulta = consulta.prefetch_related("detalles")
         for documento in consulta.order_by("fecha_emision", "secuencial", "pk"):
@@ -508,8 +512,35 @@ def ventas_tarifas(filtro: Filtro) -> Tabla:
 # ------------------------------------------------- comprobantes electrónicos
 
 
+def _filtrar_emitidos(consulta: Any, tienda: Any) -> Any:
+    if tienda is None:
+        return consulta
+    from django.db.models import Q
+    from facturacion.models import RegistroComprobante
+    from multitienda.tenencia import TIENDA_NINGUNA
+
+    registros = RegistroComprobante.objects.all()
+    if tienda is TIENDA_NINGUNA:
+        pares = list(
+            registros.filter(tienda__isnull=False).values_list("tipo", "objeto_id")
+        )
+        if not pares:
+            return consulta
+        exclusion = Q()
+        for tipo, objeto_id in pares:
+            exclusion |= Q(tipo_comprobante=tipo, object_id=objeto_id)
+        return consulta.exclude(exclusion)
+    pares = list(registros.filter(tienda=tienda).values_list("tipo", "objeto_id"))
+    if not pares:
+        return consulta.none()
+    condicion = Q()
+    for tipo, objeto_id in pares:
+        condicion |= Q(tipo_comprobante=tipo, object_id=objeto_id)
+    return consulta.filter(condicion)
+
+
 def _comprobantes_del_periodo(filtro: Filtro) -> Any:
-    return _rango(ComprobanteEmitido.objects.all(), filtro).order_by(
+    return _rango(_filtrar_emitidos(ComprobanteEmitido.objects.all(), filtro.tienda), filtro).order_by(
         "fecha_emision", "estab", "pto_emi", "secuencial"
     )
 
@@ -625,9 +656,17 @@ def comprobantes_procesos(filtro: Filtro) -> Tabla:
 def retenciones(filtro: Filtro) -> Tabla:
     """Las retenciones emitidas, con lo retenido por cada impuesto."""
     filas = []
+    from multitienda.tenencia import filtrar_documento
+
     for retencion in (
         _rango(
-            Retencion.objects.filter(comprobante__estado=EstadoComprobante.AUTORIZADO.value),
+            filtrar_documento(
+                Retencion.objects.filter(
+                    comprobante__estado=EstadoComprobante.AUTORIZADO.value
+                ),
+                Retencion.TIPO_COMPROBANTE,
+                filtro.tienda,
+            ),
             filtro,
         )
         .select_related("sujeto_retenido", "comprobante")
@@ -893,8 +932,16 @@ def situacion(filtro: Filtro) -> Tabla:
 def compras(filtro: Filtro) -> Tabla:
     """El registro de compras del período, con sus bases y su IVA."""
     filas = []
+    from multitienda.tenencia import filtrar
+
     for compra in _rango(
-        Compra.objects.select_related("proveedor", "retencion"), filtro, campo="fecha"
+        filtrar(
+            Compra.objects.select_related("proveedor", "retencion"),
+            "compra",
+            filtro.tienda,
+        ),
+        filtro,
+        campo="fecha",
     ).order_by("fecha", "pk"):
         filas.append(
             [
@@ -944,9 +991,16 @@ def compras(filtro: Filtro) -> Tabla:
 
 def inventario_movimientos(filtro: Filtro) -> Tabla:
     """Entradas, salidas y ajustes de existencias del período."""
+    from factec.django.documentos import Producto
+    from multitienda.tenencia import filtrar_productos
+
     filas = []
     for movimiento in _rango(
-        Movimiento.objects.select_related("producto", "usuario"), filtro, campo="fecha"
+        Movimiento.objects.select_related("producto", "usuario").filter(
+            producto__in=filtrar_productos(Producto.objects.all(), filtro.tienda)
+        ),
+        filtro,
+        campo="fecha",
     ).order_by("fecha", "pk"):
         filas.append(
             [
@@ -993,8 +1047,13 @@ def inventario_existencias(_filtro: Filtro) -> Tabla:
     """Lo que hay en bodega hoy, con su costo y su aviso de reposición."""
     from inventario.models import Existencia
 
+    from factec.django.documentos import Producto
+    from multitienda.tenencia import filtrar_productos
+
     filas = []
-    for existencia in Existencia.objects.select_related("producto").order_by("producto__descripcion"):
+    for existencia in Existencia.objects.select_related("producto").filter(
+        producto__in=filtrar_productos(Producto.objects.all(), _filtro.tienda)
+    ).order_by("producto__descripcion"):
         producto = existencia.producto
         filas.append(
             [

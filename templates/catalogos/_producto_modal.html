@@ -10,7 +10,19 @@
 <div class="modal-caja-cuerpo modal-caja-cuerpo-producto">
   {% include "catalogos/_formulario_producto.html" %}
 </div>
+{% load personalize_options %}
+{% puede_escribir "productos" as puede_añadir %}
 <footer class="modal-caja-pie">
+  {% if not es_nuevo and puede_añadir and puede_eliminar %}
+    <form method="post" action="{% url 'catalogos:producto_eliminar' producto.pk %}"
+          class="modal-caja-eliminar"
+          data-confirmar-eliminar="Se elimina «{{ producto.descripcion }}» del catálogo de su tienda. Las facturas ya emitidas conservan el detalle."
+          data-titulo="Eliminar el producto" data-aceptar="Eliminarlo">
+      {% csrf_token %}
+      {% if volver_a %}<input type="hidden" name="volver_a" value="{{ volver_a }}">{% endif %}
+      <button type="submit" class="button outline alert"><span class="mif-bin" aria-hidden="true"></span> Eliminar</button>
+    </form>
+  {% endif %}
   <button type="button" class="button outline dark" data-cerrar-modal>Cancelar</button>
   <button type="submit" form="formulario-producto" class="button success">
     <span class="mif-checkmark" aria-hidden="true"></span> Guardar

@@ -13,7 +13,7 @@
 
   <div>
     <a class="fila-titulo" href="{% url_tienda 'producto' producto.slug %}">{{ producto.nombre }}</a>
-    {% if producto.resumen %}<p class="fila-meta">{{ producto.resumen }}</p>{% endif %}
+    {% if producto.resumen %}<div class="fila-meta">{{ producto.resumen_html }}</div>{% endif %}
     <span class="precio">
       $ {{ producto.precio|floatformat:2 }}
       {% if producto.precio_anterior %}<span class="precio-antes">$ {{ producto.precio_anterior|floatformat:2 }}</span>{% endif %}

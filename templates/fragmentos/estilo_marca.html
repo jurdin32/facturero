@@ -1,0 +1,31 @@
+<style>
+  :root {
+    {% if tienda_usuario %}
+    --marca: {{ tienda_usuario.paleta.marca }};
+    --marca-osc: {{ tienda_usuario.paleta.marca_osc }};
+    --marca-clara: {{ tienda_usuario.paleta.marca_clara }};
+    --marca-tinte: {{ tienda_usuario.paleta.marca_tinte }};
+    --marca-anillo: {{ tienda_usuario.paleta.marca_anillo }};
+    --marca-halo: {{ tienda_usuario.paleta.marca_halo }};
+    --marca-borde: {{ tienda_usuario.paleta.marca_borde }};
+    --marca-activo: {{ tienda_usuario.paleta.marca_activo }};
+    --marca-fondo: {{ tienda_usuario.paleta.marca_fondo }};
+    {% else %}
+    --marca: {{ apariencia.marca }};
+    --marca-osc: {{ apariencia.marca_osc }};
+    --marca-clara: {{ apariencia.marca_clara }};
+    --marca-tinte: {{ apariencia.marca_tinte }};
+    --marca-anillo: {{ apariencia.marca_anillo }};
+    --marca-halo: {{ apariencia.marca_halo }};
+    --marca-borde: {{ apariencia.marca_borde }};
+    --marca-activo: {{ apariencia.marca_activo }};
+    --marca-fondo: {{ apariencia.marca_fondo }};
+    {% endif %}
+    --lateral-fondo: {{ apariencia.lateral_fondo }};
+    --lateral-activo: {{ apariencia.lateral_activo }};
+    --lateral-tinta: {{ apariencia.lateral_tinta }};
+    --radio-s: {{ apariencia.radio }}px;
+    --radio-m: {{ apariencia.radio }}px;
+    --ancho: min({{ apariencia.ancho }}px, 94vw);
+  }
+</style>

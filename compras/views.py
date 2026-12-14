@@ -30,6 +30,14 @@ from personalize_options.decoradores import (
 )
 
 from facturero.marco import marco
+from multitienda.tenencia import (
+    asignar,
+    filtrar,
+    filtrar_clientes,
+    olvidar,
+    tienda_de_trabajo,
+    tiene_tienda,
+)
 
 from .forms import (
     FormularioFacturaCompra,
@@ -114,8 +122,13 @@ def facturas_compra(request: HttpRequest) -> HttpResponse:
     texto = (request.GET.get("q") or "").strip()
     estado = request.GET.get("estado") or ""
 
+    tienda = tienda_de_trabajo(request)
     lista = (
-        FacturaCompra.objects.select_related("proveedor")
+        filtrar(
+            FacturaCompra.objects.select_related("proveedor"),
+            "factura_compra",
+            tienda,
+        )
         .filter(fecha__gte=desde, fecha__lte=hasta)
         .order_by("-fecha", "-pk")
     )
@@ -151,7 +164,14 @@ def facturas_compra(request: HttpRequest) -> HttpResponse:
 @requiere_lectura("facturas_compra")
 def factura_compra(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
     """Detalle, alta o edición de una factura de compra."""
-    factura = get_object_or_404(FacturaCompra, pk=pk) if pk else FacturaCompra()
+    tienda = tienda_de_trabajo(request)
+    factura = (
+        get_object_or_404(
+            filtrar(FacturaCompra.objects.all(), "factura_compra", tienda), pk=pk
+        )
+        if pk
+        else FacturaCompra()
+    )
     es_nueva = factura.pk is None
 
     if request.method == "POST":
@@ -164,12 +184,16 @@ def factura_compra(request: HttpRequest, pk: Optional[int] = None) -> HttpRespon
             )
             return redirect("compras:factura_compra", pk=factura.pk)
 
-        formulario = FormularioFacturaCompra(request.POST, instance=factura)
-        formset = LineasCompraFormSet(request.POST, instance=factura, prefix="detalles")
+        formulario = FormularioFacturaCompra(request.POST, instance=factura, tienda=tienda)
+        formset = LineasCompraFormSet(
+            request.POST, instance=factura, prefix="detalles",
+            form_kwargs={"tienda": tienda},
+        )
         if formulario.is_valid() and formset.is_valid():
             try:
                 with transaction.atomic():
                     factura = formulario.save()
+                    asignar(factura, "factura_compra", tienda)
                     formset.instance = factura
                     formset.save()
                     resultado = sincronizar_factura_compra(
@@ -199,6 +223,14 @@ def factura_compra(request: HttpRequest, pk: Optional[int] = None) -> HttpRespon
                         request,
                         f"Se ingresaron {len(movimientos)} línea(s) al inventario.",
                     )
+                if tiene_tienda(tienda) and apps.is_installed("conta_ec.django"):
+                    from conta_ec.django.models import Asiento, Compra
+
+                    compra_contable = contabilidad.get("compra")
+                    if isinstance(compra_contable, Compra):
+                        asignar(compra_contable, "compra", tienda)
+                    if isinstance(asiento, Asiento):
+                        asignar(asiento, "asiento", tienda)
                 for aviso in contabilidad.get("avisos") or []:
                     messages.warning(request, aviso)
                 return redirect("compras:factura_compra", pk=factura.pk)
@@ -209,8 +241,10 @@ def factura_compra(request: HttpRequest, pk: Optional[int] = None) -> HttpRespon
             for error in formset.non_form_errors():
                 messages.error(request, error)
     else:
-        formulario = FormularioFacturaCompra(instance=factura)
-        formset = LineasCompraFormSet(instance=factura, prefix="detalles")
+        formulario = FormularioFacturaCompra(instance=factura, tienda=tienda)
+        formset = LineasCompraFormSet(
+            instance=factura, prefix="detalles", form_kwargs={"tienda": tienda}
+        )
 
     if not es_nueva and factura.contabilizada:
         for campo in formulario.fields.values():
@@ -229,7 +263,9 @@ def factura_compra(request: HttpRequest, pk: Optional[int] = None) -> HttpRespon
         formset=formset,
         compra_contable=contable,
         movimientos_inventario=movimientos,
-        proveedores_activos=Proveedor.objects.filter(activo=True).count(),
+        proveedores_activos=filtrar_clientes(
+            Proveedor.objects.filter(activo=True), tienda
+        ).count(),
     )
     return render(request, "compras/factura_compra.html", contexto)
 
@@ -239,7 +275,10 @@ def factura_compra(request: HttpRequest, pk: Optional[int] = None) -> HttpRespon
 @requiere_escritura("facturas_compra")
 def factura_compra_eliminar(request: HttpRequest, pk: int) -> HttpResponse:
     """Anula una factura de compra de la que todavía no hay asiento contable."""
-    factura = get_object_or_404(FacturaCompra, pk=pk)
+    tienda = tienda_de_trabajo(request)
+    factura = get_object_or_404(
+        filtrar(FacturaCompra.objects.all(), "factura_compra", tienda), pk=pk
+    )
     if factura.contabilizada:
         messages.error(
             request,
@@ -247,7 +286,15 @@ def factura_compra_eliminar(request: HttpRequest, pk: int) -> HttpResponse:
         )
         return redirect("compras:factura_compra", pk=factura.pk)
     numero = factura.numero_con_guiones
+    compra_contable = _compra_contable(factura)
+    factura_id = factura.pk
     anular_factura_compra(factura, usuario=request.user)
+    olvidar("factura_compra", factura_id)
+    if compra_contable is not None and apps.is_installed("conta_ec.django"):
+        import conta_ec.django.models as contabilidad
+
+        if not contabilidad.Compra.objects.filter(pk=compra_contable.pk).exists():
+            olvidar("compra", compra_contable.pk)
     messages.success(request, f"Factura de compra {numero} anulada.")
     return redirect("compras:facturas_compra")
 
@@ -258,7 +305,10 @@ def proveedores(request: HttpRequest) -> HttpResponse:
     """Listado de proveedores."""
     texto = (request.GET.get("q") or "").strip()
     estado = request.GET.get("estado") or ""
-    lista = Proveedor.objects.all().order_by("razon_social")
+    tienda = tienda_de_trabajo(request)
+    lista = filtrar_clientes(
+        Proveedor.objects.all(), tienda
+    ).order_by("razon_social")
     if texto:
         lista = lista.filter(
             Q(razon_social__icontains=texto)
@@ -286,12 +336,20 @@ def proveedores(request: HttpRequest) -> HttpResponse:
 @requiere_lectura("proveedores")
 def proveedor(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
     """Alta y edición de un proveedor."""
-    objeto = get_object_or_404(Proveedor, pk=pk) if pk else Proveedor()
+    tienda = tienda_de_trabajo(request)
+    objeto = (
+        get_object_or_404(
+            filtrar_clientes(Proveedor.objects.all(), tienda), pk=pk
+        )
+        if pk
+        else Proveedor()
+    )
     if request.method == "POST":
         exigir_escritura(request, "proveedores")
         formulario = FormularioProveedor(request.POST, instance=objeto)
         if formulario.is_valid():
             objeto = formulario.save()
+            asignar(objeto, "cliente", tienda)
             messages.success(
                 request, f"Proveedor «{objeto.razon_social}» guardado."
             )

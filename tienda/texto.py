@@ -12,6 +12,7 @@ import re
 
 import bleach
 import markdown
+from bleach.css_sanitizer import CSSSanitizer
 from django.utils.safestring import SafeString, mark_safe
 
 __all__ = ["a_html", "html_limpio", "markdown_a_html"]
@@ -27,13 +28,26 @@ ETIQUETAS = (
     "a",
 )
 
-#: Los atributos que se dejan. Nada de estilos ni de guiones. ``rowspan`` y
-#: ``colspan`` van porque el editor deja unir celdas.
+#: Los atributos que se dejan. Nada de guiones. ``style`` solo lleva la
+#: alineación que escribe el editor; ``rowspan`` y ``colspan`` van porque el
+#: editor deja unir celdas.
 ATRIBUTOS = {
     "a": ["href", "title", "rel", "target"],
-    "th": ["align", "rowspan", "colspan", "width"],
-    "td": ["align", "rowspan", "colspan", "width"],
+    "p": ["style"],
+    "h2": ["style"],
+    "h3": ["style"],
+    "h4": ["style"],
+    "h5": ["style"],
+    "h6": ["style"],
+    "li": ["style"],
+    "blockquote": ["style"],
+    "th": ["align", "rowspan", "colspan", "width", "style"],
+    "td": ["align", "rowspan", "colspan", "width", "style"],
 }
+
+#: El editor alinea los párrafos con un estilo en línea. Se conserva solo la
+#: alineación; cualquier otra propiedad o valor se descarta antes de publicar.
+ESTILOS = CSSSanitizer(allowed_css_properties=("text-align",))
 
 #: Lo más que puede abarcar una celda unida: más que eso solo puede venir de un
 #: texto manipulado a mano, y rompería la tabla en la ficha.
@@ -48,6 +62,9 @@ BLOQUES = re.compile(r"(?is)<(script|style|iframe|object)\b.*?</\1\s*>")
 
 #: Un párrafo que no dice nada: lo que deja el editor al pulsar Enter de más.
 PARRAFO_VACIO = re.compile(r"(?is)<p>(?:\s|<br\s*/?>)*</p>")
+
+#: El saneador deja un ``style`` vacío cuando solo traía propiedades descartadas.
+ESTILO_VACIO = re.compile(r'(?is)\s+style=(?:"\s*"|\'\s*\')')
 
 #: Lo que deja una descripción con algo aunque no tenga ni una palabra.
 CON_BULTO = re.compile(r"(?is)<(?:table|img|video|hr)\b")
@@ -110,8 +127,10 @@ def _limpiar(html: str) -> str:
         tags=ETIQUETAS,
         attributes=_atributo_permitido,
         protocols=ESQUEMAS,
+        css_sanitizer=ESTILOS,
         strip=True,
     )
+    limpio = ESTILO_VACIO.sub("", limpio)
     limpio = PARRAFO_VACIO.sub("", limpio).strip()
     if not re.sub(r"<[^>]+>", "", limpio).strip() and not CON_BULTO.search(limpio):
         return ""

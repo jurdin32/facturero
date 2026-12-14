@@ -23,6 +23,8 @@ from django.utils import timezone as django_timezone
 from django.urls import reverse
 from django.utils.text import slugify
 
+from facturero.colores import paleta_marca
+
 __all__ = [
     "Tienda",
     "MiembroTienda",
@@ -48,6 +50,7 @@ SLUGS_RESERVADOS = {
     "desbloquear",
     "tienda",
     "tiendas",
+    "cuenta",
     "t",
     "favicon.ico",
     "robots.txt",
@@ -165,6 +168,22 @@ class Tienda(models.Model):
                         )
                     }
                 )
+
+    @property
+    def paleta(self) -> dict[str, str]:
+        return paleta_marca(self.color_primario)
+
+    @property
+    def color_oscuro(self) -> str:
+        return self.paleta["marca_osc"]
+
+    @property
+    def color_tinte(self) -> str:
+        return self.paleta["marca_tinte"]
+
+    @property
+    def color_fondo(self) -> str:
+        return self.paleta["marca_fondo"]
 
     @property
     def es_principal(self) -> bool:
@@ -451,3 +470,36 @@ class InvitacionTienda(models.Model):
 
 def _redondear(valor: Decimal) -> Decimal:
     return valor.quantize(Decimal("0.01"))
+
+
+class RecursoDeTienda(models.Model):
+    """A qué tienda pertenece un dato de otro módulo.
+
+    Los catálogos y comprobantes fiscales viven en paquetes compartidos sin columna
+    de tienda. Esta tabla lleva esa propiedad sin tocar sus modelos: el tipo dice
+    qué clase de dato es (cliente, conductor, compra…) y el identificador apunta a
+    su fila. Cada dato pertenece a una sola tienda.
+    """
+
+    tienda = models.ForeignKey(
+        Tienda,
+        verbose_name="tienda",
+        on_delete=models.CASCADE,
+        related_name="recursos",
+    )
+    tipo = models.CharField("tipo de dato", max_length=40, db_index=True)
+    objeto_id = models.PositiveBigIntegerField("id del dato", db_index=True)
+
+    class Meta:
+        verbose_name = "dato de la tienda"
+        verbose_name_plural = "datos de las tiendas"
+        ordering = ["tienda", "tipo", "objeto_id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tipo", "objeto_id"],
+                name="multitienda_recurso_unico",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.tipo} #{self.objeto_id} · {self.tienda}"

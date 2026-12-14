@@ -181,6 +181,7 @@ MEDIA_ROOT = BASE_DIR / 'media'
 LOGIN_URL = 'entrar'
 LOGIN_REDIRECT_URL = 'facturacion:facturas'
 LOGOUT_REDIRECT_URL = 'entrar'
+CSRF_FAILURE_VIEW = 'facturero.csrf.csrf_failure'
 
 
 # Email

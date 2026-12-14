@@ -58,7 +58,10 @@ class FormularioFactura(forms.ModelForm):
         help_texts = {
             "fecha_emision": "Al emitir se ajusta sola al día de la firma.",
             "observaciones": "Las lee el cliente en el comprobante.",
-            "informacion_adicional": "NOMBRE=VALOR separados por «;», hasta 15 campos.",
+            "informacion_adicional": (
+                "Cada dato lleva nombre y valor unidos por «=», separados por «;» "
+                "(hasta 15): VENDEDOR=JOHNNY; SUCURSAL=NORTE. No es texto libre."
+            ),
         }
         widgets = {
             "fecha_emision": forms.DateInput(format="%Y-%m-%d", attrs=fecha()),
@@ -77,10 +80,14 @@ class FormularioFactura(forms.ModelForm):
             ),
         }
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, tienda: Any = None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
+        from multitienda.tenencia import filtrar_clientes
+
         self.fields["fecha_emision"].input_formats = ["%Y-%m-%d", "%d/%m/%Y"]
-        self.fields["receptor"].queryset = self.fields["receptor"].queryset.order_by("razon_social")
+        self.fields["receptor"].queryset = filtrar_clientes(
+            self.fields["receptor"].queryset, tienda
+        ).order_by("razon_social")
         self.fields["receptor"].empty_label = "— Elija el cliente —"
         _numero(self.fields["plazo"])
 
@@ -153,11 +160,13 @@ class FormularioDetalle(LineaDocumentoForm):
             avisos.extend((etiqueta, mensaje) for mensaje in lista)
         return avisos
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, tienda: Any = None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        self.fields["producto"].queryset = (
-            self.fields["producto"].queryset.filter(activo=True).order_by("descripcion")
-        )
+        from multitienda.tenencia import filtrar_productos
+
+        self.fields["producto"].queryset = filtrar_productos(
+            self.fields["producto"].queryset.filter(activo=True), tienda
+        ).order_by("descripcion")
         self.fields["producto"].empty_label = "— del catálogo —"
         self.fields["producto"].required = False
         for nombre in ("cantidad", "precio_unitario", "descuento"):

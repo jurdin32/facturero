@@ -38,6 +38,15 @@ from sri_consultas import consultar_ruc_sri
 
 from facturero.marco import marco
 from facturero.precios import precio_con_iva
+from multitienda.tenencia import (
+    asignar,
+    filtrar,
+    filtrar_clientes,
+    filtrar_productos,
+    producto_de_tienda,
+    tienda_de_trabajo,
+    tiene_tienda,
+)
 from personalize_options.decoradores import (
     exigir_escritura,
     exigir_lectura,
@@ -67,6 +76,7 @@ from .forms import (
 __all__ = [
     "productos",
     "producto",
+    "producto_eliminar",
     "productos_plantilla",
     "productos_carga_revisar",
     "productos_carga_importar",
@@ -89,9 +99,7 @@ __all__ = [
 @requiere_lectura("productos")
 def _tienda_trabajo(request: HttpRequest) -> Any:
     try:
-        from multitienda.servicios import tienda_de_usuario
-
-        return tienda_de_usuario(request.user)
+        return tienda_de_trabajo(request)
     except Exception:  # noqa: BLE001
         return None
 
@@ -110,10 +118,7 @@ def productos(request: HttpRequest) -> HttpResponse:
         cuantas_veces=Coalesce(Subquery(lineas, output_field=IntegerField()), 0)
     ).order_by("descripcion")
     tienda_trabajo = _tienda_trabajo(request)
-    if tienda_trabajo is not None:
-        lista = lista.filter(
-            Q(productotienda__tienda=tienda_trabajo) | Q(productotienda__isnull=True)
-        )
+    lista = filtrar_productos(lista, tienda_trabajo)
 
     tipo = request.GET.get("tipo") or ""
     estado = request.GET.get("estado") or ""
@@ -135,8 +140,12 @@ def productos(request: HttpRequest) -> HttpResponse:
     # El precio guardado es sin IVA: la lista enseña también lo que paga el cliente.
     productos = list(lista)
     for producto in productos:
+        extension = getattr(producto, "productotienda", None)
         producto.precio_con_iva = precio_con_iva(producto)
-        producto.tienda = getattr(producto, "productotienda", None)
+        producto.tienda = extension
+        producto.puede_eliminar = tienda_trabajo is None or (
+            extension is not None and extension.tienda_id == tienda_trabajo.pk
+        )
 
     contexto = {
         **marco(request),
@@ -144,8 +153,12 @@ def productos(request: HttpRequest) -> HttpResponse:
         "filtros": {"tipo": tipo, "estado": estado, "q": texto},
         "tipos": TipoProducto.choices,
         "cuantos": len(productos),
-        "cuantos_servicios": Producto.objects.filter(tipo=TipoProducto.SERVICIO.value).count(),
-        "cuantos_bienes": Producto.objects.filter(tipo=TipoProducto.PRODUCTO.value).count(),
+        "cuantos_servicios": filtrar_productos(
+            Producto.objects.filter(tipo=TipoProducto.SERVICIO.value), tienda_trabajo
+        ).count(),
+        "cuantos_bienes": filtrar_productos(
+            Producto.objects.filter(tipo=TipoProducto.PRODUCTO.value), tienda_trabajo
+        ).count(),
         "columnas_carga": COLUMNAS,
         "columnas_obligatorias": COLUMNAS_OBLIGATORIAS,
     }
@@ -179,10 +192,7 @@ def producto(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
     objeto = get_object_or_404(Producto, pk=pk) if pk else Producto()
     existencia = Existencia.objects.filter(producto=objeto).first() if objeto.pk else None
     tienda = ProductoTienda.de(objeto)
-    if tienda is not None and tienda_trabajo is not None and tienda.tienda_id not in (
-        tienda_trabajo.pk,
-        None,
-    ):
+    if objeto.pk and tienda_trabajo is not None and not producto_de_tienda(objeto, tienda_trabajo):
         raise Http404("Ese producto es de otra tienda.")
 
     solicita_modal = request.GET.get("modal") == "1" or request.POST.get("modal") == "1"
@@ -200,7 +210,9 @@ def producto(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
         if formulario.is_valid():
             # La tienda se valida antes de guardar nada: si la oferta o las fechas
             # están mal, el producto no se queda a medias.
-            extension = tienda or ProductoTienda(tienda=tienda_trabajo)
+            extension = tienda or ProductoTienda(
+                tienda=tienda_trabajo if tiene_tienda(tienda_trabajo) else None
+            )
             _copiar_del_formulario(extension, formulario.cleaned_data)
             formulario_tienda = FormularioTienda(
                 request.POST, request.FILES, instance=extension, tienda=tienda_trabajo
@@ -226,6 +238,7 @@ def producto(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
                             usuario=request.user,
                         )
 
+                asignar(guardado, "producto", tienda_trabajo)
                 tienda = _guardar_la_tienda(
                     guardado,
                     formulario_tienda,
@@ -274,7 +287,9 @@ def producto(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
     else:
         formulario = FormularioProducto(instance=objeto)
         formulario_tienda = FormularioTienda(
-            instance=tienda or ProductoTienda(tienda=tienda_trabajo),
+            instance=tienda or ProductoTienda(
+                tienda=tienda_trabajo if tiene_tienda(tienda_trabajo) else None
+            ),
             tienda=tienda_trabajo,
         )
         _heredar_del_producto(formulario_tienda.instance, objeto)
@@ -291,6 +306,17 @@ def producto(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
         "es_nuevo": objeto.pk is None,
         "modal": solicita_modal,
         "volver_a": volver_a,
+        "puede_eliminar": bool(
+            objeto.pk
+            and (
+                tienda_trabajo is None
+                or (
+                    tiene_tienda(tienda_trabajo)
+                    and tienda is not None
+                    and tienda.tienda_id == tienda_trabajo.pk
+                )
+            )
+        ),
         "accion_formulario": (request.path + "?modal=1") if solicita_modal else "",
     }
     if solicita_modal and es_fetch:
@@ -301,6 +327,25 @@ def producto(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
             return JsonResponse({"ok": False, "html": html})
         return render(request, "catalogos/_producto_modal.html", contexto)
     return render(request, "catalogos/producto.html", contexto)
+
+
+@login_required
+@requiere_escritura("productos")
+@require_POST
+def producto_eliminar(request: HttpRequest, pk: int) -> HttpResponse:
+    """Elimina un producto del catálogo, solo si pertenece a la tienda del admin."""
+    tienda_trabajo = _tienda_trabajo(request)
+    objeto = get_object_or_404(Producto, pk=pk)
+    if tienda_trabajo is not None and not producto_de_tienda(objeto, tienda_trabajo):
+        raise Http404("Ese producto no pertenece a su tienda.")
+    descripcion = objeto.descripcion
+    from multitienda.models import RecursoDeTienda
+
+    RecursoDeTienda.objects.filter(tipo="producto", objeto_id=objeto.pk).delete()
+    objeto.delete()
+    messages.success(request, f"«{descripcion}» se eliminó del catálogo.")
+    destino = _volver_permitido(request, request.POST.get("volver_a") or "")
+    return redirect(destino or reverse("catalogos:productos"))
 
 
 @login_required
@@ -410,11 +455,12 @@ def _guardar_la_tienda(
     Una foto sola ya es motivo para extender el producto: si no, se subiría y se
     perdería al guardar.
     """
-    if not formulario.tiene_datos and not hay_fotos:
+    if not formulario.tiene_datos and not hay_fotos and not tiene_tienda(tienda_trabajo):
         return ProductoTienda.de(producto_guardado)
     tienda = ProductoTienda.extender(producto_guardado)
-    if tienda_trabajo is not None and tienda.tienda_id != tienda_trabajo.pk:
+    if tiene_tienda(tienda_trabajo) and tienda.tienda_id != tienda_trabajo.pk:
         tienda.tienda = tienda_trabajo
+    tienda.titulo = ""
     for nombre, valor in formulario.cleaned_data.items():
         setattr(tienda, nombre, valor)
     tienda.save()
@@ -428,9 +474,11 @@ def _guardar_la_tienda(
 @requiere_lectura("clientes")
 def clientes(request: HttpRequest) -> HttpResponse:
     """Quién compra, con lo que se le ha facturado."""
+    tienda_trabajo = _tienda_trabajo(request)
     lista = Cliente.objects.annotate(
         cuantas_facturas=Count("facturas", distinct=True)
     ).order_by("razon_social")
+    lista = filtrar_clientes(lista, tienda_trabajo)
 
     texto = (request.GET.get("q") or "").strip()
     if texto:
@@ -619,7 +667,10 @@ def identificar_cliente(request: HttpRequest) -> JsonResponse:
         )
 
     identificacion = numero
-    local = Cliente.objects.filter(identificacion=identificacion).first()
+    tienda_trabajo = _tienda_trabajo(request)
+    local = filtrar_clientes(
+        Cliente.objects.filter(identificacion=identificacion), tienda_trabajo
+    ).first()
     if local is not None and local.tipo_identificacion not in ("", tipo):
         # El mismo número puede ser otra cosa (por ejemplo, un pasaporte que
         # coincide con una cédula): no se mezclan fichas de distinto tipo.
@@ -688,16 +739,20 @@ def identificar_cliente(request: HttpRequest) -> JsonResponse:
 
     campos = _campos_sri(resultado)
     identificacion = numero
-    cliente, creado = Cliente.objects.get_or_create(
-        identificacion=identificacion,
-        defaults={
-            "razon_social": campos["razon_social"] or identificacion,
-            "tipo_identificacion": tipo,
-            "direccion": direccion,
-            "email": "",
-            "telefono": "",
-        },
-    )
+    cliente = filtrar_clientes(
+        Cliente.objects.filter(identificacion=identificacion), tienda_trabajo
+    ).first()
+    creado = cliente is None
+    if cliente is None:
+        cliente = Cliente.objects.create(
+            identificacion=identificacion,
+            razon_social=campos["razon_social"] or identificacion,
+            tipo_identificacion=tipo,
+            direccion=direccion,
+            email="",
+            telefono="",
+        )
+        asignar(cliente, "cliente", tienda_trabajo)
     mensaje = (
         "Cliente agregado al catálogo con los datos del SRI."
         if creado
@@ -723,9 +778,10 @@ def consultar_identificacion(request: HttpRequest) -> JsonResponse:
     if not (permisos.puede_leer("clientes") or permisos.puede_leer("proveedores")):
         raise PermissionDenied("No tiene permiso para consultar identificaciones.")
 
+    tienda_trabajo = _tienda_trabajo(request)
     pedido = (request.GET.get("cliente") or "").strip()
     if pedido.isdigit():
-        local = Cliente.objects.filter(pk=int(pedido)).first()
+        local = filtrar_clientes(Cliente.objects.filter(pk=int(pedido)), tienda_trabajo).first()
         if local is not None:
             return _json_cliente(
                 local,
@@ -742,9 +798,13 @@ def consultar_identificacion(request: HttpRequest) -> JsonResponse:
             json_dumps_params={"ensure_ascii": False},
         )
 
-    local = Proveedor.objects.filter(identificacion=numero).first()
+    local = filtrar_clientes(
+        Proveedor.objects.filter(identificacion=numero), tienda_trabajo
+    ).first()
     if local is None:
-        local = Cliente.objects.filter(identificacion=numero).first()
+        local = filtrar_clientes(
+            Cliente.objects.filter(identificacion=numero), tienda_trabajo
+        ).first()
     if local is not None:
         es_proveedor = isinstance(local, Proveedor) or Proveedor.objects.filter(
             pk=local.pk
@@ -873,12 +933,20 @@ def consultar_identificacion(request: HttpRequest) -> JsonResponse:
 @requiere_lectura("clientes")
 def cliente(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
     """Crear o corregir un cliente."""
-    objeto = get_object_or_404(Cliente, pk=pk) if pk else Cliente()
+    tienda_trabajo = _tienda_trabajo(request)
+    objeto = (
+        get_object_or_404(
+            filtrar_clientes(Cliente.objects.all(), tienda_trabajo), pk=pk
+        )
+        if pk
+        else Cliente()
+    )
     if request.method == "POST":
         exigir_escritura(request, "clientes")
         formulario = FormularioCliente(request.POST, instance=objeto)
         if formulario.is_valid():
             guardado = formulario.save()
+            asignar(guardado, "cliente", tienda_trabajo)
             messages.success(request, f"«{guardado.razon_social}» guardado.")
             return redirect("catalogos:clientes")
         messages.error(request, "Revise lo que está marcado en rojo.")
@@ -916,9 +984,14 @@ def cliente_nuevo(request: HttpRequest) -> HttpResponse:
         messages.error(request, "El cliente necesita razón social e identificación.")
         return redirect(request.POST.get("volver_a") or "facturacion:facturar")
 
-    cliente, es_nuevo = Cliente.objects.get_or_create(
-        identificacion=datos["identificacion"], defaults=datos
-    )
+    tienda_trabajo = _tienda_trabajo(request)
+    cliente = filtrar_clientes(
+        Cliente.objects.filter(identificacion=datos["identificacion"]), tienda_trabajo
+    ).first()
+    es_nuevo = cliente is None
+    if cliente is None:
+        cliente = Cliente.objects.create(**datos)
+        asignar(cliente, "cliente", tienda_trabajo)
     if es_nuevo:
         messages.success(request, f"Cliente «{cliente.razon_social}» añadido al catálogo.")
     else:
@@ -950,7 +1023,9 @@ def _guias_por(campo_guia: str, campo_lista: str) -> Any:
 @requiere_lectura("conductores")
 def conductores(request: HttpRequest) -> HttpResponse:
     """Los transportistas y choferes que se eligen al hacer una guía."""
-    lista = Conductor.objects.annotate(
+    tienda_trabajo = _tienda_trabajo(request)
+    base_conductores = filtrar(Conductor.objects.all(), "conductor", tienda_trabajo)
+    lista = Conductor.objects.filter(pk__in=base_conductores.values("pk")).annotate(
         cuantas_guias=Coalesce(
             Subquery(_guias_por("ruc_transportista", "identificacion"),
                      output_field=IntegerField()),
@@ -971,7 +1046,7 @@ def conductores(request: HttpRequest) -> HttpResponse:
         "conductores": lista,
         "filtros": {"q": texto},
         "cuantos": lista.count(),
-        "cuantos_activos": Conductor.objects.filter(activo=True).count(),
+        "cuantos_activos": base_conductores.filter(activo=True).count(),
     }
     return render(request, "catalogos/conductores.html", contexto)
 
@@ -980,12 +1055,20 @@ def conductores(request: HttpRequest) -> HttpResponse:
 @requiere_lectura("conductores")
 def conductor(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
     """Dar de alta o corregir un transportista."""
-    objeto = get_object_or_404(Conductor, pk=pk) if pk else Conductor()
+    tienda_trabajo = _tienda_trabajo(request)
+    objeto = (
+        get_object_or_404(
+            filtrar(Conductor.objects.all(), "conductor", tienda_trabajo), pk=pk
+        )
+        if pk
+        else Conductor()
+    )
     if request.method == "POST":
         exigir_escritura(request, "conductores")
         formulario = FormularioConductor(request.POST, instance=objeto)
         if formulario.is_valid():
             guardado = formulario.save()
+            asignar(guardado, "conductor", tienda_trabajo)
             messages.success(request, f"«{guardado.razon_social}» guardado.")
             return redirect("catalogos:conductores")
         messages.error(request, "Revise lo que está marcado en rojo.")
@@ -1005,7 +1088,9 @@ def conductor(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
 @requiere_lectura("vehiculos")
 def vehiculos(request: HttpRequest) -> HttpResponse:
     """Los vehículos de los que sale la placa de la guía."""
-    lista = Vehiculo.objects.annotate(
+    tienda_trabajo = _tienda_trabajo(request)
+    base_vehiculos = filtrar(Vehiculo.objects.all(), "vehiculo", tienda_trabajo)
+    lista = Vehiculo.objects.filter(pk__in=base_vehiculos.values("pk")).annotate(
         cuantas_guias=Coalesce(
             Subquery(_guias_por("placa", "placa"), output_field=IntegerField()),
             0,
@@ -1023,7 +1108,7 @@ def vehiculos(request: HttpRequest) -> HttpResponse:
         "vehiculos": lista,
         "filtros": {"q": texto},
         "cuantos": lista.count(),
-        "cuantos_activos": Vehiculo.objects.filter(activo=True).count(),
+        "cuantos_activos": base_vehiculos.filter(activo=True).count(),
     }
     return render(request, "catalogos/vehiculos.html", contexto)
 
@@ -1032,12 +1117,20 @@ def vehiculos(request: HttpRequest) -> HttpResponse:
 @requiere_lectura("vehiculos")
 def vehiculo(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
     """Dar de alta o corregir un vehículo."""
-    objeto = get_object_or_404(Vehiculo, pk=pk) if pk else Vehiculo()
+    tienda_trabajo = _tienda_trabajo(request)
+    objeto = (
+        get_object_or_404(
+            filtrar(Vehiculo.objects.all(), "vehiculo", tienda_trabajo), pk=pk
+        )
+        if pk
+        else Vehiculo()
+    )
     if request.method == "POST":
         exigir_escritura(request, "vehiculos")
         formulario = FormularioVehiculo(request.POST, instance=objeto)
         if formulario.is_valid():
             guardado = formulario.save()
+            asignar(guardado, "vehiculo", tienda_trabajo)
             messages.success(request, f"Vehículo «{guardado.placa}» guardado.")
             return redirect("catalogos:vehiculos")
         messages.error(request, "Revise lo que está marcado en rojo.")

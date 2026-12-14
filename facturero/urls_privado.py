@@ -15,14 +15,9 @@ from . import sesion
 
 urlpatterns = [
     # Entrar y salir (plantilla propia, en templates/).
-    path(
-        "entrar/",
-        auth_views.LoginView.as_view(
-            template_name="entrar.html", redirect_authenticated_user=True
-        ),
-        name="entrar",
-    ),
+    path("entrar/", sesion.VistaEntrar.as_view(), name="entrar"),
     path("salir/", auth_views.LogoutView.as_view(), name="salir"),
+    path("cambiar-clave/", sesion.VistaCambiarClave.as_view(), name="cambiar_clave"),
 
     # La pantalla se bloquea sola cuando pasa un rato sin usarla. El botón de la
     # barra la bloquea cuando uno se va.

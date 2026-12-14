@@ -304,11 +304,11 @@ class PruebasDelCatalogo(TestCase):
         producto.activo = False
         self.assertFalse(producto.publicado_en_la_web)
 
-    def test_el_nombre_de_la_web_manda_sobre_la_descripcion(self):
+    def test_el_nombre_de_la_web_es_la_descripcion_del_producto(self):
         producto = crear_en_tienda(titulo="Camiseta de algodón")
-        self.assertEqual(producto.nombre, "Camiseta de algodón")
-        producto.titulo = ""
         self.assertEqual(producto.nombre, "Camiseta azul")
+        producto.descripcion = "CAMISETA ROJA"
+        self.assertEqual(producto.nombre, "CAMISETA ROJA")
 
 
 class PruebasDelStock(TestCase):
@@ -436,8 +436,8 @@ class PruebasDelAdmin(TestCase):
         extension = ProductoTienda.de(producto)
         self.assertIsNotNone(extension)
         self.assertTrue(extension.publicado)
-        self.assertEqual(extension.titulo, "Camiseta de algodón")
-        self.assertEqual(extension.slug, "camiseta-de-algodon")
+        self.assertEqual(extension.nombre, "Camiseta azul")
+        self.assertEqual(extension.slug, "camiseta-azul")
 
 
 def peticion():
@@ -1120,6 +1120,24 @@ class PruebasDelTextoEnriquecido(TestCase):
         self.assertEqual(markdown_a_html(""), "")
         self.assertEqual(markdown_a_html("   "), "")
 
+    def test_la_alineacion_del_editor_se_conserva_saneada(self):
+        from .texto import a_html
+
+        html = a_html('<p style="text-align: justify; background: url(javascript:alert(1)); color: red">Texto</p>')
+        self.assertIn("text-align: justify", html)
+        self.assertNotIn("background", html)
+        self.assertNotIn("color", html)
+        self.assertNotIn("javascript", html)
+
+    def test_la_ficha_muestra_el_texto_justificado(self):
+        producto = crear_en_tienda(
+            publicado=True,
+            precio_web=Decimal("10.00"),
+            descripcion_larga='<p style="text-align: justify">Texto <b>justificado</b></p>',
+        )
+        respuesta = self.client.get(f"/p/{producto.slug}/")
+        self.assertContains(respuesta, 'style="text-align: justify;"')
+
     def test_el_html_del_editor_se_respeta(self):
         from .texto import a_html
 
@@ -1209,16 +1227,50 @@ class PruebasDeLasPreguntas(TestCase):
         self.assertEqual(respuesta.status_code, 302)
         self.assertIn("/panel_usuario/entrar/", respuesta["Location"])
 
-    def test_cualquiera_deja_una_pregunta(self):
+    def _cliente(self, nombre: str = "Ana Pérez", email: str = "ana@example.com") -> User:
+        return User.objects.create_user(
+            email.split("@")[0] or "comprador",
+            email=email,
+            password="Clave-Segura-2026!",
+            first_name=nombre,
+        )
+
+    def test_un_comprador_con_sesion_deja_su_pregunta(self):
+        cliente = self._cliente()
+        self.client.force_login(cliente)
         respuesta = self.client.post(
             f"/p/{self.producto.slug}/preguntar/",
-            {"nombre": "Ana", "email": "ana@example.com", "texto": "¿Llega el lunes?"},
+            {"texto": "¿Llega el lunes?"},
         )
         self.assertRedirects(respuesta, f"/p/{self.producto.slug}/")
         pregunta = Pregunta.objects.get()
-        self.assertEqual(pregunta.nombre, "Ana")
+        self.assertEqual(pregunta.usuario, cliente)
+        self.assertEqual(pregunta.nombre, "Ana Pérez")
+        self.assertEqual(pregunta.email, "ana@example.com")
         self.assertEqual(pregunta.producto, self.producto)
         self.assertFalse(pregunta.contestada)
+
+    def test_sin_sesion_no_se_puede_preguntar(self):
+        respuesta = self.client.post(
+            f"/p/{self.producto.slug}/preguntar/",
+            {"texto": "¿Llega el lunes?"},
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertIn("/cuenta/entrar/", respuesta["Location"])
+        self.assertEqual(Pregunta.objects.count(), 0)
+
+    def test_la_ficha_no_pide_nombre_ni_correo_para_preguntar_con_sesion(self):
+        self.client.force_login(self._cliente())
+        respuesta = self.client.get(f"/p/{self.producto.slug}/")
+        self.assertContains(respuesta, "Preguntando como")
+        self.assertContains(respuesta, 'name="texto"')
+        self.assertNotContains(respuesta, "id_pregunta_nombre")
+        self.assertNotContains(respuesta, "id_pregunta_email")
+
+    def test_sin_sesion_la_ficha_invita_a_entrar_para_preguntar(self):
+        respuesta = self.client.get(f"/p/{self.producto.slug}/")
+        self.assertContains(respuesta, "para hacer una pregunta al vendedor")
+        self.assertContains(respuesta, "/cuenta/entrar/")
 
     def test_la_pregunta_sin_responder_no_sale_en_la_ficha(self):
         Pregunta.objects.create(
@@ -1250,6 +1302,159 @@ class PruebasDeLasPreguntas(TestCase):
             {"nombre": "Ana", "texto": "Compra ya", "trampa": "spam"},
         )
         self.assertEqual(Pregunta.objects.count(), 0)
+
+    def test_el_comprador_puede_responder_a_la_respuesta_del_vendedor(self):
+        from .models import RespuestaPregunta
+
+        cliente = self._cliente()
+        pregunta = Pregunta.objects.create(
+            producto=self.producto, usuario=cliente, nombre="Ana Pérez",
+            email="ana@example.com", texto="¿Llega el lunes?",
+        )
+        pregunta.responder("Sí, llega el lunes.", self.gente)
+        self.client.force_login(cliente)
+        respuesta = self.client.post(
+            f"/p/{self.producto.slug}/pregunta/{pregunta.pk}/responder/",
+            {"texto": "Gracias, lo pediré entonces."},
+        )
+        self.assertRedirects(respuesta, f"/p/{self.producto.slug}/")
+        hilo = list(pregunta.respuestas.all())
+        self.assertEqual(len(hilo), 2)
+        self.assertTrue(hilo[0].es_vendedor)
+        self.assertFalse(hilo[1].es_vendedor)
+        self.assertEqual(hilo[1].usuario, cliente)
+        self.assertEqual(hilo[1].texto, "Gracias, lo pediré entonces.")
+        ficha = self.client.get(f"/p/{self.producto.slug}/")
+        self.assertContains(ficha, "Sí, llega el lunes.")
+        self.assertContains(ficha, "Gracias, lo pediré entonces.")
+        self.assertContains(ficha, "Responder al vendedor")
+
+    def test_solo_quien_pregunto_puede_responder_su_pregunta(self):
+        from .models import RespuestaPregunta
+
+        autor = self._cliente()
+        otro = self._cliente("Luis Gómez", "luis@example.com")
+        pregunta = Pregunta.objects.create(
+            producto=self.producto, usuario=autor, nombre="Ana Pérez",
+            email="ana@example.com", texto="¿Llega el lunes?",
+        )
+        pregunta.responder("Sí, llega.", self.gente)
+        self.client.force_login(otro)
+        respuesta = self.client.post(
+            f"/p/{self.producto.slug}/pregunta/{pregunta.pk}/responder/",
+            {"texto": "Me cuelo en la conversación"},
+            follow=True,
+        )
+        self.assertContains(respuesta, "Solo quien hizo la pregunta puede responderla")
+        self.assertEqual(
+            RespuestaPregunta.objects.filter(pregunta=pregunta, es_vendedor=False).count(), 0
+        )
+
+    def test_sin_sesion_no_se_puede_responder_una_pregunta(self):
+        from .models import RespuestaPregunta
+
+        cliente = self._cliente()
+        pregunta = Pregunta.objects.create(
+            producto=self.producto, usuario=cliente, nombre="Ana Pérez",
+            email="ana@example.com", texto="¿Llega el lunes?",
+        )
+        pregunta.responder("Sí, llega.", self.gente)
+        respuesta = self.client.post(
+            f"/p/{self.producto.slug}/pregunta/{pregunta.pk}/responder/",
+            {"texto": "Respuesta sin sesión"},
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertIn("/cuenta/entrar/", respuesta["Location"])
+        self.assertEqual(
+            RespuestaPregunta.objects.filter(pregunta=pregunta, es_vendedor=False).count(), 0
+        )
+
+    def test_el_vendedor_puede_volver_a_responder_en_la_conversacion(self):
+        from .models import RespuestaPregunta
+
+        cliente = self._cliente()
+        pregunta = Pregunta.objects.create(
+            producto=self.producto, usuario=cliente, nombre="Ana Pérez",
+            email="ana@example.com", texto="¿Llega el lunes?",
+        )
+        self.client.force_login(self.gente)
+        self.client.post(
+            f"/panel_usuario/tienda/preguntas/{pregunta.pk}/responder/",
+            {"respuesta": "Sí, llega el lunes."},
+        )
+        self.client.post(
+            f"/panel_usuario/tienda/preguntas/{pregunta.pk}/responder/",
+            {"respuesta": "Le confirmamos el martes."},
+        )
+        self.assertEqual(
+            RespuestaPregunta.objects.filter(pregunta=pregunta, es_vendedor=True).count(), 2
+        )
+        pagina = self.client.get(
+            "/panel_usuario/tienda/preguntas/?estado=respondidas"
+        ).content.decode()
+        self.assertIn("Sí, llega el lunes.", pagina)
+        self.assertIn("Le confirmamos el martes.", pagina)
+
+    def test_el_comprador_ve_las_respuestas_en_su_panel_y_puede_contestar(self):
+        from .models import RespuestaPregunta
+
+        cliente = self._cliente()
+        pregunta = Pregunta.objects.create(
+            producto=self.producto, usuario=cliente, nombre="Ana Pérez",
+            email="ana@example.com", texto="¿Llega el lunes?",
+        )
+        pregunta.responder("Sí, llega el lunes.", self.gente)
+        self.client.force_login(cliente)
+        cuenta = self.client.get("/cuenta/")
+        self.assertContains(cuenta, "Mis preguntas")
+        self.assertContains(cuenta, "¿Llega el lunes?")
+        self.assertContains(cuenta, "Sí, llega el lunes.")
+        self.assertContains(cuenta, "Responder al vendedor")
+
+        respuesta = self.client.post(
+            f"/p/{self.producto.slug}/pregunta/{pregunta.pk}/responder/",
+            {"texto": "Perfecto, gracias.", "next": "/cuenta/"},
+        )
+        self.assertRedirects(respuesta, "/cuenta/")
+        self.assertTrue(
+            RespuestaPregunta.objects.filter(
+                pregunta=pregunta, es_vendedor=False, texto="Perfecto, gracias."
+            ).exists()
+        )
+        cuenta = self.client.get("/cuenta/")
+        self.assertContains(cuenta, "Perfecto, gracias.")
+
+    def test_la_replica_del_comprador_vuelve_a_salir_en_el_panel_del_vendedor(self):
+        cliente = self._cliente()
+        pregunta = Pregunta.objects.create(
+            producto=self.producto, usuario=cliente, nombre="Ana Pérez",
+            email="ana@example.com", texto="¿Llega el lunes?",
+        )
+        pregunta.responder("Sí, llega el lunes.", self.gente)
+        self.client.force_login(cliente)
+        self.client.post(
+            f"/p/{self.producto.slug}/pregunta/{pregunta.pk}/responder/",
+            {"texto": "Perfecto, gracias.", "next": "/cuenta/"},
+        )
+        self.client.force_login(self.gente)
+        panel = self.client.get("/panel_usuario/tienda/preguntas/")
+        self.assertContains(panel, "¿Llega el lunes?")
+        self.assertContains(panel, "Sí, llega el lunes.")
+        self.assertContains(panel, "Perfecto, gracias.")
+        self.assertContains(panel, "réplica pendiente")
+        self.assertEqual(panel.context["sin_responder"], 1)
+
+    def test_el_panel_no_muestra_preguntas_de_otros_compradores(self):
+        cliente = self._cliente()
+        otro = self._cliente("Luis Gómez", "luis@example.com")
+        pregunta = Pregunta.objects.create(
+            producto=self.producto, usuario=otro, nombre="Luis Gómez",
+            email="luis@example.com", texto="¿Tiene garantía?",
+        )
+        pregunta.responder("Sí, tiene garantía.", self.gente)
+        self.client.force_login(cliente)
+        cuenta = self.client.get("/cuenta/")
+        self.assertNotContains(cuenta, "¿Tiene garantía?")
 
     def test_el_vendedor_responde(self):
         pregunta = Pregunta.objects.create(
@@ -1315,22 +1520,163 @@ class PruebasDeLasResenas(TestCase):
         User.objects.create_user("quien-lleva-la-tienda", password="clave-de-prueba")
         self.gente = User.objects.get(username="quien-lleva-la-tienda")
 
-    def test_cualquiera_deja_una_resena_y_queda_por_aprobar(self):
+    def _cliente(self, nombre: str = "Ana Pérez", email: str = "ana@example.com") -> User:
+        usuario = User.objects.create_user(
+            email.split("@")[0],
+            email=email,
+            password="Clave-Segura-2026!",
+            first_name=nombre,
+        )
+        return usuario
+
+    def test_un_comprador_con_sesion_deja_su_resena_y_queda_por_aprobar(self):
+        cliente = self._cliente()
+        self.client.force_login(cliente)
         respuesta = self.client.post(
             f"/p/{self.producto.slug}/resenar/",
-            {"nombre": "Ana", "calificacion": "4", "comentario": "Muy bueno"},
+            {"calificacion": "4", "comentario": "Muy bueno"},
         )
         self.assertRedirects(respuesta, f"/p/{self.producto.slug}/")
         resena = Resena.objects.get()
         self.assertEqual(resena.calificacion, 4)
+        self.assertEqual(resena.usuario, cliente)
+        self.assertEqual(resena.nombre, "Ana Pérez")
+        self.assertEqual(resena.email, "ana@example.com")
         self.assertFalse(resena.aprobada)
 
-    def test_sin_calificacion_no_se_guarda(self):
+    def test_sin_sesion_no_se_puede_dejar_resena(self):
+        respuesta = self.client.post(
+            f"/p/{self.producto.slug}/resenar/",
+            {"calificacion": "4", "comentario": "Muy bueno"},
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertIn("/cuenta/entrar/", respuesta["Location"])
+        self.assertEqual(Resena.objects.count(), 0)
+
+    def test_cada_usuario_solo_califica_una_vez_el_mismo_producto(self):
+        cliente = self._cliente()
+        self.client.force_login(cliente)
         self.client.post(
             f"/p/{self.producto.slug}/resenar/",
-            {"nombre": "Ana", "comentario": "Muy bueno"},
+            {"calificacion": "4", "comentario": "Muy bueno"},
+        )
+        respuesta = self.client.post(
+            f"/p/{self.producto.slug}/resenar/",
+            {"calificacion": "1", "comentario": "Ahora no me gustó"},
+            follow=True,
+        )
+        self.assertContains(respuesta, "Podrá comentarlo de nuevo cuando lo compre otra vez")
+        self.assertEqual(Resena.objects.count(), 1)
+        self.assertEqual(Resena.objects.get().calificacion, 4)
+
+    def test_otro_usuario_si_puede_calificar_el_mismo_producto(self):
+        primero = self._cliente()
+        segundo = self._cliente("Luis Gómez", "luis@example.com")
+        self.client.force_login(primero)
+        self.client.post(
+            f"/p/{self.producto.slug}/resenar/",
+            {"calificacion": "5", "comentario": "Uno"},
+        )
+        self.client.force_login(segundo)
+        self.client.post(
+            f"/p/{self.producto.slug}/resenar/",
+            {"calificacion": "3", "comentario": "Dos"},
+        )
+        self.assertEqual(Resena.objects.count(), 2)
+
+    def test_cada_compra_nueva_permite_otra_opinion(self):
+        from .models import LineaPedido, Pedido
+
+        cliente = self._cliente()
+        self.client.force_login(cliente)
+        primera_compra = Pedido.objects.create(
+            nombre="Ana Pérez", email="ana@example.com", usuario=cliente
+        )
+        LineaPedido.objects.create(
+            pedido=primera_compra, producto=self.producto, descripcion="Camiseta",
+            cantidad=Decimal("1"), precio_unitario=Decimal("10.00"),
+            tarifa_iva=Decimal("15.00"),
+        )
+        self.client.post(
+            f"/p/{self.producto.slug}/resenar/",
+            {"calificacion": "4", "comentario": "Muy bueno"},
+        )
+        primera = Resena.objects.get()
+        self.assertEqual(primera.pedido, primera_compra)
+
+        bloqueada = self.client.post(
+            f"/p/{self.producto.slug}/resenar/",
+            {"calificacion": "5", "comentario": "Otra vez"},
+            follow=True,
+        )
+        self.assertContains(bloqueada, "Podrá comentarlo de nuevo cuando lo compre otra vez")
+        self.assertEqual(Resena.objects.count(), 1)
+
+        segunda_compra = Pedido.objects.create(
+            nombre="Ana Pérez", email="ana@example.com", usuario=cliente
+        )
+        LineaPedido.objects.create(
+            pedido=segunda_compra, producto=self.producto, descripcion="Camiseta",
+            cantidad=Decimal("1"), precio_unitario=Decimal("10.00"),
+            tarifa_iva=Decimal("15.00"),
+        )
+        ficha = self.client.get(f"/p/{self.producto.slug}/")
+        self.assertContains(ficha, "Tiene una compra nueva de este producto")
+        respuesta = self.client.post(
+            f"/p/{self.producto.slug}/resenar/",
+            {"calificacion": "5", "comentario": "La segunda también estuvo bien"},
+        )
+        self.assertRedirects(respuesta, f"/p/{self.producto.slug}/")
+        self.assertEqual(Resena.objects.count(), 2)
+        self.assertEqual(
+            Resena.objects.order_by("-pk").first().pedido, segunda_compra
+        )
+
+    def test_la_ficha_avisa_cuando_el_usuario_ya_califico(self):
+        cliente = self._cliente()
+        self.client.force_login(cliente)
+        self.client.post(
+            f"/p/{self.producto.slug}/resenar/",
+            {"calificacion": "5", "comentario": "Excelente"},
+        )
+        respuesta = self.client.get(f"/p/{self.producto.slug}/")
+        self.assertContains(respuesta, "Ya envió su opinión para este producto")
+        self.assertNotContains(respuesta, 'name="calificacion"')
+
+    def test_sin_sesion_la_ficha_invita_a_entrar_para_opinar(self):
+        respuesta = self.client.get(f"/p/{self.producto.slug}/")
+        self.assertContains(respuesta, "para dejar su opinión")
+        self.assertContains(respuesta, "/cuenta/entrar/")
+
+    def test_sin_calificacion_no_se_guarda(self):
+        self.client.force_login(self._cliente())
+        self.client.post(
+            f"/p/{self.producto.slug}/resenar/",
+            {"comentario": "Muy bueno"},
         )
         self.assertEqual(Resena.objects.count(), 0)
+
+    def test_la_ficha_muestra_las_estrellas_debajo_del_precio(self):
+        respuesta = self.client.get(f"/p/{self.producto.slug}/")
+        html = respuesta.content.decode()
+        self.assertIn("☆☆☆☆☆", html)
+        self.assertIn("Sin opiniones todavía", html)
+        self.assertIn("estrellas-tienda", html)
+        self.assertIn("Sin calificaciones todavía", html)
+        self.assertLess(html.index('class="precio"'), html.index('class="estrellas-linea"'))
+
+    def test_la_ficha_muestra_el_promedio_en_estrellas(self):
+        Resena.objects.create(
+            producto=self.producto, nombre="Ana", calificacion=4,
+            comentario="Muy bueno", aprobada=True,
+        )
+        respuesta = self.client.get(f"/p/{self.producto.slug}/")
+        html = respuesta.content.decode()
+        self.assertIn("★★★★☆", html)
+        self.assertIn("4,0", html)
+        self.assertIn("1 opinión", html)
+        self.assertIn("estrellas-tienda", html)
+        self.assertIn("Muy buena", html)
 
     def test_la_pendiente_no_sale_en_la_ficha(self):
         Resena.objects.create(
@@ -1448,6 +1794,226 @@ class PruebasDelSeguimientoDelPedido(TestCase):
     def test_sin_numero_no_se_busca(self):
         respuesta = self.client.get("/seguimiento/", {"contacto": "ana@example.com"})
         self.assertIsNone(respuesta.context["pedido"])
+
+
+class PruebasDeLaCuentaDeComprador(TestCase):
+    """Los compradores crean su cuenta, entran y ven sus propios pedidos."""
+
+    def setUp(self):
+        self.producto = crear_en_tienda(publicado=True, precio_web=Decimal("10.00"))
+
+    def test_la_cabecera_ofrece_entrar_y_crear_cuenta(self):
+        pagina = self.client.get("/").content.decode()
+        self.assertIn("/cuenta/entrar/", pagina)
+        self.assertIn("/cuenta/registro/", pagina)
+        self.assertIn("Crear cuenta", pagina)
+
+    def test_la_pantalla_de_entrada_carga(self):
+        respuesta = self.client.get("/cuenta/entrar/")
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'name="email"')
+        self.assertContains(respuesta, 'name="password"')
+        self.assertContains(respuesta, "Crear cuenta")
+
+    def test_la_pantalla_de_registro_carga(self):
+        respuesta = self.client.get("/cuenta/registro/")
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'name="nombre"')
+        self.assertContains(respuesta, 'name="email"')
+        self.assertContains(respuesta, 'name="password1"')
+        self.assertContains(respuesta, 'name="password2"')
+
+    def test_se_crea_la_cuenta_y_queda_con_sesion(self):
+        respuesta = self.client.post(
+            "/cuenta/registro/",
+            {
+                "nombre": "Ana Pérez",
+                "email": "Ana@Example.com",
+                "password1": "Clave-Segura-2026!",
+                "password2": "Clave-Segura-2026!",
+            },
+        )
+        self.assertRedirects(respuesta, "/")
+        usuario = User.objects.get(email="ana@example.com")
+        self.assertEqual(usuario.first_name, "Ana Pérez")
+        self.assertEqual(usuario.username, "ana@example.com")
+        self.assertTrue(usuario.check_password("Clave-Segura-2026!"))
+        self.assertTrue(self.client.session.get("_auth_user_id"))
+        respuesta = self.client.get("/")
+        self.assertContains(respuesta, "Ana Pérez")
+        self.assertContains(respuesta, "Salir")
+
+    def test_no_permite_correo_repetido(self):
+        User.objects.create_user("ana", email="ana@example.com", password="Clave-Segura-2026!")
+        respuesta = self.client.post(
+            "/cuenta/registro/",
+            {
+                "nombre": "Otra Ana",
+                "email": "ANA@example.com",
+                "password1": "Clave-Segura-2026!",
+                "password2": "Clave-Segura-2026!",
+            },
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Ya existe una cuenta con ese correo")
+        self.assertEqual(User.objects.filter(email__iexact="ana@example.com").count(), 1)
+
+    def test_no_permite_claves_distintas_ni_debiles(self):
+        distintas = self.client.post(
+            "/cuenta/registro/",
+            {
+                "nombre": "Ana",
+                "email": "ana@example.com",
+                "password1": "Clave-Segura-2026!",
+                "password2": "Clave-Segura-2026?",
+            },
+        )
+        self.assertContains(distintas, "Las contraseñas no coinciden")
+        debil = self.client.post(
+            "/cuenta/registro/",
+            {
+                "nombre": "Ana",
+                "email": "ana@example.com",
+                "password1": "12345678",
+                "password2": "12345678",
+            },
+        )
+        self.assertEqual(debil.status_code, 200)
+        self.assertFalse(User.objects.filter(email="ana@example.com").exists())
+
+    def test_el_comprador_puede_cambiar_su_clave(self):
+        usuario = User.objects.create_user(
+            "ana", email="ana@example.com", password="Clave-Segura-2026!"
+        )
+        self.client.force_login(usuario)
+        pagina = self.client.get("/cuenta/")
+        self.assertContains(pagina, "/cuenta/clave/")
+
+        respuesta = self.client.post(
+            "/cuenta/clave/",
+            {
+                "old_password": "Clave-Segura-2026!",
+                "new_password1": "Clave-Nueva-2026!",
+                "new_password2": "Clave-Nueva-2026!",
+            },
+        )
+
+        self.assertRedirects(respuesta, "/cuenta/")
+        usuario.refresh_from_db()
+        self.assertTrue(usuario.check_password("Clave-Nueva-2026!"))
+
+    def test_entrar_con_correo_y_clave(self):
+        User.objects.create_user(
+            "ana", email="ana@example.com", password="Clave-Segura-2026!", first_name="Ana"
+        )
+        respuesta = self.client.post(
+            "/cuenta/entrar/?next=/carrito/",
+            {"email": "ana@example.com", "password": "Clave-Segura-2026!"},
+        )
+        self.assertRedirects(respuesta, "/carrito/")
+        self.assertTrue(self.client.session.get("_auth_user_id"))
+
+    def test_la_clave_mala_no_entra(self):
+        User.objects.create_user(
+            "ana", email="ana@example.com", password="Clave-Segura-2026!"
+        )
+        respuesta = self.client.post(
+            "/cuenta/entrar/",
+            {"email": "ana@example.com", "password": "otra-clave"},
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "El correo o la contraseña no son correctos")
+        self.assertFalse(self.client.session.get("_auth_user_id"))
+
+    def test_el_next_de_otro_sitio_no_saca_de_la_tienda(self):
+        User.objects.create_user(
+            "ana", email="ana@example.com", password="Clave-Segura-2026!"
+        )
+        respuesta = self.client.post(
+            "/cuenta/entrar/",
+            {
+                "email": "ana@example.com",
+                "password": "Clave-Segura-2026!",
+                "next": "https://otro-sitio.example/robar",
+            },
+        )
+        self.assertRedirects(respuesta, "/")
+
+    def test_cerrar_sesion_es_por_post(self):
+        usuario = User.objects.create_user(
+            "ana", email="ana@example.com", password="Clave-Segura-2026!"
+        )
+        self.client.force_login(usuario)
+        respuesta = self.client.post("/cuenta/salir/")
+        self.assertRedirects(respuesta, "/")
+        self.assertFalse(self.client.session.get("_auth_user_id"))
+
+    def test_la_cuenta_muestra_solo_sus_pedidos(self):
+        User.objects.create_user(
+            "ana", email="ana@example.com", password="Clave-Segura-2026!", first_name="Ana"
+        )
+        propio = Pedido.objects.create(nombre="Ana", email="ana@example.com")
+        Pedido.objects.create(nombre="Luis", email="luis@example.com")
+        self.client.force_login(User.objects.get(username="ana"))
+        respuesta = self.client.get("/cuenta/")
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, propio.numero)
+        self.assertContains(respuesta, "ana@example.com")
+        self.assertNotContains(respuesta, "luis@example.com")
+
+    def test_mi_cuenta_sin_sesion_lleva_al_login(self):
+        respuesta = self.client.get("/cuenta/")
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertIn("/cuenta/entrar/", respuesta["Location"])
+
+    def test_cada_tienda_tiene_su_cuenta_bajo_su_direccion(self):
+        from multitienda.models import Tienda
+
+        tienda = Tienda.objects.create(nombre="Compuventas", slug="compuventas")
+        crear_en_tienda(
+            codigo="P-200", descripcion="Laptop", tienda=tienda,
+            publicado=True, precio_web=Decimal("20.00"),
+        )
+        registro = self.client.get("/compuventas/cuenta/registro/")
+        self.assertEqual(registro.status_code, 200)
+        self.assertContains(registro, "/compuventas/cuenta/entrar/")
+        entrada = self.client.get("/compuventas/cuenta/entrar/")
+        self.assertEqual(entrada.status_code, 200)
+        sin_sesion = self.client.get("/compuventas/cuenta/")
+        self.assertIn("/compuventas/cuenta/entrar/", sin_sesion["Location"])
+
+    def test_el_pedido_confirmado_guarda_la_cuenta_del_comprador(self):
+        usuario = User.objects.create_user(
+            "ana", email="ana@example.com", password="Clave-Segura-2026!",
+            first_name="Ana Pérez",
+        )
+        self.client.force_login(usuario)
+        self.client.post(
+            "/carrito/agregar/", {"producto": self.producto.pk, "cantidad": "1"}
+        )
+        respuesta = self.client.post(
+            "/confirmar/",
+            {"nombre": "Ana Pérez", "email": "ana@example.com", "telefono": "0999999999",
+             "direccion": "Quito", "nota": ""},
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        pedido = Pedido.objects.latest("pk")
+        self.assertEqual(pedido.usuario, usuario)
+
+    def test_el_comprador_con_sesion_ve_sus_datos_en_el_pedido(self):
+        usuario = User.objects.create_user(
+            "ana", email="ana@example.com", password="Clave-Segura-2026!",
+            first_name="Ana Pérez",
+        )
+        self.client.force_login(usuario)
+        self.client.post(
+            "/carrito/agregar/", {"producto": self.producto.pk, "cantidad": "1"}
+        )
+        respuesta = self.client.get("/confirmar/")
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Ana Pérez")
+        self.assertContains(respuesta, "ana@example.com")
+        self.assertContains(respuesta, "Comprando con la cuenta de")
 
 
 class PruebasDelEditorDeLaDescripcion(TestCase):

@@ -1,0 +1,108 @@
+{% extends "tienda/base.html" %}
+{% load tiendas %}
+
+{% block titulo %}Mi cuenta{% endblock %}
+
+{% block contenido %}
+<div class="lienzo">
+  <p class="migas"><a href="{% url_tienda 'portada' %}">Tienda</a> › Mi cuenta</p>
+  <div class="cuenta-caja">
+    <div class="panel cuenta-panel">
+      <p class="cuenta-eyebrow">Mi cuenta</p>
+      <h1>{{ request.user.get_full_name|default:request.user.first_name|default:request.user.email }}</h1>
+      <p class="tarjeta-meta">{{ request.user.email }}</p>
+
+      <h2>Mis pedidos</h2>
+      {% if pedidos %}
+        <ul class="cuenta-pedidos">
+          {% for pedido in pedidos %}
+            <li>
+              <div>
+                <strong>{{ pedido.numero }}</strong>
+                <span class="tarjeta-meta">{{ pedido.creado|date:"d/m/Y" }} · {{ pedido.estado }}</span>
+              </div>
+              <div class="cuenta-pedido-derecha">
+                <span class="cifra">$ {{ pedido.total|floatformat:2 }}</span>
+                <a href="{% url_tienda 'gracias' pedido.referencia %}">Ver</a>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="tarjeta-meta">Todavía no hay pedidos con el correo de esta cuenta.</p>
+      {% endif %}
+
+      <h2>Mis preguntas</h2>
+      {% if preguntas %}
+        <div class="cuenta-preguntas">
+          {% for pregunta in preguntas %}
+            <div class="cuenta-pregunta">
+              <div class="cuenta-pregunta-cabecera">
+                <strong>{{ pregunta.producto.nombre }}</strong>
+                <a href="{% url_tienda 'producto' pregunta.producto.slug %}">Ver producto</a>
+              </div>
+              <p class="tarjeta-meta">{{ pregunta.creada|date:"d/m/Y H:i" }}</p>
+              <p class="cuenta-pregunta-texto">{{ pregunta.texto }}</p>
+
+              {% for respuesta in pregunta.respuestas.all %}
+                <div class="respuesta{% if not respuesta.es_vendedor %} respuesta-comprador{% endif %}">
+                  <span class="etiqueta-vendedor">
+                    {% if respuesta.es_vendedor %}Vendedor{% else %}Usted{% endif %} ·
+                    {{ respuesta.creada|date:"d/m/Y H:i" }}
+                  </span>
+                  {{ respuesta.texto }}
+                </div>
+              {% empty %}
+                {% if pregunta.respuesta %}
+                  <div class="respuesta">
+                    <span class="etiqueta-vendedor">Vendedor</span>
+                    {{ pregunta.respuesta }}
+                  </div>
+                {% elif not pregunta.publicada %}
+                  <p class="tarjeta-meta">Esta pregunta está oculta en la tienda.</p>
+                {% else %}
+                  <p class="tarjeta-meta">Esperando la respuesta del vendedor.</p>
+                {% endif %}
+              {% endfor %}
+
+              {% if pregunta.publicada and pregunta.respuesta %}
+                <details class="formulario-plegable respuesta-comprador-form"{% if pregunta.respuestas.all %} open{% endif %}>
+                  <summary>Responder al vendedor</summary>
+                  <form method="post" action="{% url_tienda 'responder_pregunta' pregunta.producto.slug pregunta.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <div class="campo">
+                      <label for="id_cuenta_respuesta_{{ pregunta.pk }}">Su respuesta</label>
+                      <textarea id="id_cuenta_respuesta_{{ pregunta.pk }}" name="texto" rows="2"
+                                maxlength="2000" required placeholder="Escriba su respuesta"></textarea>
+                    </div>
+                    <button class="boton pequeno" type="submit">Enviar respuesta</button>
+                  </form>
+                </details>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="tarjeta-meta">Todavía no ha hecho preguntas sobre productos.</p>
+      {% endif %}
+
+      <div class="cuenta-acciones">
+        <a class="boton claro" href="{% url_tienda 'cambiar_clave' %}">Cambiar mi clave</a>
+        <a class="boton claro" href="{% url_tienda 'portada' %}">Seguir comprando</a>
+        <form method="post" action="{% url_tienda 'salir' %}">
+          {% csrf_token %}
+          <button class="boton claro" type="submit">Cerrar sesión</button>
+        </form>
+      </div>
+    </div>
+
+    <aside class="cuenta-lateral">
+      <h2>Datos de la cuenta</h2>
+      <p><strong>Nombre</strong><br>{{ request.user.get_full_name|default:request.user.first_name|default:"—" }}</p>
+      <p><strong>Correo</strong><br>{{ request.user.email }}</p>
+      <p class="tarjeta-meta">Sus pedidos se guardan con el correo de su cuenta.</p>
+    </aside>
+  </div>
+</div>
+{% endblock %}

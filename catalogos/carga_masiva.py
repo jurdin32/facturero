@@ -9,23 +9,30 @@ from __future__ import annotations
 
 import csv
 import io
-import ipaddress
 import logging
+import mimetypes
 import re
 import unicodedata
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 from typing import Any, Callable, Optional
-from urllib.parse import urlparse
 
-import requests
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
 from django.db.models import Q
+from django.utils.html import escape
 from factec.catalogos import PORCENTAJE_IVA
-from factec.django.documentos import OPCIONES_TARIFA_IVA, Producto, TipoProducto
+from factec.django.campos_adicionales import LONGITUD_CAMPO_ADICIONAL
+from factec.django.documentos import (
+    OPCIONES_TARIFA_IVA,
+    Producto,
+    TipoProducto,
+    escribir_campos_adicionales,
+    leer_campos_adicionales,
+)
 from openpyxl import Workbook, load_workbook
 from openpyxl.comments import Comment
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
@@ -63,6 +70,27 @@ MAX_BYTES_ARCHIVO = 10 * 1024 * 1024
 COLOR_OBLIGATORIA = "C00000"
 COLOR_OPCIONAL = "334155"
 
+#: Sugerencias para el desplegable de unidad de medida; se puede escribir otra.
+UNIDADES_MEDIDA_SUGERIDAS = (
+    "UNIDAD",
+    "SERVICIO",
+    "CAJA",
+    "DOCENA",
+    "PAR",
+    "KG",
+    "GRAMO",
+    "LITRO",
+    "MILILITRO",
+    "METRO",
+    "CENTIMETRO",
+    "PAQUETE",
+    "FUNDA",
+    "HORA",
+    "DIA",
+    "MES",
+    "VISITA",
+)
+
 
 @dataclass(frozen=True)
 class ColumnaCarga:
@@ -82,12 +110,19 @@ COLUMNAS: tuple[ColumnaCarga, ...] = (
     ),
     ColumnaCarga(
         "descripcion", "Descripción", True, 34,
-        "Texto que sale en la factura.",
+        "Nombre del producto o servicio. Se usa igual en la factura y en la tienda.",
         "Camiseta de algodón",
     ),
     ColumnaCarga(
+        "detalle", "Detalle", False, 42,
+        "Un solo texto para la ficha de la tienda y los detalles de la factura. "
+        "Puede ser una frase libre o pares NOMBRE=VALOR separados por «;»: "
+        "MARCA=ACME; GARANTIA=12 MESES.",
+        "Incluye supervisión y hosting por 3 meses",
+    ),
+    ColumnaCarga(
         "precio_unitario", "Precio sin IVA", True, 18,
-        "Precio de venta sin impuestos. Obligatoria, salvo que complete costo y porcentaje de ganancia.",
+        "Precio del proveedor sin impuestos. Con el porcentaje de ganancia se calcula el precio de venta.",
         "10,50",
     ),
     ColumnaCarga(
@@ -96,14 +131,9 @@ COLUMNAS: tuple[ColumnaCarga, ...] = (
         "IVA 15%",
     ),
     ColumnaCarga(
-        "precio_costo", "Precio de costo sin IVA", False, 20,
-        "Lo que cuesta el producto sin impuestos. Si completa costo y porcentaje de ganancia, el precio sin IVA se calcula solo.",
-        "8,00",
-    ),
-    ColumnaCarga(
         "porcentaje_ganancia", "Porcentaje de ganancia (%)", False, 22,
-        "Porcentaje que se suma al costo para calcular el precio de venta: costo × (1 + % / 100).",
-        "31,25",
+        "Porcentaje que se suma al precio del proveedor para calcular el precio de venta.",
+        "15",
     ),
     ColumnaCarga(
         "unidad_medida", "Unidad de medida", False, 20,
@@ -114,16 +144,6 @@ COLUMNAS: tuple[ColumnaCarga, ...] = (
         "codigo_auxiliar", "Código auxiliar", False, 20,
         "Código de barras o del fabricante.",
         "CAM-001",
-    ),
-    ColumnaCarga(
-        "datos_adicionales", "Detalles adicionales", False, 32,
-        "Hasta 3 campos con el formato NOMBRE=VALOR; OTRO=VALOR.",
-        "MARCA=ACME; GARANTIA=12 MESES",
-    ),
-    ColumnaCarga(
-        "activo", "Se puede facturar", False, 18,
-        "Sí o No. Si se deja vacío, queda Sí.",
-        "Sí",
     ),
     ColumnaCarga(
         "stock_inicial", "Stock inicial", False, 16,
@@ -151,34 +171,9 @@ COLUMNAS: tuple[ColumnaCarga, ...] = (
         "No",
     ),
     ColumnaCarga(
-        "orden", "Orden", False, 12,
-        "Número entero. Menor número sale primero.",
-        "1",
-    ),
-    ColumnaCarga(
         "categoria", "Categoría", False, 28,
-        "Ruta o nombre de una categoría de la tienda: Ropa › Camisetas.",
+        "Ruta o nombre de una categoría de la tienda: ROPA › CAMISETAS. Si no existe, se crea en MAYÚSCULAS.",
         "",
-    ),
-    ColumnaCarga(
-        "titulo", "Nombre en la web", False, 28,
-        "Si se deja vacío se usa la descripción.",
-        "Camiseta básica",
-    ),
-    ColumnaCarga(
-        "resumen", "Resumen", False, 34,
-        "Una o dos líneas para el listado y el buscador.",
-        "Camiseta cómoda de algodón",
-    ),
-    ColumnaCarga(
-        "descripcion_larga", "Descripción larga", False, 42,
-        "Acepta HTML o Markdown.",
-        "**Algodón 100%**",
-    ),
-    ColumnaCarga(
-        "precio_web", "Precio en la web", False, 18,
-        "Precio sin IVA. Vacío: usa el precio del producto.",
-        "12,50",
     ),
     ColumnaCarga(
         "precio_oferta", "Precio de oferta", False, 18,
@@ -201,8 +196,8 @@ COLUMNAS: tuple[ColumnaCarga, ...] = (
         "",
     ),
     ColumnaCarga(
-        "fotos", "Fotos (URLs separadas por coma)", False, 42,
-        "URLs de fotos o videos separadas por coma, punto y coma o saltos de línea. La primera es la principal.",
+        "fotos", "Fotos (rutas de archivo)", False, 42,
+        "Rutas locales de fotos o videos separadas por punto y coma o saltos de línea. Ejemplo: C:/fotos/producto.jpg. La primera es la principal.",
         "",
     ),
     ColumnaCarga(
@@ -211,7 +206,6 @@ COLUMNAS: tuple[ColumnaCarga, ...] = (
         "",
     ),
 )
-
 COLUMNAS_POR_CLAVE = {columna.clave: columna for columna in COLUMNAS}
 COLUMNAS_OBLIGATORIAS = tuple(c for c in COLUMNAS if c.obligatoria)
 
@@ -380,8 +374,12 @@ def _errores_de_formulario(formulario: Any) -> list[str]:
 
 
 def _categorias_disponibles(tienda: Any) -> Any:
+    from multitienda.tenencia import TIENDA_NINGUNA, tiene_tienda
+
     consulta = Categoria.objects.all().select_related("padre")
-    if tienda is not None:
+    if tienda is TIENDA_NINGUNA:
+        consulta = consulta.filter(tienda__isnull=True)
+    elif tiene_tienda(tienda):
         if getattr(tienda, "es_principal", False):
             consulta = consulta.filter(Q(tienda=tienda) | Q(tienda__isnull=True))
         else:
@@ -389,7 +387,57 @@ def _categorias_disponibles(tienda: Any) -> Any:
     return consulta
 
 
-def _resolver_categoria(valor: Any, tienda: Any) -> str:
+def _partes_de_categoria(valor: Any) -> list[str]:
+    """Separa una ruta de categoría y la deja en MAYÚSCULAS.
+
+    Acepta los separadores que usa la aplicación (``›``), la barra y ``>``.
+    Cada parte se guarda en mayúsculas para no depender de cómo se escribió en
+    el archivo.
+    """
+    texto = _texto(valor).replace("›", "/").replace(">", "/")
+    return [
+        parte.strip().upper()
+        for parte in re.split(r"[/\\]+", texto)
+        if parte.strip()
+    ]
+
+
+def _crear_categoria(valor: Any, tienda: Any) -> Categoria:
+    """Crea la rama de categorías que falte, en MAYÚSCULAS, y devuelve la hoja."""
+    partes = _partes_de_categoria(valor)
+    if not partes:
+        raise ErrorValor("El nombre de la categoría está vacío.")
+    disponibles = list(_categorias_disponibles(tienda))
+    padre = None
+    for parte in partes:
+        padre_id = padre.pk if padre is not None else None
+        buscada = _normalizar(parte)
+        existente = next(
+            (
+                categoria
+                for categoria in disponibles
+                if categoria.padre_id == padre_id
+                and _normalizar(categoria.nombre) == buscada
+            ),
+            None,
+        )
+        if existente is None:
+            existente = Categoria.objects.create(
+                nombre=parte,
+                padre=padre,
+                tienda=tienda,
+            )
+            disponibles.append(existente)
+        padre = existente
+    return padre
+
+
+def _resolver_categoria(valor: Any, tienda: Any, crear: bool = False) -> str:
+    """Devuelve el id de la categoría; si no existe y ``crear``, la crea.
+
+    En la vista previa (``crear=False``) una categoría nueva no se guarda: se
+    valida el nombre y se crea al confirmar la importación.
+    """
     if _vacio(valor):
         return ""
     texto = _normalizar(valor)
@@ -406,19 +454,22 @@ def _resolver_categoria(valor: Any, tienda: Any) -> str:
     for categoria in consulta:
         if _normalizar(categoria.ruta) == texto or _normalizar(categoria.nombre) == texto:
             posibles.append(categoria)
-    if not posibles:
-        raise ErrorValor(f"No existe la categoría «{_texto(valor)}» en esta tienda.")
     if len(posibles) > 1:
         raise ErrorValor(
             f"La categoría «{_texto(valor)}» coincide con varias. Escriba su ruta completa."
         )
-    return str(posibles[0].pk)
+    if posibles:
+        return str(posibles[0].pk)
+    if not crear:
+        _partes_de_categoria(valor)
+        return ""
+    return str(_crear_categoria(valor, tienda).pk)
 
 
-def _urls_fotos(valor: Any) -> list[str]:
+def _rutas_fotos(valor: Any) -> list[str]:
     if _vacio(valor):
         return []
-    return [parte.strip() for parte in re.split(r"[\n,;]+", str(valor)) if parte.strip()]
+    return [parte.strip() for parte in re.split(r"[\n;]+", str(valor)) if parte.strip()]
 
 
 def _alts_fotos(valor: Any) -> list[str]:
@@ -427,19 +478,80 @@ def _alts_fotos(valor: Any) -> list[str]:
     return [parte.strip() for parte in re.split(r"[\n,;]+", str(valor)) if parte.strip()]
 
 
-def _validar_url_foto(url: str) -> None:
-    partes = urlparse(url)
-    if partes.scheme not in ("http", "https") or not partes.netloc:
-        raise ErrorValor(f"La URL de foto no es válida: «{url}».")
-    host = (partes.hostname or "").lower()
-    if not host or host in ("localhost", "localhost.localdomain") or host.endswith(".local"):
-        raise ErrorValor(f"La URL de foto debe ser pública: «{url}».")
+def _ruta_local_foto(valor: Any) -> Path:
+    """La ruta local del archivo, aceptando comillas y el formato de Windows.
+
+    No se aceptan URL: se pide expresamente una ruta del disco para no confundir
+    una dirección de internet con un archivo.
+    """
+    texto = str(valor or "").strip().strip('"').strip("'")
+    if re.match(r"^(?:https?|ftp)://", texto, re.IGNORECASE):
+        raise ErrorValor(
+            f"«{texto}» es una URL. Escriba la ruta local del archivo "
+            "(por ejemplo C:/fotos/producto.jpg)."
+        )
+    if not texto:
+        raise ErrorValor("La ruta de la foto está vacía.")
+    ruta = Path(texto).expanduser()
+    if not ruta.exists():
+        raise ErrorValor(f"No existe la foto en la ruta «{texto}».")
+    if not ruta.is_file():
+        raise ErrorValor(f"La ruta «{texto}» no es un archivo.")
+    extension = ruta.suffix.lower().lstrip(".")
+    if extension not in EXTENSIONES_IMAGEN + EXTENSIONES_VIDEO:
+        raise ErrorValor(
+            f"La foto «{texto}» no tiene un formato permitido "
+            "(PNG, JPG, WEBP, AVIF o video MP4/WEBM)."
+        )
+    limite = (
+        TAMANO_MAXIMO_VIDEO
+        if extension in EXTENSIONES_VIDEO
+        else TAMANO_MAXIMO_IMAGEN
+    )
+    if ruta.stat().st_size > limite:
+        raise ErrorValor(f"La foto «{texto}» supera el tamaño máximo permitido.")
+    if ruta.stat().st_size == 0:
+        raise ErrorValor(f"La foto «{texto}» está vacía.")
+    return ruta
+
+
+def _validar_ruta_foto(ruta: str) -> None:
+    _ruta_local_foto(ruta)
+
+
+def _preparar_detalle(valor: Any) -> tuple[str, str]:
+    """Devuelve el detalle para la factura y para la ficha de la tienda.
+
+    Un texto libre se publica tal cual en la tienda y se envía a la factura como
+    ``DETALLE=...``. Si ya trae pares ``NOMBRE=VALOR`` se respetan como detalles
+    adicionales del SRI y se muestran como lista en la ficha de la tienda.
+    """
+    texto = _texto(valor)
+    if not texto:
+        return "", ""
     try:
-        direccion = ipaddress.ip_address(host)
-    except ValueError:
-        direccion = None
-    if direccion is not None and not direccion.is_global:
-        raise ErrorValor(f"La URL de foto debe ser pública: «{url}».")
+        campos = leer_campos_adicionales(texto)
+    except ValidationError:
+        campos = None
+    if campos:
+        campos = {
+            nombre.upper(): dato.upper() for nombre, dato in campos.items()
+        }
+        datos = escribir_campos_adicionales(campos)
+        html = "".join(
+            f"<p><strong>{escape(nombre)}:</strong> {escape(dato)}</p>"
+            for nombre, dato in campos.items()
+        )
+        return datos, html
+    fiscal = re.sub(r"[;\r\n]+", " ", texto).strip()
+    if not fiscal:
+        raise ErrorValor("El detalle está vacío o solo tiene separadores.")
+    if len(fiscal) > LONGITUD_CAMPO_ADICIONAL:
+        raise ErrorValor(
+            "El detalle supera los 300 caracteres que admite la factura. "
+            "Escríbalo más corto o use el formato NOMBRE=VALOR; OTRO=VALOR."
+        )
+    return f"DETALLE={fiscal.upper()}", str(a_html(texto))
 
 
 # --------------------------------------------------------------- la plantilla
@@ -491,7 +603,13 @@ def generar_plantilla(tienda: Any = None) -> bytes:
     hoja.title = "Productos"
     letras = _estilo_hoja_productos(hoja)
 
-    def validar_lista(columna: str, valores: list[str], formula: str) -> None:
+    def validar_lista(
+        columna: str,
+        valores: list[str],
+        formula: str,
+        estricta: bool = True,
+        ayuda: str = "",
+    ) -> None:
         if not valores:
             return
         letra = letras[columna]
@@ -499,17 +617,37 @@ def generar_plantilla(tienda: Any = None) -> bytes:
             type="list",
             formula1=formula,
             allow_blank=True,
+            showErrorMessage=estricta,
+            showInputMessage=True,
+            showDropDown=False,
+            errorTitle="Valor no válido",
+            error="Elija un valor de la lista desplegable.",
+            promptTitle="Elija de la lista",
+            prompt=ayuda or "Seleccione un valor de la lista desplegable.",
         )
-        validacion.error = "Elija un valor de la lista."
-        validacion.errorTitle = "Valor no válido"
+        if not estricta:
+            # Categorías y unidades nuevas se permiten escribir a mano.
+            validacion.errorStyle = "warning"
         hoja.add_data_validation(validacion)
         validacion.add(f"{letra}2:{letra}{MAX_FILAS + 1}")
 
     validar_lista("tipo", ["Producto (bien)", "Servicio"], '"Producto (bien),Servicio"')
     validar_lista("codigo_porcentaje_iva", [e for _, e in OPCIONES_TARIFA_IVA],
                   '"' + ",".join(etiqueta for _, etiqueta in OPCIONES_TARIFA_IVA) + '"')
-    for columna in ("activo", "publicado", "destacado"):
-        validar_lista(columna, ["Sí", "No"], '"Sí,No"')
+    for columna in ("publicado", "destacado"):
+        validar_lista(
+            columna,
+            ["Sí", "No"],
+            '"Sí,No"',
+            ayuda="Seleccione Sí o No.",
+        )
+    validar_lista(
+        "unidad_medida",
+        list(UNIDADES_MEDIDA_SUGERIDAS),
+        '"' + ",".join(UNIDADES_MEDIDA_SUGERIDAS) + '"',
+        estricta=False,
+        ayuda="Elija una unidad o escriba la suya (por ejemplo CAJA, HORA).",
+    )
 
     rutas = [categoria.ruta for categoria in _categorias_disponibles(tienda)]
     if rutas:
@@ -522,6 +660,8 @@ def generar_plantilla(tienda: Any = None) -> bytes:
             "categoria",
             rutas,
             f"Listas!$A$1:$A${len(rutas)}",
+            estricta=False,
+            ayuda="Elija una categoría o escriba una nueva; se crea en MAYÚSCULAS.",
         )
 
     instrucciones = libro.create_sheet("Instrucciones")
@@ -568,8 +708,10 @@ def generar_plantilla(tienda: Any = None) -> bytes:
         column=1,
         value=(
             "Escriba los productos desde la fila 2 de la hoja «Productos». "
-            "Las filas vacías se ignoran. Las columnas Fotos aceptan URLs públicas "
-            "(http/https) de fotos o videos; se descargan al importar."
+            "Las filas vacías se ignoran. Descripción, Precio sin IVA y Detalle se "
+            "usan igual en el catálogo y en la tienda. Las columnas Fotos aceptan "
+            "rutas locales de fotos o videos (por ejemplo C:/fotos/producto.jpg). "
+            "Las categorías que no existan se crean en MAYÚSCULAS al importar."
         ),
     )
     instrucciones.merge_cells(start_row=fila_nota, start_column=1, end_row=fila_nota, end_column=3)
@@ -702,17 +844,12 @@ def _analizar_fila(
     valores: list[Any],
     indices: dict[str, int],
     tienda: Any,
+    crear_categorias: bool = False,
 ) -> dict[str, Any]:
     crudos = {columna.clave: _valor(valores, indices, columna.clave) for columna in COLUMNAS}
     errores: list[str] = []
 
     for columna in COLUMNAS_OBLIGATORIAS:
-        if (
-            columna.clave == "precio_unitario"
-            and not _vacio(crudos["precio_costo"])
-            and not _vacio(crudos["porcentaje_ganancia"])
-        ):
-            continue
         if _vacio(crudos[columna.clave]):
             errores.append(f"La columna «{columna.titulo}» es obligatoria.")
 
@@ -723,7 +860,7 @@ def _analizar_fila(
             errores.append(str(error))
             return None
 
-    descripcion = _texto(crudos["descripcion"])
+    descripcion = _texto(crudos["descripcion"]).upper()
     tipo = probar(_tipo, crudos["tipo"]) if not _vacio(crudos["tipo"]) else None
     iva = None
     if not _vacio(crudos["codigo_porcentaje_iva"]):
@@ -741,44 +878,41 @@ def _analizar_fila(
     precio_unitario = texto_numero("precio_unitario", "Precio sin IVA")
     if _vacio(crudos["precio_unitario"]):
         precio_unitario = ""
-    precio_costo = texto_numero("precio_costo", "Precio de costo sin IVA")
     porcentaje_ganancia = texto_numero("porcentaje_ganancia", "Porcentaje de ganancia")
     stock_inicial = texto_numero("stock_inicial", "Stock inicial")
     minimo = texto_numero("minimo", "Mínimo para reponer")
-    precio_web = texto_numero("precio_web", "Precio en la web")
     precio_oferta = texto_numero("precio_oferta", "Precio de oferta")
     peso = texto_numero("peso", "Peso (kg)")
 
-    activo = probar(_booleano, crudos["activo"], "Se puede facturar", True)
     publicado = probar(_booleano, crudos["publicado"], "Publicado en la tienda", False)
     destacado = probar(_booleano, crudos["destacado"], "Destacado en la portada", False)
-    orden = probar(_entero, crudos["orden"], "Orden")
-    categoria = probar(_resolver_categoria, crudos["categoria"], tienda)
+    categoria = probar(
+        _resolver_categoria, crudos["categoria"], tienda, crear_categorias
+    )
     oferta_desde = probar(_fecha, crudos["oferta_desde"], "Oferta desde")
     oferta_hasta = probar(_fecha, crudos["oferta_hasta"], "Oferta hasta")
 
-    descripcion_larga = _texto(crudos["descripcion_larga"])
-    if descripcion_larga:
-        try:
-            descripcion_larga = str(a_html(descripcion_larga))
-        except Exception:  # noqa: BLE001 - un HTML raro no debe romper la fila
-            pass
+    datos_adicionales = ""
+    descripcion_larga = ""
+    if not _vacio(crudos["detalle"]):
+        detalle = probar(_preparar_detalle, crudos["detalle"])
+        if detalle is not None:
+            datos_adicionales, descripcion_larga = detalle
 
-    fotos = _urls_fotos(crudos["fotos"])
-    for url in fotos:
-        probar(_validar_url_foto, url)
+    fotos = _rutas_fotos(crudos["fotos"])
+    for ruta in fotos:
+        probar(_validar_ruta_foto, ruta)
 
     datos_producto = {
         "tipo": tipo or "",
         "descripcion": descripcion,
         "unidad_medida": _texto(crudos["unidad_medida"]),
-        "precio_costo": precio_costo,
-        "porcentaje_ganancia": porcentaje_ganancia,
         "precio_unitario": precio_unitario,
+        "porcentaje_ganancia": porcentaje_ganancia,
         "codigo_porcentaje_iva": iva or "",
         "codigo_auxiliar": _texto(crudos["codigo_auxiliar"]),
-        "datos_adicionales": _texto(crudos["datos_adicionales"]),
-        "activo": "on" if activo else "",
+        "datos_adicionales": datos_adicionales,
+        "activo": "on",
         "stock_inicial": stock_inicial,
         "minimo": minimo,
         "ubicacion": _texto(crudos["ubicacion"]),
@@ -787,11 +921,9 @@ def _analizar_fila(
         "publicado": "on" if publicado else "",
         "destacado": "on" if destacado else "",
         "categoria": categoria or "",
-        "orden": "" if orden is None else str(orden),
-        "titulo": _texto(crudos["titulo"]),
-        "resumen": _texto(crudos["resumen"]),
+        "resumen": "",
         "descripcion_larga": descripcion_larga,
-        "precio_web": precio_web,
+        "precio_web": "",
         "precio_oferta": precio_oferta,
         "oferta_desde": oferta_desde or "",
         "oferta_hasta": oferta_hasta or "",
@@ -805,7 +937,9 @@ def _analizar_fila(
         if not formulario.is_valid():
             errores.extend(_errores_de_formulario(formulario))
         else:
-            extension = ProductoTienda(tienda=tienda)
+            from multitienda.tenencia import tiene_tienda
+
+            extension = ProductoTienda(tienda=tienda if tiene_tienda(tienda) else None)
             for campo in Producto._meta.concrete_fields:
                 if campo.attname in formulario.cleaned_data:
                     setattr(extension, campo.attname, formulario.cleaned_data[campo.attname])
@@ -828,7 +962,7 @@ def _analizar_fila(
 
 
 def _analizar(
-    archivo: Any, tienda: Any = None
+    archivo: Any, tienda: Any = None, crear_categorias: bool = False
 ) -> tuple[Optional[list[dict[str, Any]]], Optional[str]]:
     try:
         indices, filas = _leer_archivo(archivo)
@@ -836,7 +970,9 @@ def _analizar(
         return None, str(error)
     resultados: list[dict[str, Any]] = []
     for numero, valores in filas:
-        resultados.append(_analizar_fila(numero, valores, indices, tienda))
+        resultados.append(
+            _analizar_fila(numero, valores, indices, tienda, crear_categorias)
+        )
     return resultados, None
 
 
@@ -870,75 +1006,37 @@ def analizar_archivo(archivo: Any, tienda: Any = None) -> dict[str, Any]:
     }
 
 
-def _descargar_foto(url: str, indice: int, alt: str, descripcion: str) -> tuple[SimpleUploadedFile, str]:
-    _validar_url_foto(url)
+def _leer_foto(ruta: str, indice: int, alt: str, descripcion: str) -> tuple[SimpleUploadedFile, str]:
+    ruta_local = _ruta_local_foto(ruta)
+    extension = ruta_local.suffix.lower().lstrip(".")
     try:
-        respuesta = requests.get(url, timeout=10, stream=True)
-    except requests.RequestException as error:
-        raise ErrorValor(f"No se pudo descargar la foto «{url}»: {error}") from error
-    try:
-        respuesta.raise_for_status()
-    except requests.RequestException as error:
-        raise ErrorValor(f"No se pudo descargar la foto «{url}» (HTTP {respuesta.status_code}).") from error
-    extension = urlparse(url).path.rsplit(".", 1)[-1].lower() if "." in urlparse(url).path else ""
-    tipo = (respuesta.headers.get("Content-Type") or "").split(";")[0].strip().lower()
-    mapa_tipos = {
-        "image/png": "png",
-        "image/jpeg": "jpg",
-        "image/jpg": "jpg",
-        "image/webp": "webp",
-        "image/avif": "avif",
-        "video/mp4": "mp4",
-        "video/webm": "webm",
-        "video/quicktime": "mov",
-        "video/x-m4v": "m4v",
-    }
-    if extension not in EXTENSIONES_IMAGEN + EXTENSIONES_VIDEO:
-        extension = mapa_tipos.get(tipo, "")
-    if extension not in EXTENSIONES_IMAGEN + EXTENSIONES_VIDEO:
-        raise ErrorValor(
-            f"La foto «{url}» no tiene un formato permitido (PNG, JPG, WEBP, AVIF o video MP4/WEBM)."
-        )
-    limite = (
-        TAMANO_MAXIMO_VIDEO
-        if extension in EXTENSIONES_VIDEO
-        else TAMANO_MAXIMO_IMAGEN
-    )
-    contenido = bytearray()
-    try:
-        for trozo in respuesta.iter_content(65536):
-            if not trozo:
-                continue
-            contenido.extend(trozo)
-            if len(contenido) > limite:
-                raise ErrorValor(f"La foto «{url}» supera el tamaño máximo permitido.")
-    finally:
-        respuesta.close()
-    if not contenido:
-        raise ErrorValor(f"La foto «{url}» está vacía.")
+        contenido = ruta_local.read_bytes()
+    except OSError as error:
+        raise ErrorValor(f"No se pudo leer la foto «{ruta}»: {error}") from error
+    tipo = mimetypes.guess_type(str(ruta_local))[0] or ""
     texto_alt = (alt or descripcion or "Foto del producto").strip()[:160]
     archivo = SimpleUploadedFile(
         f"foto-{indice + 1}.{extension}",
-        bytes(contenido),
+        contenido,
         content_type=tipo or None,
     )
     return archivo, texto_alt
 
 
-def _descargar_fotos(fila: dict[str, Any]) -> list[tuple[SimpleUploadedFile, str]]:
-    urls = fila.get("fotos") or []
-    if not urls:
+def _cargar_fotos(fila: dict[str, Any]) -> list[tuple[SimpleUploadedFile, str]]:
+    rutas = fila.get("fotos") or []
+    if not rutas:
         return []
     alts = fila.get("fotos_alt") or []
     archivos = []
-    for indice, url in enumerate(urls):
-        if len(alts) == len(urls):
+    for indice, ruta in enumerate(rutas):
+        if len(alts) == len(rutas):
             alt = alts[indice]
         elif alts:
             alt = alts[0]
         else:
             alt = fila.get("descripcion") or "Foto del producto"
-        archivos.append(_descargar_foto(url, indice, alt, fila.get("descripcion") or ""))
+        archivos.append(_leer_foto(ruta, indice, alt, fila.get("descripcion") or ""))
     return archivos
 
 
@@ -972,10 +1070,13 @@ def _guardar_fila(
                 usuario=getattr(peticion, "user", None),
             )
 
+    from multitienda.tenencia import asignar, tiene_tienda
+
+    asignar(guardado, "producto", tienda_trabajo)
     hay_fotos = bool(archivos)
-    if formulario_tienda.tiene_datos or hay_fotos:
+    if formulario_tienda.tiene_datos or hay_fotos or tiene_tienda(tienda_trabajo):
         tienda = ProductoTienda.extender(guardado)
-        if tienda_trabajo is not None and tienda.tienda_id != tienda_trabajo.pk:
+        if tiene_tienda(tienda_trabajo) and tienda.tienda_id != tienda_trabajo.pk:
             tienda.tienda = tienda_trabajo
         for nombre, valor in formulario_tienda.cleaned_data.items():
             setattr(tienda, nombre, valor)
@@ -995,7 +1096,7 @@ def importar_archivo(
     archivo: Any, peticion: Any = None, tienda: Any = None
 ) -> dict[str, Any]:
     """Valida e importa las filas válidas; cada fila se guarda por separado."""
-    filas, error = _analizar(archivo, tienda)
+    filas, error = _analizar(archivo, tienda, crear_categorias=True)
     if error is not None:
         return {"ok": False, "error": error}
     resultados: list[dict[str, Any]] = []
@@ -1007,7 +1108,7 @@ def importar_archivo(
             resultados.append(_publica(fila, estado="error"))
             continue
         try:
-            archivos = _descargar_fotos(fila)
+            archivos = _cargar_fotos(fila)
             with transaction.atomic():
                 _guardar_fila(fila, archivos, peticion, tienda)
             importados += 1

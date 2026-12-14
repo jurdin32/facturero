@@ -7,12 +7,17 @@ from decimal import Decimal
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
-from django.http import HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 from factec.django.documentos import Producto, TipoProducto
 
 from facturero.marco import marco
+from multitienda.tenencia import (
+    filtrar_productos,
+    producto_de_tienda,
+    tienda_de_trabajo,
+)
 from personalize_options.decoradores import (
     exigir_escritura,
     requiere_escritura,
@@ -33,11 +38,10 @@ def inventario(request: HttpRequest) -> HttpResponse:
     Se listan todos los bienes, tengan existencia o no: un producto que nunca se
     contó aparece con cero, que es justo lo que hay que ver.
     """
-    bienes = (
-        Producto.objects.filter(tipo=TipoProducto.PRODUCTO.value)
-        .select_related("existencia")
-        .order_by("descripcion")
-    )
+    tienda = tienda_de_trabajo(request)
+    bienes = filtrar_productos(
+        Producto.objects.filter(tipo=TipoProducto.PRODUCTO.value), tienda
+    ).select_related("existencia").order_by("descripcion")
 
     texto = (request.GET.get("q") or "").strip()
     solo_bajo = request.GET.get("bajo") or ""
@@ -61,7 +65,9 @@ def inventario(request: HttpRequest) -> HttpResponse:
         "cuantos": len(filas),
         "bajo_minimo": len(bajo_minimo),
         "valor_total": sum((fila["existencia"].valor for fila in filas), Decimal("0")),
-        "ultimos": Movimiento.objects.select_related("producto", "usuario")[:8],
+        "ultimos": Movimiento.objects.filter(
+            producto_id__in=bienes.values("pk")
+        ).select_related("producto", "usuario")[:8],
     }
     return render(request, "inventario/inventario.html", contexto)
 
@@ -70,7 +76,10 @@ def inventario(request: HttpRequest) -> HttpResponse:
 @requiere_lectura("inventario")
 def kardex(request: HttpRequest, pk: int) -> HttpResponse:
     """El libro de un producto: cada movimiento con el saldo que va quedando."""
-    producto = get_object_or_404(Producto, pk=pk)
+    tienda = tienda_de_trabajo(request)
+    producto = get_object_or_404(
+        filtrar_productos(Producto.objects.all(), tienda), pk=pk
+    )
     movimientos = list(producto.movimientos.select_related("usuario").order_by("fecha", "pk"))
 
     # El saldo se calcula hacia adelante, para que se lea como un extracto.
@@ -98,7 +107,10 @@ def kardex(request: HttpRequest, pk: int) -> HttpResponse:
 @requiere_escritura("inventario")
 def movimiento_nuevo(request: HttpRequest, pk: int) -> HttpResponse:
     """Registra una entrada, una salida o un ajuste."""
-    producto = get_object_or_404(Producto, pk=pk)
+    tienda = tienda_de_trabajo(request)
+    producto = get_object_or_404(
+        filtrar_productos(Producto.objects.all(), tienda), pk=pk
+    )
     formulario = FormularioMovimiento(request.POST, producto=producto)
     if formulario.is_valid():
         movimiento = formulario.save(commit=False)
@@ -122,7 +134,10 @@ def movimiento_nuevo(request: HttpRequest, pk: int) -> HttpResponse:
 @requiere_escritura("inventario")
 def movimiento_anular(request: HttpRequest, pk: int) -> HttpResponse:
     """Anula un movimiento: la cantidad vuelve a su sitio."""
+    tienda = tienda_de_trabajo(request)
     movimiento = get_object_or_404(Movimiento.objects.select_related("producto"), pk=pk)
+    if not producto_de_tienda(movimiento.producto, tienda):
+        raise Http404("Ese movimiento es de otra tienda.")
     producto = movimiento.producto
     if movimiento.tipo == TipoMovimiento.FACTURA.value:
         messages.error(

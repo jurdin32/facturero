@@ -386,6 +386,23 @@ def _roles_que_la_tienen():
     )
 
 
+#: Nombres legibles para los ajustes que más se tocan.
+_NOMBRES_AJUSTES = {
+    "interfaz_nombre": "Nombre de la aplicación",
+    "interfaz_color_marca": "Color principal",
+    "interfaz_color_lateral": "Color del menú lateral",
+    "interfaz_radio": "Redondeo de las esquinas",
+    "interfaz_ancho": "Ancho máximo del contenido",
+    "interfaz_densidad": "Densidad de la interfaz",
+    "bloqueo_inactividad_minutos": "Bloqueo por inactividad (minutos)",
+    "reportes_periodo_por_omision": "Período inicial de los reportes",
+    "reportes_mostrar_grafico": "Mostrar gráfico en los reportes",
+    "reportes_mostrar_resumen": "Mostrar resumen en los reportes",
+}
+
+_CLAVES_COLOR = {"interfaz_color_marca", "interfaz_color_lateral"}
+
+
 @login_required
 @requiere_lectura("ajustes")
 def ajustes(request: HttpRequest) -> HttpResponse:
@@ -408,6 +425,16 @@ def ajustes(request: HttpRequest) -> HttpResponse:
             nuevo = (request.POST.get(f"valor-{clave}") or "").strip()
             if objeto.tipo == Ajuste.Tipo.BOOLEANO:
                 nuevo = "si" if request.POST.get(f"valor-{clave}") else "no"
+            if clave in _CLAVES_COLOR:
+                from facturero.colores import es_color
+
+                if not es_color(nuevo):
+                    messages.error(
+                        request,
+                        f"«{_NOMBRES_AJUSTES.get(clave, clave)}» debe ser un color #rrggbb.",
+                    )
+                    continue
+                nuevo = nuevo.lower()
             if nuevo != objeto.valor:
                 objeto.valor = nuevo
                 objeto.save(update_fields=["valor", "actualizado"])
@@ -459,11 +486,13 @@ def ajustes(request: HttpRequest) -> HttpResponse:
         bloques[-1]["ajustes"].append(
             {
                 "clave": fila.clave,
+                "nombre": _NOMBRES_AJUSTES.get(fila.clave, fila.clave),
                 "valor": fila.valor,
                 "tipo": fila.tipo,
                 "descripcion": fila.descripcion,
                 "editable": fila.editable,
                 "si": fila.como_valor is True,
+                "es_color": fila.clave in _CLAVES_COLOR,
             }
         )
 

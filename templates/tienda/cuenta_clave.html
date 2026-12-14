@@ -1,0 +1,38 @@
+{% extends "tienda/base.html" %}
+{% load tiendas %}
+
+{% block titulo %}Cambiar mi clave{% endblock %}
+
+{% block contenido %}
+<div class="lienzo">
+  <p class="migas"><a href="{% url_tienda 'cuenta' %}">Mi cuenta</a> › Cambiar mi clave</p>
+  <div class="cuenta-caja">
+    <div class="panel cuenta-panel">
+      <p class="cuenta-eyebrow">Mi cuenta</p>
+      <h1>Cambiar mi clave</h1>
+      <p class="tarjeta-meta">Escriba su clave actual y la nueva clave que quiere usar.</p>
+
+      <form method="post" class="formulario-cuenta" novalidate>
+        {% csrf_token %}
+        {% if formulario.non_field_errors %}
+          <p class="entrar-error">{{ formulario.non_field_errors.0 }}</p>
+        {% endif %}
+        {% for campo in formulario %}
+          <div class="campo">
+            <label for="{{ campo.id_for_label }}">
+              {% if campo.name == "old_password" %}Clave actual{% elif campo.name == "new_password1" %}Clave nueva{% else %}Repita la clave nueva{% endif %}
+            </label>
+            {{ campo }}
+            {% if campo.help_text %}<p class="tarjeta-meta">{{ campo.help_text }}</p>{% endif %}
+            {% for error in campo.errors %}<p class="entrar-error">{{ error }}</p>{% endfor %}
+          </div>
+        {% endfor %}
+        <div class="cuenta-acciones">
+          <button class="boton" type="submit">Guardar la nueva clave</button>
+          <a class="boton claro" href="{% url_tienda 'cuenta' %}">Volver</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

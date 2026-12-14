@@ -74,7 +74,12 @@
               <div class="campo-caja">
                 <label class="etiqueta" for="{{ formulario.datos_adicionales.id_for_label }}">Detalles adicionales</label>
                 {{ formulario.datos_adicionales }}
-                <p class="ayuda">Se copian en cada línea (hasta 3 campos): MARCA=ACME; GARANTIA=12 MESES</p>
+                {% if formulario.datos_adicionales.errors %}<p class="error">{{ formulario.datos_adicionales.errors.0 }}</p>{% endif %}
+                <p class="ayuda">
+                  Cada detalle lleva un nombre y un valor unidos por «=», y se separan con «;»:
+                  <span class="cifra">MARCA=ACME; GARANTIA=12 MESES</span>. No es texto libre;
+                  lo que quiera describir va en la descripción. Se copian en cada línea (máximo 3).
+                </p>
               </div>
             </div>
           </div>
@@ -84,21 +89,28 @@
           <h3 class="tarjeta-ficha-titulo">Inventario</h3>
           <div class="row">
             {% if es_nuevo %}
-              <div class="cell-4">
+              <div class="cell-6">
                 <div class="campo-caja">
                   <label class="etiqueta" for="{{ formulario.stock_inicial.id_for_label }}">Con cuánto empieza</label>
                   {{ formulario.stock_inicial }}
                   <p class="ayuda">Queda como el primer movimiento del libro.</p>
                 </div>
               </div>
-            {% endif %}
-            <div class="cell-4">
-              <div class="campo-caja">
-                <label class="etiqueta" for="{{ formulario.minimo.id_for_label }}">Mínimo para reponer</label>
-                {{ formulario.minimo }}
+              <div class="cell-6">
+                <div class="campo-caja">
+                  <label class="etiqueta" for="{{ formulario.minimo.id_for_label }}">Mínimo para reponer</label>
+                  {{ formulario.minimo }}
+                </div>
               </div>
-            </div>
-            <div class="{% if es_nuevo %}cell-4{% else %}cell-8{% endif %}">
+            {% else %}
+              <div class="cell-6">
+                <div class="campo-caja">
+                  <label class="etiqueta" for="{{ formulario.minimo.id_for_label }}">Mínimo para reponer</label>
+                  {{ formulario.minimo }}
+                </div>
+              </div>
+            {% endif %}
+            <div class="cell-12">
               <div class="campo-caja">
                 <label class="etiqueta" for="{{ formulario.ubicacion.id_for_label }}">Ubicación</label>
                 {{ formulario.ubicacion }}
@@ -120,29 +132,21 @@
           <div class="row">
             <div class="cell-6">
               <div class="campo-caja">
-                <label class="etiqueta" for="{{ formulario.precio_costo.id_for_label }}">{{ formulario.precio_costo.label }}</label>
-                {{ formulario.precio_costo }}
-                {% if formulario.precio_costo.errors %}<p class="error">{{ formulario.precio_costo.errors.0 }}</p>{% endif %}
-                <p class="ayuda">Lo que cuesta el producto, sin impuestos.</p>
+                <label class="etiqueta" for="{{ formulario.precio_unitario.id_for_label }}">Precio sin IVA</label>
+                {{ formulario.precio_unitario }}
+                {% if formulario.precio_unitario.errors %}<p class="error">{{ formulario.precio_unitario.errors.0 }}</p>{% endif %}
+                <p class="ayuda">Precio del proveedor sin impuestos. Con el porcentaje de ganancia se calcula el precio de venta.</p>
               </div>
             </div>
             <div class="cell-6">
               <div class="campo-caja">
-                <label class="etiqueta" for="{{ formulario.porcentaje_ganancia.id_for_label }}" data-porcentaje-ganancia>{{ formulario.porcentaje_ganancia.label }}</label>
+                <label class="etiqueta" for="{{ formulario.porcentaje_ganancia.id_for_label }}">{{ formulario.porcentaje_ganancia.label }}</label>
                 {{ formulario.porcentaje_ganancia }}
                 {% if formulario.porcentaje_ganancia.errors %}<p class="error">{{ formulario.porcentaje_ganancia.errors.0 }}</p>{% endif %}
-                <p class="ayuda">Se suma al costo para calcular el precio de venta.</p>
+                <p class="ayuda">Porcentaje de ganancia del producto.</p>
               </div>
             </div>
-            <div class="cell-5">
-              <div class="campo-caja">
-                <label class="etiqueta" for="{{ formulario.precio_unitario.id_for_label }}">Precio de venta sin IVA</label>
-                {{ formulario.precio_unitario }}
-                {% if formulario.precio_unitario.errors %}<p class="error">{{ formulario.precio_unitario.errors.0 }}</p>{% endif %}
-                <p class="ayuda">Costo + porcentaje de ganancia.</p>
-              </div>
-            </div>
-            <div class="cell-7">
+            <div class="cell-12">
               <div class="campo-caja">
                 <label class="etiqueta" for="{{ formulario.codigo_porcentaje_iva.id_for_label }}">IVA que aplica</label>
                 {{ formulario.codigo_porcentaje_iva }}
@@ -173,10 +177,12 @@
 
         <section class="tarjeta-ficha">
           <h3 class="tarjeta-ficha-titulo">Estado</h3>
-          <div class="campo-caja">
+          <div class="estado-producto">
+            <span class="chip success soft estado-activo"><span class="label">Activo</span></span>
+            <span class="chip alert soft estado-inactivo"><span class="label">Inactivo</span></span>
             <label class="switch">
               {{ formulario.activo }}
-              <span class="caption-append">Ofrecerlo en las facturas nuevas</span>
+              <span class="caption-append">Se factura y se ofrece en el catálogo</span>
             </label>
           </div>
         </section>
@@ -199,7 +205,7 @@
 
     <section class="tarjeta-ficha">
     <div class="row">
-      <div class="cell-5">
+      <div class="cell-6">
         <div class="campo-caja">
           <label class="switch">
             {{ formulario_tienda.publicado }}
@@ -207,20 +213,12 @@
           </label>
         </div>
       </div>
-      <div class="cell-5">
+      <div class="cell-6">
         <div class="campo-caja">
           <label class="switch">
             {{ formulario_tienda.destacado }}
             <span class="caption-append">Destacado en la portada</span>
           </label>
-        </div>
-      </div>
-      <div class="cell-2">
-        <div class="campo-caja">
-          <label class="etiqueta" for="{{ formulario_tienda.orden.id_for_label }}">Orden</label>
-          {{ formulario_tienda.orden }}
-          {% if formulario_tienda.orden.errors %}<p class="error">{{ formulario_tienda.orden.errors.0 }}</p>{% endif %}
-          <p class="ayuda">Menor número, primero.</p>
         </div>
       </div>
 
@@ -232,20 +230,18 @@
           <p class="ayuda">Dónde se encuentra en el menú de la tienda. <a class="enlace" href="{% url 'gestion_tienda:categorias' %}" target="_blank" rel="noopener">administrar las categorías</a></p>
         </div>
       </div>
-      <div class="cell-6">
-        <div class="campo-caja">
-          <label class="etiqueta" for="{{ formulario_tienda.titulo.id_for_label }}">Nombre en la web</label>
-          {{ formulario_tienda.titulo }}
-          {% if formulario_tienda.titulo.errors %}<p class="error">{{ formulario_tienda.titulo.errors.0 }}</p>{% endif %}
-          <p class="ayuda">Si se deja vacío se usa la descripción del producto.</p>
-        </div>
-      </div>
       <div class="cell-12">
         <div class="campo-caja">
-          <label class="etiqueta" for="{{ formulario_tienda.resumen.id_for_label }}">Resumen</label>
-          {{ formulario_tienda.resumen }}
+          <label class="etiqueta" for="id_resumen">Resumen</label>
+          <div class="editor-rico editor-rico-rte editor-rico-resumen" data-editor-rico
+               data-editor-toolbar="resumen" data-editor-alto="180px"
+               data-editor-placeholder="Resumen para el listado y el buscador…">
+            <div class="editor-rico-host" data-editor-host></div>
+            <input type="hidden" name="resumen" id="id_resumen"
+                   value="{{ formulario_tienda.resumen.value|default_if_none:'' }}" data-campo>
+          </div>
           {% if formulario_tienda.resumen.errors %}<p class="error">{{ formulario_tienda.resumen.errors.0 }}</p>{% endif %}
-          <p class="ayuda">Una o dos líneas para el listado y el buscador.</p>
+          <p class="ayuda">Texto enriquecido para el listado y el buscador. Máximo 500 caracteres.</p>
         </div>
       </div>
 
@@ -325,7 +321,7 @@
         {{ formset_imagenes.management_form }}
 
         <div class="fotos" data-fotos
-             data-nombre="{% if formulario_tienda.titulo.value %}{{ formulario_tienda.titulo.value }}{% else %}{{ producto.descripcion|default:'Producto' }}{% endif %}">
+             data-nombre="{{ producto.descripcion|default:'Producto' }}">
           <div class="fotos-soltar" data-soltar>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

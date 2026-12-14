@@ -215,6 +215,7 @@ se creen desde la aplicación, con dirección, salen solos.{% endcomment %}
     </li>
   {% endif %}
 
+  {% if not ocultar_tienda %}
   {% if "categorias_tienda" in visibles or "pedidos" in visibles or "preguntas_tienda" in visibles or "resenas_tienda" in visibles or extras_tienda %}
     <li class="menu-grupo" style="order: {% orden_apartado 'Tienda' %}">
       <details{% if 'Tienda' in menu_abiertos %} open{% endif %}>
@@ -273,6 +274,7 @@ se creen desde la aplicación, con dirección, salen solos.{% endcomment %}
         </ul>
       </details>
     </li>
+  {% endif %}
   {% endif %}
 
   {% if "configuracion" in visibles or "roles" in visibles or "usuarios" in visibles or "opciones" in visibles or extras_sistema %}

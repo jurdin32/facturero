@@ -20,4 +20,7 @@ def contexto_de_tiendas(request: Any) -> Dict[str, Any]:
         "tienda_usuario": tienda,
         "es_admin_tienda": bool(tienda and es_administrador_de_tienda(usuario, tienda)),
         "puede_controlar": puede_controlar(usuario),
+        "ocultar_tienda": bool(
+            getattr(usuario, "is_superuser", False) and tienda is None
+        ),
     }

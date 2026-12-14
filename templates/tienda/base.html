@@ -8,7 +8,14 @@
   <meta name="description" content="{% block descripcion %}El catálogo de la tienda.{% endblock %}">
   <link rel="stylesheet" href="{% static 'css/tienda.css' %}?v={{ sello_estatico }}">
   <style>
-    :root { --tienda-acento: {{ tienda_actual.color_primario|default:'#1570ef' }}; --marca: var(--tienda-acento); --marca-osc: var(--tienda-acento); }
+    :root {
+      --tienda-acento: {{ tienda_actual.paleta.marca|default:'#1570ef' }};
+      --marca: {{ tienda_actual.paleta.marca|default:'#1570ef' }};
+      --marca-osc: {{ tienda_actual.paleta.marca_osc|default:'#115cc4' }};
+      --marca-clara: {{ tienda_actual.paleta.marca_clara|default:'#8ab5f6' }};
+      --marca-tinte: {{ tienda_actual.paleta.marca_tinte|default:'#e8f1fd' }};
+      --marca-fondo: {{ tienda_actual.paleta.marca_fondo|default:'linear-gradient(160deg, #0e3e85, #1154b3 60%, #1570ef)' }};
+    }
   </style>
   {% if logo_empresa %}
     <link rel="icon" href="{{ logo_empresa }}">
@@ -42,6 +49,27 @@
         </svg>
       </button>
     </form>
+
+    <div class="cuenta-cabecera">
+      {% firstof next request.get_full_path as volver %}
+      {% if request.user.is_authenticated %}
+        <a class="cuenta-enlace" href="{% url_tienda 'cuenta' %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="4"></circle>
+            <path d="M4 21a8 8 0 0 1 16 0"></path>
+          </svg>
+          <span class="cuenta-texto">{{ request.user.get_full_name|default:request.user.email|truncatechars:18 }}</span>
+        </a>
+        <form class="cuenta-salir" method="post" action="{% url_tienda 'salir' %}">
+          {% csrf_token %}
+          <button class="cuenta-enlace" type="submit">Salir</button>
+        </form>
+      {% else %}
+        <a class="cuenta-enlace" href="{% url_tienda 'entrar' %}?next={{ volver|urlencode }}">Entrar</a>
+        <a class="cuenta-enlace cuenta-crear" href="{% url_tienda 'registrar' %}?next={{ volver|urlencode }}">Crear cuenta</a>
+      {% endif %}
+    </div>
 
     <a class="carrito-enlace" href="{% url_tienda 'carrito' %}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"

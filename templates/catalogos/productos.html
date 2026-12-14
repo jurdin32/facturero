@@ -51,8 +51,8 @@
         <label class="etiqueta" for="estado">Estado</label>
         <select name="estado" id="estado" data-role="select" data-prepend="<span class='mif-flag'></span>">
           <option value="">Todos</option>
-          <option value="activos" {% if filtros.estado == 'activos' %}selected{% endif %}>Se facturan</option>
-          <option value="inactivos" {% if filtros.estado == 'inactivos' %}selected{% endif %}>Retirados</option>
+          <option value="activos" {% if filtros.estado == 'activos' %}selected{% endif %}>Activos</option>
+          <option value="inactivos" {% if filtros.estado == 'inactivos' %}selected{% endif %}>Inactivos</option>
         </select>
       </div>
     </div>
@@ -94,18 +94,14 @@
               <span class="listado-meta cifra">
               {{ p.codigo_principal }}{% if p.unidad_medida %} · {{ p.unidad_medida }}{% endif %} · {{ p.get_codigo_porcentaje_iva_display }}
             </span>
-            {% if p.precio_costo is not None or p.porcentaje_ganancia is not None %}
-              <span class="listado-meta cifra">
-                {% if p.precio_costo is not None %}Costo {{ p.precio_costo|floatformat:2 }}{% endif %}
-                {% if p.precio_costo is not None and p.porcentaje_ganancia is not None %} · {% endif %}
-                {% if p.porcentaje_ganancia is not None %}Ganancia {{ p.porcentaje_ganancia|floatformat:"-2" }} %{% endif %}
-              </span>
-            {% endif %}
             <span class="listado-meta">
               {% if not p.cuantas_veces %}sin facturar
               {% elif p.cuantas_veces == 1 %}1 vez facturado
               {% else %}{{ p.cuantas_veces }} veces facturado{% endif %}
             </span>
+            {% if p.porcentaje_ganancia is not None %}
+              <span class="listado-meta cifra">Ganancia {{ p.porcentaje_ganancia|floatformat:"-2" }} %</span>
+            {% endif %}
           </td>
           <td class="col-stock">
             {% if p.es_producto %}
@@ -131,7 +127,11 @@
               {% else %}
                 <span class="chip primary soft"><span class="label">Bien</span></span>
               {% endif %}
-              {% if not p.activo %}<span class="chip"><span class="label">retirado</span></span>{% endif %}
+              {% if p.activo %}
+                <span class="chip success soft"><span class="label">Activo</span></span>
+              {% else %}
+                <span class="chip alert soft"><span class="label">Inactivo</span></span>
+              {% endif %}
               {% if p.tienda %}
                 {% if p.tienda.publicado %}
                   <span class="chip success soft"><span class="label">en la tienda</span></span>
@@ -152,6 +152,15 @@
             {% if p.es_producto %}
               <a class="button small square outline dark" href="{% url 'inventario:kardex' p.pk %}"
                  title="Libro de movimientos" aria-label="Libro de movimientos"><span class="mif-history"></span></a>
+            {% endif %}
+            {% if puede_añadir and p.puede_eliminar %}
+              <form method="post" action="{% url 'catalogos:producto_eliminar' p.pk %}"
+                    data-confirmar-eliminar="Se elimina «{{ p.descripcion }}» del catálogo de su tienda. Las facturas ya emitidas conservan el detalle."
+                    data-titulo="Eliminar el producto" data-aceptar="Eliminarlo">
+                {% csrf_token %}
+                <button type="submit" class="button small square outline alert"
+                        title="Eliminar {{ p.descripcion }}" aria-label="Eliminar"><span class="mif-bin"></span></button>
+              </form>
             {% endif %}
           </td>
         </tr>

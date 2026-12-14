@@ -59,17 +59,16 @@ class FormularioProducto(forms.ModelForm):
         model = Producto
         fields = [
             "tipo", "codigo_principal", "descripcion", "unidad_medida",
-            "precio_costo", "porcentaje_ganancia", "precio_unitario",
-            "codigo_porcentaje_iva", "codigo_auxiliar", "datos_adicionales", "activo",
+            "precio_unitario", "porcentaje_ganancia", "codigo_porcentaje_iva",
+            "codigo_auxiliar", "datos_adicionales", "activo",
         ]
         labels = {
             "tipo": "¿Qué es?",
             "codigo_principal": "Código",
             "descripcion": "Descripción",
             "unidad_medida": "Unidad",
-            "precio_costo": "Precio de costo sin IVA",
+            "precio_unitario": "Precio sin IVA",
             "porcentaje_ganancia": "Porcentaje de ganancia (%)",
-            "precio_unitario": "Precio de venta sin IVA",
             "codigo_porcentaje_iva": "IVA",
             "codigo_auxiliar": "Código auxiliar",
             "datos_adicionales": "Detalles adicionales",
@@ -100,36 +99,22 @@ class FormularioProducto(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["codigo_principal"].required = False
         self.fields["precio_unitario"] = CampoImporte(
-            required=False, min_value=Decimal("0"), decimal_places=6,
-            label="Precio de venta sin IVA",
+            required=True, min_value=Decimal("0"), decimal_places=6,
+            label="Precio sin IVA",
+            error_messages={"required": "Indique el precio sin IVA."},
         )
-        for nombre, etiqueta, decimales, ayuda in (
-            (
-                "precio_costo",
-                "Precio de costo sin IVA",
-                6,
-                "Lo que cuesta el producto sin impuestos.",
-            ),
-            (
-                "porcentaje_ganancia",
-                "Porcentaje de ganancia (%)",
-                2,
-                "Se suma al costo para calcular el precio de venta: costo × (1 + % / 100).",
-            ),
-        ):
-            self.fields[nombre] = CampoImporte(
-                required=False,
-                min_value=Decimal("0"),
-                decimal_places=decimales,
-                label=etiqueta,
-                help_text=ayuda,
-            )
+        self.fields["porcentaje_ganancia"] = CampoImporte(
+            required=False, min_value=Decimal("0"), decimal_places=2,
+            label="Porcentaje de ganancia (%)",
+        )
         for nombre in (
-            "precio_costo", "porcentaje_ganancia", "precio_unitario",
-            "stock_inicial", "minimo",
+            "precio_unitario", "porcentaje_ganancia", "stock_inicial", "minimo"
         ):
             self.fields[nombre].widget.attrs.update(numero())
         if self.instance.pk:
+            # La entrada del precio es el precio del proveedor, no el de venta ya calculado.
+            if self.instance.precio_costo is not None:
+                self.initial["precio_unitario"] = self.instance.precio_costo
             # El stock no se cambia aquí: se mueve con entradas, salidas y ajustes.
             self.fields.pop("stock_inicial")
             existencia = getattr(self.instance, "existencia", None)
@@ -140,28 +125,36 @@ class FormularioProducto(forms.ModelForm):
         datos = super().clean()
         if self.instance.pk and not datos.get("codigo_principal"):
             datos["codigo_principal"] = self.instance.codigo_principal
+        if datos.get("descripcion"):
+            datos["descripcion"] = datos["descripcion"].upper()
         if not datos.get("unidad_medida"):
             tipo = datos.get("tipo") or TipoProducto.PRODUCTO.value
             datos["unidad_medida"] = UNIDAD_POR_TIPO.get(tipo, "UNIDAD")
 
-        costo = datos.get("precio_costo")
-        porcentaje = datos.get("porcentaje_ganancia")
         precio = datos.get("precio_unitario")
-        if porcentaje is not None and costo is None:
-            self.add_error(
-                "precio_costo",
-                "Indique el precio de costo sin IVA para aplicar el porcentaje de ganancia.",
-            )
-        if costo is not None and porcentaje is not None:
-            datos["precio_unitario"] = Producto.calcular_precio_con_ganancia(
-                costo, porcentaje
-            )
-        elif precio in (None, "") and not self.errors.get("precio_unitario"):
-            self.add_error(
-                "precio_unitario",
-                "Indique el precio sin IVA o el costo con el porcentaje de ganancia.",
-            )
+        porcentaje = datos.get("porcentaje_ganancia")
+        if precio in (None, "") and not self.errors.get("precio_unitario"):
+            self.add_error("precio_unitario", "Indique el precio sin IVA.")
+        elif precio not in (None, ""):
+            self.instance.precio_costo = precio
+            datos["precio_costo"] = precio
+            if porcentaje is not None:
+                datos["precio_unitario"] = Producto.calcular_precio_con_ganancia(
+                    precio, porcentaje
+                )
+            else:
+                datos["precio_unitario"] = precio
         return datos
+
+    def save(self, commit: bool = True) -> Producto:
+        producto = super().save(commit=False)
+        costo = self.cleaned_data.get("precio_costo")
+        if costo not in (None, ""):
+            producto.precio_costo = costo
+        if commit:
+            producto.save()
+            self.save_m2m()
+        return producto
 
     @property
     def es_bien(self) -> bool:
@@ -178,7 +171,7 @@ class FormularioTienda(forms.ModelForm):
     class Meta:
         model = ProductoTienda
         fields = [
-            "publicado", "destacado", "categoria", "orden", "titulo", "resumen",
+            "publicado", "destacado", "categoria", "resumen",
             "descripcion_larga", "precio_web", "precio_oferta", "oferta_desde",
             "oferta_hasta", "peso",
         ]
@@ -186,8 +179,6 @@ class FormularioTienda(forms.ModelForm):
             "publicado": "Publicado",
             "destacado": "Destacado",
             "categoria": "Categoría",
-            "orden": "Orden",
-            "titulo": "Nombre en la web",
             "resumen": "Resumen",
             "descripcion_larga": "Descripción larga",
             "precio_web": "Precio en la web",
@@ -198,11 +189,12 @@ class FormularioTienda(forms.ModelForm):
         }
         widgets = {
             "categoria": forms.Select(attrs=desplegable(icono="books")),
-            "titulo": forms.TextInput(
-                attrs=caja(placeholder="Cómo se llama en la web")
-            ),
-            "resumen": forms.TextInput(
-                attrs=caja(placeholder="Una o dos líneas para el listado")
+            "resumen": forms.Textarea(
+                attrs={
+                    "rows": 4,
+                    "data-editor-markdown": "si",
+                    "placeholder": "Resumen para el listado y el buscador…",
+                }
             ),
             "descripcion_larga": forms.Textarea(
                 attrs={
@@ -216,9 +208,11 @@ class FormularioTienda(forms.ModelForm):
         }
 
     def __init__(self, *args: Any, tienda: Any = None, **kwargs: Any) -> None:
+        from multitienda.tenencia import TIENDA_NINGUNA, tiene_tienda
+
         super().__init__(*args, **kwargs)
         self.tienda = tienda
-        if tienda is not None and not self.instance.tienda_id:
+        if tiene_tienda(tienda) and not self.instance.tienda_id:
             self.instance.tienda = tienda
         for nombre, etiqueta, decimales in (
             ("precio_web", "Precio en la web", 6),
@@ -233,11 +227,11 @@ class FormularioTienda(forms.ModelForm):
         for nombre in ("oferta_desde", "oferta_hasta"):
             de_fecha(self.fields[nombre])
             self.fields[nombre].input_formats = ["%Y-%m-%d", "%d/%m/%Y"]
-        # El orden tiene valor por omisión: no hace falta escribirlo para publicar.
-        self.fields["orden"].required = False
         categorias = self.fields["categoria"]
         consulta = Categoria.objects.all()
-        if tienda is not None:
+        if tienda is TIENDA_NINGUNA:
+            consulta = consulta.filter(tienda__isnull=True)
+        elif tienda is not None:
             from django.db.models import Q
 
             if getattr(tienda, "es_principal", False):
@@ -247,8 +241,13 @@ class FormularioTienda(forms.ModelForm):
         categorias.queryset = consulta
         categorias.label_from_instance = lambda categoria: categoria.ruta
 
-    def clean_orden(self) -> int:
-        return self.cleaned_data.get("orden") or 0
+    def save(self, commit: bool = True) -> ProductoTienda:
+        tienda = super().save(commit=False)
+        tienda.titulo = ""
+        if commit:
+            tienda.save()
+            self.save_m2m()
+        return tienda
 
     @property
     def tiene_datos(self) -> bool:
@@ -268,7 +267,6 @@ class FormularioTienda(forms.ModelForm):
                 datos.get("publicado"),
                 datos.get("destacado"),
                 datos.get("categoria"),
-                (datos.get("titulo") or "").strip(),
                 (datos.get("resumen") or "").strip(),
                 (datos.get("descripcion_larga") or "").strip(),
                 datos.get("precio_web") is not None,
@@ -276,7 +274,6 @@ class FormularioTienda(forms.ModelForm):
                 datos.get("oferta_desde"),
                 datos.get("oferta_hasta"),
                 datos.get("peso") is not None,
-                datos.get("orden"),
             )
         )
 

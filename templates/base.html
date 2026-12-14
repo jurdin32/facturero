@@ -8,15 +8,7 @@
   <link rel="stylesheet" href="{% static 'icons/core/style.css' %}?v={{ sello_estatico }}">
   <link rel="stylesheet" href="{% static 'css/interfaz.css' %}?v={{ sello_estatico }}">
   {% block estilos %}{% endblock %}
-  <style>
-    :root {
-      --marca: {{ apariencia.color_marca }};
-      --lateral-fondo: {{ apariencia.color_lateral }};
-      --radio-s: {{ apariencia.radio }}px;
-      --radio-m: {{ apariencia.radio }}px;
-      --ancho: min({{ apariencia.ancho }}px, 94vw);
-    }
-  </style>
+  {% include "fragmentos/estilo_marca.html" %}
   {% imagen_marca "icono" "logo" as favicon %}
   {% if favicon %}<link rel="icon" href="{{ favicon }}">{% endif %}
 </head>
@@ -72,6 +64,9 @@
         </span>
         {% if request.user.is_authenticated %}
           <span class="usuario">{{ request.user.get_username }}</span>
+          <a class="button small" href="{% url 'cambiar_clave' %}" title="Cambiar mi clave">
+            <span class="mif-key"></span> Cambiar clave
+          </a>
           <form method="post" action="{% url 'bloquear' %}">{% csrf_token %}
             {# Para volver a esta misma página al desbloquear. #}
             <input type="hidden" name="next" value="{{ request.get_full_path }}">

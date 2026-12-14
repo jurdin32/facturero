@@ -1,0 +1,51 @@
+{% extends "tienda/base.html" %}
+{% load tiendas %}
+
+{% block titulo %}Entrar a mi cuenta{% endblock %}
+
+{% block contenido %}
+<div class="lienzo">
+  <p class="migas"><a href="{% url_tienda 'portada' %}">Tienda</a> › Mi cuenta</p>
+  <div class="cuenta-caja">
+    <div class="panel cuenta-panel">
+      <p class="cuenta-eyebrow">Compradores</p>
+      <h1>Entrar a mi cuenta</h1>
+      <p class="tarjeta-meta">Guarde sus datos y consulte sus pedidos cuando quiera.</p>
+
+      {% if formulario.non_field_errors %}
+        <p class="aviso error" role="alert">{{ formulario.non_field_errors.0 }}</p>
+      {% endif %}
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+        <div class="campo">
+          <label for="{{ formulario.email.id_for_label }}">{{ formulario.email.label }}</label>
+          {{ formulario.email }}
+          {% if formulario.email.errors %}<p class="error">{{ formulario.email.errors.0 }}</p>{% endif %}
+        </div>
+        <div class="campo">
+          <label for="{{ formulario.password.id_for_label }}">{{ formulario.password.label }}</label>
+          {{ formulario.password }}
+          {% if formulario.password.errors %}<p class="error">{{ formulario.password.errors.0 }}</p>{% endif %}
+        </div>
+        <button class="boton" style="width:100%" type="submit">Entrar</button>
+      </form>
+
+      <p class="cuenta-otra">
+        ¿Todavía no tiene cuenta?
+        <a href="{% url_tienda 'registrar' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Crear cuenta</a>
+      </p>
+    </div>
+
+    <aside class="cuenta-lateral">
+      <h2>Comprar con cuenta</h2>
+      <ul>
+        <li>Sus datos quedan listos para el próximo pedido.</li>
+        <li>Puede consultar el estado de sus compras.</li>
+        <li>Guarda su historial en esta tienda.</li>
+      </ul>
+    </aside>
+  </div>
+</div>
+{% endblock %}

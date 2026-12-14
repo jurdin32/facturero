@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static personalize_options %}
 {% block titulo %}{% if es_nuevo %}Nuevo producto o servicio{% else %}{{ producto.descripcion }}{% endif %}{% endblock %}
 
 {% block estilos %}
@@ -7,6 +7,7 @@
 {% endblock %}
 
 {% block contenido %}
+{% puede_escribir "productos" as puede_añadir %}
 
 <div class="titulo-fila">
   <div>
@@ -35,6 +36,19 @@
   {% endif %}
 
   <div class="titulo-acciones">
+    {% if not es_nuevo %}
+      <span class="chip {% if producto.activo %}success{% else %}alert{% endif %} soft">
+        <span class="label">{% if producto.activo %}Activo{% else %}Inactivo{% endif %}</span>
+      </span>
+    {% endif %}
+    {% if not es_nuevo and puede_añadir and puede_eliminar %}
+      <form method="post" action="{% url 'catalogos:producto_eliminar' producto.pk %}"
+            data-confirmar="Se elimina «{{ producto.descripcion }}» del catálogo de su tienda. Las facturas ya emitidas conservan el detalle."
+            data-titulo="Eliminar el producto" data-aceptar="Eliminarlo">
+        {% csrf_token %}
+        <button type="submit" class="button outline alert"><span class="mif-bin"></span> Eliminar</button>
+      </form>
+    {% endif %}
     <button type="submit" form="formulario-producto" class="button success"><span class="mif-checkmark"></span> Guardar</button>
     <a class="button outline dark" href="{% url 'catalogos:productos' %}">Cancelar</a>
   </div>
