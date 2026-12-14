@@ -6051,3 +6051,39 @@ body.densidad-compacta .table td { padding-top: 6px; padding-bottom: 6px; }
   .reporte-tabla-envoltura { max-height: none; overflow: visible; border: 0; }
   .reporte-tarjeta:hover { transform: none; box-shadow: none; }
 }
+
+/* ------------------------------------------------ registro público de tienda */
+
+.cuerpo-registro {
+  min-height: 100vh;
+  padding: var(--e6) var(--e3);
+  background:
+    radial-gradient(circle at 15% 10%, color-mix(in srgb, var(--marca) 16%, transparent), transparent 42%),
+    linear-gradient(160deg, #f8fafc, #eef4fb);
+}
+.registro {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: var(--e6);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-m);
+  background: var(--hoja);
+  box-shadow: var(--sombra-3);
+}
+.registro-cabecera { margin-bottom: var(--e5); }
+.registro-logo { max-width: 180px; height: auto; margin-bottom: var(--e4); }
+.registro-eyebrow { margin: 0 0 4px; font-size: var(--texto-s); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--marca); }
+.registro-titulo { margin: 0 0 var(--e2); font-size: clamp(1.5rem, 3vw, 2rem); }
+.registro-nota { margin: 0; color: var(--tinta-2); }
+.registro-subtitulo { margin: var(--e5) 0 var(--e3); padding-top: var(--e3); border-top: 1px solid var(--linea); font-size: var(--texto-titulo); }
+.registro-subtitulo:first-of-type { border-top: 0; padding-top: 0; }
+.registro-rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--e4); }
+.registro-campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.registro-campo input, .registro-campo select, .registro-campo textarea { width: 100%; }
+.registro-campo-error input { border-color: var(--rojo); }
+.registro-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3); margin-top: var(--e5); }
+@media (max-width: 640px) {
+  .cuerpo-registro { padding: var(--e3); }
+  .registro { padding: var(--e4); }
+  .registro-rejilla { grid-template-columns: 1fr; }
+}

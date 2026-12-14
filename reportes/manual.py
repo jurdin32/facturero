@@ -281,12 +281,15 @@ SECCIONES: tuple[dict[str, Any], ...] = (
             "ganancia de cada venta concretada, con el porcentaje que él fija."
         ),
         "pasos": (
-            "En «Sistema → Control monetario → Tiendas», cree la tienda, su dirección en "
-            "el dominio y el usuario administrador.",
+            "En «Sistema → Control monetario → Tiendas», genere un enlace de registro con "
+            "el RUC del vendedor. El enlace es único y exclusivo para ese RUC.",
+            "El vendedor abre el enlace, configura su tienda y crea su primer usuario: queda "
+            "como administrador de su tienda, no como superusuario de la plataforma.",
             "En el detalle de la tienda fije su porcentaje de ganancia o deje vacío para "
             "usar el porcentaje general del panel de control.",
-            "El administrador de la tienda entra en «Tienda → Mi tienda» y desde «Usuarios "
-            "de mi tienda» crea las cuentas que trabajan con él.",
+            "El administrador de la tienda entra en «Tienda → Mi tienda», configura su "
+            "vitrina y desde «Usuarios de mi tienda» crea las cuentas que trabajan con él. "
+            "El monitoreo de la plataforma y la creación de tiendas son solo del superadmin.",
             "Cada pedido confirmado y cada factura autorizada quedan en «Control monetario» "
             "con su monto y la ganancia calculada; también se pueden cargar ingresos, "
             "egresos y ajustes a mano.",

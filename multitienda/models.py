@@ -8,6 +8,8 @@ monetarios y la ganancia que deja cada venta concretada.
 
 from __future__ import annotations
 
+import re
+import uuid
 from decimal import Decimal
 from typing import Optional
 
@@ -17,14 +19,25 @@ from django.core.validators import MaxValueValidator, MinValueValidator, RegexVa
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
+from django.utils import timezone as django_timezone
+from django.urls import reverse
 from django.utils.text import slugify
 
-__all__ = ["Tienda", "MiembroTienda", "MovimientoMonetario", "SLUGS_RESERVADOS"]
+__all__ = [
+    "Tienda",
+    "MiembroTienda",
+    "MovimientoMonetario",
+    "InvitacionTienda",
+    "SLUGS_RESERVADOS",
+    "normalizar_ruc",
+    "validar_ruc",
+]
 
 #: Primeros segmentos que no pueden ser el de una tienda: son de la aplicación, de
 #: los estáticos o de la administración.
 SLUGS_RESERVADOS = {
     "panel_usuario",
+    "registro",
     "admin",
     "static",
     "media",
@@ -46,11 +59,36 @@ COLOR_VALIDO = RegexValidator(
     "Escriba un color en formato hexadecimal, por ejemplo #1570ef.",
 )
 
+RUC_VALIDO = RegexValidator(r"^\d{13}$", "El RUC debe tener 13 dígitos.")
+
+
+def normalizar_ruc(valor: object) -> str:
+    """Deja el RUC solo con sus dígitos."""
+    return re.sub(r"\D", "", str(valor or ""))
+
+
+def validar_ruc(valor: object) -> str:
+    """Valida un RUC ecuatoriano de 13 dígitos y lo devuelve normalizado."""
+    ruc = normalizar_ruc(valor)
+    if len(ruc) != 13:
+        raise ValidationError("El RUC debe tener 13 dígitos.")
+    if len(set(ruc)) == 1:
+        raise ValidationError("El RUC no es válido.")
+    return ruc
+
 
 class Tienda(models.Model):
     """Un negocio con su propia vitrina, su administrador y su porcentaje de ganancia."""
 
     nombre = models.CharField("nombre", max_length=120)
+    ruc = models.CharField(
+        "RUC",
+        max_length=13,
+        unique=True,
+        null=True,
+        blank=True,
+        help_text="RUC del vendedor que identifica la tienda. Una tienda por RUC.",
+    )
     slug = models.SlugField(
         "dirección en el dominio",
         max_length=60,
@@ -105,6 +143,11 @@ class Tienda(models.Model):
     def clean(self) -> None:
         super().clean()
         self.slug = (self.slug or slugify(self.nombre)).strip().lower()
+        if self.ruc:
+            try:
+                self.ruc = validar_ruc(self.ruc)
+            except ValidationError as error:
+                raise ValidationError({"ruc": error.messages[0]})
         if self.slug in SLUGS_RESERVADOS:
             raise ValidationError(
                 {"slug": "Esa dirección está reservada por la aplicación. Elija otra."}
@@ -309,6 +352,77 @@ class MovimientoMonetario(models.Model):
         elif self.ganancia is None:
             self.ganancia = Decimal("0")
         super().save(*args, **kwargs)
+
+
+class InvitacionTienda(models.Model):
+    """Enlace único y exclusivo para que un vendedor registre y configure su tienda.
+
+    Lo genera el superadministrador con el RUC del vendedor. Ese RUC queda atado al
+    enlace: la persona que se registre crea la tienda y queda como su primer
+    usuario administrador (sin ser superusuario de la plataforma).
+    """
+
+    class Estado(models.TextChoices):
+        PENDIENTE = "pendiente", "Pendiente"
+        USADO = "usado", "Usado"
+        REVOCADO = "revocado", "Revocado"
+
+    token = models.UUIDField(
+        "token", default=uuid.uuid4, unique=True, editable=False, db_index=True
+    )
+    ruc = models.CharField("RUC", max_length=13, db_index=True)
+    estado = models.CharField(
+        "estado", max_length=12, choices=Estado.choices, default=Estado.PENDIENTE
+    )
+    tienda = models.OneToOneField(
+        Tienda,
+        verbose_name="tienda",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="invitacion",
+    )
+    usuario = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        verbose_name="usuario administrador",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="invitacion_tienda",
+    )
+    creada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="creada por",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="invitaciones_creadas",
+    )
+    creada = models.DateTimeField("creada", auto_now_add=True)
+    usada = models.DateTimeField("usada", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "enlace de registro de tienda"
+        verbose_name_plural = "enlaces de registro de tiendas"
+        ordering = ["-creada", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["ruc"],
+                condition=Q(estado="pendiente"),
+                name="multitienda_invitacion_pendiente_unica",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"Registro de tienda RUC {self.ruc} · {self.get_estado_display()}"
+
+    @property
+    def url_registro(self) -> str:
+        return reverse("registro_tienda:tienda", args=[self.token])
+
+    @property
+    def disponible(self) -> bool:
+        return self.estado == self.Estado.PENDIENTE
 
 
 def _redondear(valor: Decimal) -> Decimal:

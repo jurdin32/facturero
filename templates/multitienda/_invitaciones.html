@@ -1,0 +1,75 @@
+{% comment %}Enlaces de registro de tienda que genera el superadministrador con el RUC.{% endcomment %}
+<section class="bloque" id="enlaces-registro">
+  <div class="bloque-cabecera">
+    <div>
+      <h2 class="bloque-titulo">Enlaces de registro con RUC</h2>
+      <p class="ayuda">
+        Genere un enlace único y exclusivo para el vendedor. Al abrirlo registra su tienda
+        y crea su primer usuario administrador, que no es superadmin.
+      </p>
+    </div>
+  </div>
+  <form method="post" action="{% url 'multitienda:invitacion_nueva' %}" class="acciones-fila acciones-separadas">
+    {% csrf_token %}
+    <label class="etiqueta" for="id_ruc_invitacion">RUC del vendedor</label>
+    <input type="text" id="id_ruc_invitacion" name="ruc" class="campo-angosto"
+           placeholder="0703886697001" inputmode="numeric" maxlength="20" required>
+    <button type="submit" class="button primary small"><span class="mif-link"></span> Generar enlace</button>
+    <span class="ayuda">El enlace queda atado a ese RUC y no se puede usar dos veces.</span>
+  </form>
+
+  {% if invitaciones %}
+    <div class="desliza" style="margin-top:var(--e4)">
+      <table class="table small libro">
+        <thead>
+          <tr>
+            <th>RUC</th><th>Estado</th><th>Tienda / administrador</th><th>Enlace de registro</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for inv in invitaciones %}
+            <tr>
+              <td class="cifra">{{ inv.ruc }}</td>
+              <td>
+                <span class="chip small {% if inv.estado == 'pendiente' %}success soft{% elif inv.estado == 'usado' %}info soft{% else %}warning soft{% endif %}">
+                  <span class="label">{{ inv.get_estado_display }}</span>
+                </span>
+              </td>
+              <td>
+                {% if inv.tienda_id %}
+                  <a class="enlace" href="{% url 'multitienda:tienda_detalle' inv.tienda_id %}">{{ inv.tienda.nombre }}</a>
+                  {% if inv.usuario_id %}<span class="listado-meta">{{ inv.usuario.username }}</span>{% endif %}
+                {% else %}
+                  <span class="tenue">Sin registrar</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if inv.estado == "pendiente" %}
+                  <input type="text" class="campo" id="enlace-{{ inv.pk }}" value="{{ inv.url_completa }}" readonly
+                         onclick="this.select()">
+                {% else %}
+                  <span class="tenue">—</span>
+                {% endif %}
+              </td>
+              <td class="col-acciones">
+                {% if inv.estado == "pendiente" %}
+                  <button type="button" class="button small square outline primary" data-copiar="#enlace-{{ inv.pk }}"
+                          title="Copiar enlace" aria-label="Copiar enlace"><span class="mif-copy"></span></button>
+                  <form method="post" action="{% url 'multitienda:invitacion_revocar' inv.pk %}" style="display:inline">
+                    {% csrf_token %}
+                    <button type="submit" class="button small square outline dark" title="Revocar enlace"
+                            aria-label="Revocar enlace"><span class="mif-cancel"></span></button>
+                  </form>
+                {% else %}
+                  <span class="tenue">—</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="vacio" style="margin-top:var(--e3)">Todavía no ha generado enlaces de registro.</p>
+  {% endif %}
+</section>

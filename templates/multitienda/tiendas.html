@@ -11,6 +11,8 @@
     <a class="button primary small" href="{% url 'multitienda:tienda_nueva' %}"><span class="mif-plus"></span> Nueva tienda</a>
   </div>
 </div>
+{% include "multitienda/_invitaciones.html" %}
+
 <div class="row">
   {% for t in tiendas %}
     <div class="cell-12 cell-md-6 cell-lg-4">
@@ -19,9 +21,9 @@
           <span class="mif-shop"></span> {{ t.nombre }}
           {% if not t.activa %}<span class="chip small warning soft"><span class="label">inactiva</span></span>{% endif %}
         </h2>
-        <p class="reporte-tarjeta-texto">/{{ t.slug }}/ · {{ t.descripcion|default:"Sin descripción" }}</p>
+        <p class="reporte-tarjeta-texto">/{{ t.slug }}/ · RUC {{ t.ruc|default:"—" }} · {{ t.descripcion|default:"Sin descripción" }}</p>
         <p class="reporte-tarjeta-base">
-          Administrador: {{ t.administrador.get_full_name|default:t.administrador.username|default:"Sin asignar" }}<br>
+          Administrador: {% if t.administrador %}{{ t.administrador.get_full_name|default:t.administrador.username }}{% else %}Sin asignar{% endif %}<br>
           {% with pct=t.porcentaje_ganancia|default_if_none:porcentaje_global %}Ganancia: {{ pct|floatformat:"-2" }} %{% endwith %}
         </p>
         {% if t.reputacion_datos %}

@@ -12,11 +12,22 @@ from django.core.exceptions import ValidationError
 from personalize_options.models import Rol
 from facturero.controles import CampoImporte, caja, desplegable, numero
 
-from .models import COLOR_VALIDO, MiembroTienda, MovimientoMonetario, Tienda
+from .models import (
+    COLOR_VALIDO,
+    SLUGS_RESERVADOS,
+    MiembroTienda,
+    MovimientoMonetario,
+    Tienda,
+    normalizar_ruc,
+    validar_ruc,
+)
 
 __all__ = [
+    "FormularioConfiguracionTienda",
+    "FormularioInvitacion",
     "FormularioMovimiento",
     "FormularioPorcentaje",
+    "FormularioRegistroTienda",
     "FormularioTienda",
     "FormularioUsuarioTienda",
 ]
@@ -43,6 +54,196 @@ class FormularioPorcentaje(forms.Form):
         if valor < 0 or valor > 100:
             raise forms.ValidationError("El porcentaje debe estar entre 0 y 100.")
         return valor
+
+
+class FormularioInvitacion(forms.Form):
+    """El RUC con el que el superadministrador genera el enlace de registro."""
+
+    ruc = forms.CharField(
+        label="RUC del vendedor",
+        max_length=20,
+        widget=forms.TextInput(
+            attrs=caja(icono="id-card", placeholder="0703886697001", inputmode="numeric")
+        ),
+        help_text="El enlace quedará atado a este RUC y se usará una sola vez.",
+    )
+
+    def clean_ruc(self) -> str:
+        try:
+            return validar_ruc(self.cleaned_data.get("ruc"))
+        except ValidationError as error:
+            raise forms.ValidationError(error.messages[0])
+
+
+class FormularioConfiguracionTienda(forms.ModelForm):
+    """Los datos de la vitrina que el administrador de la tienda puede cambiar."""
+
+    class Meta:
+        model = Tienda
+        fields = ["nombre", "descripcion", "color_primario"]
+        labels = {"nombre": "Nombre de la tienda", "descripcion": "Descripción"}
+        widgets = {
+            "nombre": forms.TextInput(attrs=caja(icono="shop", placeholder="Compuventas")),
+            "descripcion": forms.TextInput(
+                attrs=caja(icono="info", placeholder="Lo que vende la tienda")
+            ),
+            "color_primario": forms.TextInput(
+                attrs=caja(icono="palette", placeholder="#1570ef")
+            ),
+        }
+
+    def clean_color_primario(self) -> str:
+        color = (self.cleaned_data.get("color_primario") or "").strip()
+        try:
+            COLOR_VALIDO(color)
+        except ValidationError as error:
+            raise forms.ValidationError(error.message)
+        return color
+
+
+class FormularioRegistroTienda(forms.Form):
+    """Registro público de la tienda con el enlace único del superadministrador."""
+
+    ruc = forms.CharField(
+        label="RUC de la tienda",
+        max_length=20,
+        widget=forms.TextInput(
+            attrs={
+                **caja(icono="id-card", inputmode="numeric"),
+                "readonly": "readonly",
+            }
+        ),
+        help_text="Verificado por el enlace de registro.",
+    )
+    nombre = forms.CharField(
+        label="Nombre de la tienda",
+        max_length=120,
+        widget=forms.TextInput(attrs=caja(icono="shop", placeholder="Compuventas")),
+    )
+    slug = forms.CharField(
+        label="Dirección en el dominio",
+        max_length=60,
+        required=False,
+        widget=forms.TextInput(attrs=caja(icono="link", placeholder="compuventas")),
+        help_text="La tienda saldrá en dominio.com/<dirección>/. Si se deja vacío se arma con el nombre.",
+    )
+    descripcion = forms.CharField(
+        label="Descripción",
+        max_length=300,
+        required=False,
+        widget=forms.TextInput(attrs=caja(icono="info", placeholder="Lo que vende la tienda")),
+    )
+    color_primario = forms.CharField(
+        label="Color de la tienda",
+        max_length=7,
+        initial="#1570ef",
+        widget=forms.TextInput(attrs=caja(icono="palette", placeholder="#1570ef")),
+    )
+    username = forms.CharField(
+        label="Usuario administrador",
+        max_length=150,
+        widget=forms.TextInput(
+            attrs=caja(icono="person", placeholder="admin_tienda", autocomplete="off")
+        ),
+    )
+    first_name = forms.CharField(
+        label="Nombres", required=False, widget=forms.TextInput(attrs=caja(icono="user"))
+    )
+    last_name = forms.CharField(
+        label="Apellidos", required=False, widget=forms.TextInput(attrs=caja(icono="user"))
+    )
+    email = forms.EmailField(
+        label="Correo",
+        required=False,
+        widget=forms.EmailInput(attrs=caja(icono="envelope")),
+    )
+    clave = forms.CharField(
+        label="Clave",
+        strip=False,
+        widget=forms.PasswordInput(
+            attrs={
+                "data-role": "input",
+                "data-prepend": "<span class='mif-key'></span>",
+                "autocomplete": "new-password",
+            }
+        ),
+    )
+    clave2 = forms.CharField(
+        label="Repetir la clave",
+        strip=False,
+        widget=forms.PasswordInput(
+            attrs={
+                "data-role": "input",
+                "data-prepend": "<span class='mif-key'></span>",
+                "autocomplete": "new-password",
+            }
+        ),
+    )
+
+    def __init__(self, *args: Any, invitacion: Any, **kwargs: Any) -> None:
+        self.invitacion = invitacion
+        super().__init__(*args, **kwargs)
+        self.fields["ruc"].initial = invitacion.ruc
+        self.fields["username"].initial = ""
+        self.fields["clave"].help_text = "Al menos 8 caracteres y que no sea una clave común."
+
+    def clean_ruc(self) -> str:
+        ruc = normalizar_ruc(self.cleaned_data.get("ruc"))
+        if ruc != self.invitacion.ruc:
+            raise forms.ValidationError("El RUC no coincide con el del enlace de registro.")
+        return ruc
+
+    def clean_slug(self) -> str:
+        from django.utils.text import slugify
+
+        slug = (self.cleaned_data.get("slug") or "").strip().lower()
+        if not slug:
+            slug = slugify(self.cleaned_data.get("nombre") or "")
+        if slug in SLUGS_RESERVADOS:
+            raise forms.ValidationError("Esa dirección está reservada. Elija otra.")
+        if Tienda.objects.filter(slug=slug).exists():
+            raise forms.ValidationError("Ya hay una tienda con esa dirección.")
+        return slug
+
+    def clean_color_primario(self) -> str:
+        color = (self.cleaned_data.get("color_primario") or "#1570ef").strip()
+        try:
+            COLOR_VALIDO(color)
+        except ValidationError as error:
+            raise forms.ValidationError(error.message)
+        return color
+
+    def clean_username(self) -> str:
+        username = (self.cleaned_data.get("username") or "").strip()
+        if get_user_model().objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError("Ya existe una cuenta con ese nombre de usuario.")
+        return username
+
+    def clean(self) -> Dict[str, Any]:
+        datos = super().clean()
+        clave = datos.get("clave") or ""
+        repetida = datos.get("clave2") or ""
+        if clave and repetida:
+            if clave != repetida:
+                self.add_error("clave2", "Las dos claves no son iguales.")
+            else:
+                try:
+                    validate_password(clave)
+                except ValidationError as error:
+                    for mensaje in error.messages:
+                        self.add_error("clave", mensaje)
+        else:
+            if not clave:
+                self.add_error("clave", "Escriba una clave.")
+            if not repetida:
+                self.add_error("clave2", "Repita la clave.")
+        return datos
+
+    def guardar(self):
+        from .servicios import registrar_tienda_desde_invitacion
+
+        datos = dict(self.cleaned_data)
+        return registrar_tienda_desde_invitacion(self.invitacion, datos)
 
 
 class FormularioTienda(forms.ModelForm):
@@ -100,6 +301,7 @@ class FormularioTienda(forms.ModelForm):
         model = Tienda
         fields = [
             "nombre",
+            "ruc",
             "slug",
             "descripcion",
             "color_primario",
@@ -107,12 +309,16 @@ class FormularioTienda(forms.ModelForm):
             "activa",
         ]
         labels = {
+            "ruc": "RUC de la tienda",
             "slug": "Dirección en el dominio",
             "porcentaje_ganancia": "Porcentaje de ganancia propio",
         }
         widgets = {
             "nombre": forms.TextInput(
                 attrs=caja(icono="shop", placeholder="Compuventas", autofocus=True)
+            ),
+            "ruc": forms.TextInput(
+                attrs=caja(icono="id-card", placeholder="0703886697001", inputmode="numeric")
             ),
             "slug": forms.TextInput(
                 attrs=caja(icono="link", placeholder="compuventas")
@@ -136,12 +342,25 @@ class FormularioTienda(forms.ModelForm):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.fields["admin_role"].queryset = Rol.objects.filter(activo=True).order_by("nombre")
+        self.fields["ruc"].required = True
         if self.instance.pk and self.instance.administrador_id:
             self.fields["admin_username"].help_text = (
                 "Esta tienda ya tiene administrador. Escriba otro usuario solo si desea "
                 "crear y reemplazar al administrador actual."
             )
             self.fields["admin_password"].help_text = "Opcional al editar."
+
+    def clean_ruc(self) -> str:
+        try:
+            ruc = validar_ruc(self.cleaned_data.get("ruc"))
+        except ValidationError as error:
+            raise forms.ValidationError(error.messages[0])
+        repetida = Tienda.objects.filter(ruc=ruc)
+        if self.instance.pk:
+            repetida = repetida.exclude(pk=self.instance.pk)
+        if repetida.exists():
+            raise forms.ValidationError("Ya hay una tienda registrada con ese RUC.")
+        return ruc
 
     def clean_slug(self) -> str:
         slug = (self.cleaned_data.get("slug") or "").strip().lower()

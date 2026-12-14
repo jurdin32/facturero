@@ -17,7 +17,14 @@ from django.utils import timezone
 
 from personalize_options import ajustes
 
-from .models import MiembroTienda, MovimientoMonetario, Tienda
+from .models import (
+    InvitacionTienda,
+    MiembroTienda,
+    MovimientoMonetario,
+    Tienda,
+    normalizar_ruc,
+    validar_ruc,
+)
 
 __all__ = [
     "calcular_ganancia",
@@ -35,6 +42,9 @@ __all__ = [
     "rol_administrador_de_tienda",
     "rol_operativo",
     "tienda_de_usuario",
+    "generar_invitacion",
+    "registrar_tienda_desde_invitacion",
+    "revocar_invitacion",
 ]
 
 AJUSTE_PORCENTAJE = "multitienda_porcentaje_ganancia"
@@ -68,17 +78,16 @@ def calcular_ganancia(monto: Any, porcentaje: Any) -> Decimal:
 
 
 def puede_controlar(usuario: Any) -> bool:
-    """¿Ve el panel de control de toda la plataforma?"""
-    if not getattr(usuario, "is_authenticated", False):
-        return False
-    if getattr(usuario, "is_superuser", False):
-        return True
-    try:
-        from personalize_options.permisos import de
+    """¿Ve el panel de control de toda la plataforma?
 
-        return de(usuario).puede_leer("control_monetario")
-    except Exception:  # noqa: BLE001
-        return False
+    Es exclusivo del superadministrador: el administrador de una tienda tiene
+    control de su negocio, pero no de las métricas ni de las ventas de la
+    plataforma.
+    """
+    return bool(
+        getattr(usuario, "is_authenticated", False)
+        and getattr(usuario, "is_superuser", False)
+    )
 
 
 def tienda_de_usuario(usuario: Any) -> Optional[Tienda]:
@@ -388,75 +397,70 @@ def reputacion_de_tienda(tienda: Optional[Tienda]) -> dict:
 
 
 def _crear_rol_con_permisos(nombre: str, descripcion: str, escribir: set[str], leer: set[str]):
-    """Crea un rol de permisos con lo que necesita una tienda, si aún no existe."""
+    """Crea o actualiza un rol de permisos con lo que necesita una tienda."""
     from personalize_options.models import Opcion, Permiso, Rol
 
-    rol, creado = Rol.objects.get_or_create(
+    rol, _ = Rol.objects.get_or_create(
         nombre=nombre, defaults={"descripcion": descripcion, "activo": True}
     )
-    if creado or not rol.permisos.exists():
-        for opcion in Opcion.objects.all():
-            nivel = ""
-            if opcion.clave in escribir:
-                nivel = "escritura"
-            elif opcion.clave in leer or opcion.clave.startswith("reporte_"):
-                nivel = "lectura"
-            if nivel:
-                Permiso.objects.update_or_create(
-                    rol=rol, opcion=opcion.clave, defaults={"nivel": nivel}
-                )
+    if not rol.descripcion:
+        rol.descripcion = descripcion
+    rol.activo = True
+    rol.save(update_fields=["descripcion", "activo"])
+    for opcion in Opcion.objects.all():
+        nivel = ""
+        if opcion.clave in escribir:
+            nivel = "escritura"
+        elif opcion.clave in leer or opcion.clave.startswith("reporte_"):
+            nivel = "lectura"
+        if nivel:
+            Permiso.objects.update_or_create(
+                rol=rol, opcion=opcion.clave, defaults={"nivel": nivel}
+            )
+        else:
+            Permiso.objects.filter(rol=rol, opcion=opcion.clave).delete()
     return rol
 
 
-_ESCRIBIR_TIENDA = {
-    "tablero",
-    "caja",
-    "facturar",
-    "facturas",
-    "notas_credito",
-    "notas_debito",
-    "liquidaciones_compra",
-    "guias_remision",
-    "retenciones",
-    "clientes",
-    "productos",
-    "inventario",
-    "vehiculos",
-    "conductores",
-    "categorias_tienda",
-    "pedidos",
-    "preguntas_tienda",
-    "resenas_tienda",
-    "mi_tienda",
-    "usuarios_tienda",
+#: Lo que no se le da al administrador de una tienda: el monitoreo de la
+#: plataforma, la creación de tiendas y la seguridad global del sistema.
+_SOLO_PLATAFORMA = {
+    "control_monetario",
+    "tiendas",
+    "roles",
+    "usuarios",
+    "opciones",
+    "ajustes",
 }
-_LEER_TIENDA = {
-    "movimientos_tienda",
-    "reportes",
-    "manual",
-    "contabilidad",
-    "plan_cuentas",
-    "asientos",
-    "libro_diario",
-    "libro_mayor",
-    "balance_comprobacion",
-    "estados_financieros",
-    "cierre_contable",
-    "estado_inicial",
-    "compras",
-    "anexos_sri",
-    "empleados",
-    "configuracion_contable",
-}
+
+
+def _permisos_de_tienda() -> tuple[set[str], set[str]]:
+    from personalize_options.models import Opcion
+
+    escribir: set[str] = set()
+    leer: set[str] = set()
+    for clave, grupo in Opcion.objects.values_list("clave", "grupo"):
+        if clave in _SOLO_PLATAFORMA or grupo == "Plataforma":
+            continue
+        if grupo in ("Reportes", "Ayuda") or clave in ("reportes", "manual"):
+            leer.add(clave)
+        else:
+            escribir.add(clave)
+    return escribir, leer
 
 
 def rol_administrador_de_tienda():
-    """El rol con el que opera el administrador de una tienda."""
+    """El rol con el que opera el administrador de una tienda.
+
+    Tiene control de todo lo del negocio y de su configuración, salvo el monitoreo
+    de la plataforma, la creación de tiendas y la seguridad global.
+    """
+    escribir, leer = _permisos_de_tienda()
     return _crear_rol_con_permisos(
         "Administrador de tienda",
-        "Opera la tienda y crea sus propios usuarios.",
-        _ESCRIBIR_TIENDA,
-        _LEER_TIENDA,
+        "Administra su tienda: factura, cobra, contabiliza y crea sus usuarios.",
+        escribir,
+        leer,
     )
 
 
@@ -464,9 +468,153 @@ def rol_operativo(rol_tienda: Optional[str] = None):
     """El rol de permisos de un usuario recién creado en una tienda."""
     if rol_tienda == "administrador":
         return rol_administrador_de_tienda()
-    return _crear_rol_con_permisos(
-        "Facturador",
-        "Factura, cobra y atiende la tienda.",
-        _ESCRIBIR_TIENDA,
-        _LEER_TIENDA,
+    from personalize_options.models import Opcion, Permiso, Rol
+
+    rol, _ = Rol.objects.get_or_create(
+        nombre="Facturador",
+        defaults={
+            "descripcion": "Factura, cobra y atiende la tienda.",
+            "activo": True,
+        },
     )
+    permitidas = {
+        "tablero",
+        "caja",
+        "facturar",
+        "facturas",
+        "notas_credito",
+        "notas_debito",
+        "liquidaciones_compra",
+        "guias_remision",
+        "retenciones",
+        "clientes",
+        "productos",
+        "inventario",
+        "vehiculos",
+        "conductores",
+        "categorias_tienda",
+        "pedidos",
+        "preguntas_tienda",
+        "resenas_tienda",
+        "mi_tienda",
+        "reportes",
+        "manual",
+    }
+    for opcion in Opcion.objects.all():
+        if opcion.clave in permitidas or opcion.clave.startswith("reporte_"):
+            Permiso.objects.update_or_create(
+                rol=rol, opcion=opcion.clave, defaults={"nivel": "escritura"}
+            )
+        else:
+            Permiso.objects.filter(rol=rol, opcion=opcion.clave).delete()
+    return rol
+
+
+# ---------------------------------------------- enlaces de registro de tienda
+
+
+def generar_invitacion(ruc: Any, usuario: Any = None) -> InvitacionTienda:
+    """Genera (o devuelve) el enlace único de registro para ese RUC."""
+    from django.core.exceptions import ValidationError
+
+    ruc_limpio = validar_ruc(ruc)
+    if Tienda.objects.filter(ruc=ruc_limpio).exists():
+        raise ValidationError("Ya hay una tienda registrada con ese RUC.")
+
+    pendiente = InvitacionTienda.objects.filter(
+        ruc=ruc_limpio, estado=InvitacionTienda.Estado.PENDIENTE
+    ).first()
+    if pendiente is not None:
+        return pendiente
+
+    revocada = (
+        InvitacionTienda.objects.filter(
+            ruc=ruc_limpio, estado=InvitacionTienda.Estado.REVOCADO
+        )
+        .order_by("-pk")
+        .first()
+    )
+    if revocada is not None:
+        import uuid
+
+        revocada.token = uuid.uuid4()
+        revocada.estado = InvitacionTienda.Estado.PENDIENTE
+        revocada.creada_por = usuario if getattr(usuario, "pk", None) else None
+        revocada.usada = None
+        revocada.save(update_fields=["token", "estado", "creada_por", "usada"])
+        return revocada
+
+    return InvitacionTienda.objects.create(
+        ruc=ruc_limpio,
+        creada_por=usuario if getattr(usuario, "pk", None) else None,
+    )
+
+
+def revocar_invitacion(invitacion: InvitacionTienda) -> InvitacionTienda:
+    if invitacion.estado == InvitacionTienda.Estado.PENDIENTE:
+        invitacion.estado = InvitacionTienda.Estado.REVOCADO
+        invitacion.save(update_fields=["estado"])
+    return invitacion
+
+
+def registrar_tienda_desde_invitacion(
+    invitacion: InvitacionTienda, datos: dict
+) -> tuple[Tienda, Any]:
+    """Crea la tienda y su primer usuario administrador desde el enlace público.
+
+    El RUC del formulario tiene que ser el del enlace. El primer usuario queda como
+    administrador de su tienda, no como superusuario de la plataforma.
+    """
+    from django.contrib.auth import get_user_model
+    from django.core.exceptions import ValidationError
+    from django.utils import timezone as dj_timezone
+
+    ruc = validar_ruc(datos.get("ruc") or invitacion.ruc)
+    if ruc != invitacion.ruc:
+        raise ValidationError("El RUC no coincide con el del enlace de registro.")
+    if Tienda.objects.filter(ruc=ruc).exists():
+        raise ValidationError("Ya hay una tienda registrada con ese RUC.")
+    if invitacion.estado != InvitacionTienda.Estado.PENDIENTE:
+        raise ValidationError("Este enlace de registro ya no está disponible.")
+    if get_user_model().objects.filter(username__iexact=datos.get("username") or "").exists():
+        raise ValidationError("Ese nombre de usuario ya existe.")
+
+    with transaction.atomic():
+        tienda = Tienda.objects.create(
+            nombre=(datos.get("nombre") or "").strip(),
+            ruc=ruc,
+            slug=(datos.get("slug") or "").strip().lower(),
+            descripcion=(datos.get("descripcion") or "").strip(),
+            color_primario=datos.get("color_primario") or "#1570ef",
+            activa=True,
+        )
+        tienda.full_clean()
+        tienda.save()
+
+        Persona = get_user_model()
+        usuario = Persona.objects.create_user(
+            username=(datos.get("username") or "").strip(),
+            email=(datos.get("email") or "").strip(),
+            password=datos.get("password") or None,
+            first_name=(datos.get("first_name") or "").strip(),
+            last_name=(datos.get("last_name") or "").strip(),
+            is_active=True,
+        )
+        usuario.is_staff = False
+        usuario.is_superuser = False
+        usuario.save(update_fields=["is_staff", "is_superuser"])
+        MiembroTienda.objects.update_or_create(
+            tienda=tienda,
+            usuario=usuario,
+            defaults={"rol": MiembroTienda.Rol.ADMINISTRADOR, "activo": True},
+        )
+        tienda.administrador = usuario
+        tienda.save(update_fields=["administrador", "actualizada"])
+        usuario.roles.add(rol_administrador_de_tienda())
+
+        invitacion.estado = InvitacionTienda.Estado.USADO
+        invitacion.tienda = tienda
+        invitacion.usuario = usuario
+        invitacion.usada = dj_timezone.now()
+        invitacion.save(update_fields=["estado", "tienda", "usuario", "usada"])
+    return tienda, usuario

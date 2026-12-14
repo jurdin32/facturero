@@ -15,7 +15,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, Dict, Iterable, List, Optional
 
 from django.contrib import messages
-from django.contrib.auth import get_user_model
+from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
@@ -31,12 +31,20 @@ from personalize_options.models import Rol
 from facturero.marco import marco
 
 from .forms import (
+    FormularioConfiguracionTienda,
+    FormularioInvitacion,
     FormularioMovimiento,
     FormularioPorcentaje,
+    FormularioRegistroTienda,
     FormularioTienda,
     FormularioUsuarioTienda,
 )
-from .models import MiembroTienda, MovimientoMonetario, Tienda
+from .models import (
+    InvitacionTienda,
+    MiembroTienda,
+    MovimientoMonetario,
+    Tienda,
+)
 from .servicios import (
     AJUSTE_PORCENTAJE,
     calcular_ganancia,
@@ -45,19 +53,25 @@ from .servicios import (
     porcentaje_global,
     puede_controlar,
     reputacion_de_tienda,
+    generar_invitacion,
     registrar_movimiento,
+    revocar_invitacion,
     tienda_de_usuario,
 )
 
 __all__ = [
     "control",
     "guardar_porcentaje_global",
+    "invitacion_nueva",
+    "invitacion_revocar",
+    "mi_tienda_config",
     "mi_tienda",
     "movimiento_nuevo",
     "movimientos",
     "movimientos_tienda",
     "tienda_detalle",
     "tienda_form",
+    "registro_tienda",
     "tiendas",
     "usuario_tienda_form",
     "usuarios_tienda",
@@ -303,12 +317,19 @@ def tiendas(request: HttpRequest) -> HttpResponse:
         )
         tienda.usuarios_cantidad = tienda.miembros.filter(activo=True).count()
         tienda.reputacion_datos = reputacion_de_tienda(tienda)
+    invitaciones = list(
+        InvitacionTienda.objects.select_related("tienda", "usuario", "creada_por").all()[:30]
+    )
+    for invitacion in invitaciones:
+        invitacion.url_completa = request.build_absolute_uri(invitacion.url_registro)
     return render(
         request,
         "multitienda/tiendas.html",
         {
             **marco(request),
             "tiendas": lista,
+            "invitaciones": invitaciones,
+            "formulario_invitacion": FormularioInvitacion(),
             "porcentaje_global": porcentaje_global(),
             "titulo_seccion": "Tiendas",
         },
@@ -524,6 +545,120 @@ def movimientos_tienda(request: HttpRequest) -> HttpResponse:
             "tipos": MovimientoMonetario.Tipo.choices,
             "querystring": parametros.urlencode(),
             "titulo_seccion": f"Movimientos de {tienda.nombre}",
+        },
+    )
+
+
+@login_required
+@require_POST
+def invitacion_nueva(request: HttpRequest) -> HttpResponse:
+    """Genera un enlace único de registro atado al RUC del vendedor."""
+    _exigir_control(request)
+    formulario = FormularioInvitacion(request.POST)
+    if formulario.is_valid():
+        try:
+            invitacion = generar_invitacion(formulario.cleaned_data["ruc"], request.user)
+        except Exception as error:  # noqa: BLE001 - se le enseña el motivo al dueño
+            messages.error(request, str(error))
+        else:
+            messages.success(
+                request,
+                "Enlace de registro listo para compartir con el vendedor. "
+                "Es único y exclusivo para ese RUC.",
+            )
+    else:
+        messages.error(request, "Escriba un RUC de 13 dígitos.")
+    return redirect("multitienda:tiendas")
+
+
+@login_required
+@require_POST
+def invitacion_revocar(request: HttpRequest, pk: int) -> HttpResponse:
+    """Anula un enlace pendiente para que ya no se pueda usar."""
+    _exigir_control(request)
+    invitacion = get_object_or_404(InvitacionTienda, pk=pk)
+    if invitacion.estado == InvitacionTienda.Estado.PENDIENTE:
+        revocar_invitacion(invitacion)
+        messages.info(request, f"El enlace del RUC {invitacion.ruc} quedó revocado.")
+    else:
+        messages.warning(request, "Ese enlace ya no estaba pendiente.")
+    return redirect("multitienda:tiendas")
+
+
+def registro_tienda(request: HttpRequest, token: Any) -> HttpResponse:
+    """Registro público de una tienda desde su enlace único por RUC."""
+    from django.shortcuts import render
+
+    invitacion = get_object_or_404(InvitacionTienda, token=token)
+    if not invitacion.disponible:
+        return render(
+            request,
+            "multitienda/registro.html",
+            {"invitacion": invitacion, "disponible": False},
+            status=410 if invitacion.estado == InvitacionTienda.Estado.USADO else 404,
+        )
+
+    if request.method == "POST":
+        formulario = FormularioRegistroTienda(request.POST, invitacion=invitacion)
+        if formulario.is_valid():
+            try:
+                tienda, usuario = formulario.guardar()
+            except Exception as error:  # noqa: BLE001
+                messages.error(request, str(error))
+                return render(
+                    request,
+                    "multitienda/registro.html",
+                    {
+                        "invitacion": invitacion,
+                        "disponible": True,
+                        "formulario": formulario,
+                    },
+                )
+            login(
+                request,
+                usuario,
+                backend="django.contrib.auth.backends.ModelBackend",
+            )
+            messages.success(
+                request,
+                f"¡Bienvenido! «{tienda.nombre}» quedó registrada y su usuario es el "
+                "administrador de la tienda.",
+            )
+            return redirect("multitienda:mi_tienda")
+        messages.error(request, "Revise lo que está marcado en rojo.")
+    else:
+        formulario = FormularioRegistroTienda(invitacion=invitacion)
+
+    return render(
+        request,
+        "multitienda/registro.html",
+        {"invitacion": invitacion, "disponible": True, "formulario": formulario},
+    )
+
+
+@login_required
+def mi_tienda_config(request: HttpRequest) -> HttpResponse:
+    """Configuración de la vitrina de la propia tienda, por su administrador."""
+    tienda = _tienda_administrada(request)
+    if request.method == "POST":
+        formulario = FormularioConfiguracionTienda(request.POST, instance=tienda)
+        if formulario.is_valid():
+            guardada = formulario.save()
+            messages.success(
+                request, f"La configuración de «{guardada.nombre}» quedó guardada."
+            )
+            return redirect("multitienda:mi_tienda")
+        messages.error(request, "Revise lo que está marcado en rojo.")
+    else:
+        formulario = FormularioConfiguracionTienda(instance=tienda)
+    return render(
+        request,
+        "multitienda/mi_tienda_config.html",
+        {
+            **marco(request),
+            "tienda": tienda,
+            "formulario": formulario,
+            "titulo_seccion": "Configuración de la tienda",
         },
     )
 

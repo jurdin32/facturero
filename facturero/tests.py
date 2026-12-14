@@ -301,6 +301,8 @@ class PruebasDelMenu(TestCase):
         self.assertEqual(pagina.count('class="sidenav"'), 2)
 
     def test_el_menu_deja_abierto_el_apartado_de_una_opcion_nueva(self) -> None:
+        dueno = User.objects.create_superuser("dueno-menu", "dueno@example.com", "clave-de-pruebas")
+        self.client.force_login(dueno)
         pagina = self._pagina("/panel_usuario/multitienda/")
         apartados = self._apartados(pagina)
 
@@ -317,18 +319,18 @@ class PruebasDelMenu(TestCase):
             clave="merma_bodega",
             nombre="Merma de bodega",
             grupo="Bodega",
-            url="/panel_usuario/multitienda/tiendas/nueva/",
+            url="/panel_usuario/seguridad/usuarios/nuevo/",
             icono="database",
             orden=99,
             en_menu=True,
         )
-        pagina = self._pagina("/panel_usuario/multitienda/tiendas/nueva/")
+        pagina = self._pagina("/panel_usuario/seguridad/usuarios/nuevo/")
         apartados = self._apartados(pagina)
 
         self.assertTrue(apartados["Bodega"])
         self.assertRegex(
             pagina,
-            r'<li class="active"[^>]*>\s*<a href="/panel_usuario/multitienda/tiendas/nueva/"',
+            r'<li class="active"[^>]*>\s*<a href="/panel_usuario/seguridad/usuarios/nuevo/"',
         )
 
 

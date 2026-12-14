@@ -18,6 +18,12 @@ urlpatterns = [
     path("tiendas/nueva/", views.tienda_form, name="tienda_nueva"),
     path("tiendas/<int:pk>/", views.tienda_detalle, name="tienda_detalle"),
     path("tiendas/<int:pk>/editar/", views.tienda_form, name="tienda_editar"),
+    path("invitaciones/nueva/", views.invitacion_nueva, name="invitacion_nueva"),
+    path(
+        "invitaciones/<int:pk>/revocar/",
+        views.invitacion_revocar,
+        name="invitacion_revocar",
+    ),
 ]
 
 urlpatterns += [
@@ -31,4 +37,9 @@ urlpatterns += [
         name="usuario_tienda_editar",
     ),
     path("mi-tienda/movimientos/", views.movimientos_tienda, name="movimientos_tienda"),
+    path(
+        "mi-tienda/configuracion/",
+        views.mi_tienda_config,
+        name="mi_tienda_config",
+    ),
 ]

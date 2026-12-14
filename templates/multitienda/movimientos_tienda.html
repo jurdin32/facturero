@@ -23,14 +23,13 @@
   <div class="metrica"><span class="metrica-etiqueta">Ventas e ingresos</span><span class="metrica-valor">$ {{ resumen.ventas|floatformat:2 }}</span></div>
   <div class="metrica"><span class="metrica-etiqueta">Egresos</span><span class="metrica-valor">$ {{ resumen.egresos|floatformat:2 }}</span></div>
   <div class="metrica"><span class="metrica-etiqueta">Neto</span><span class="metrica-valor">$ {{ resumen.neto|floatformat:2 }}</span></div>
-  <div class="metrica"><span class="metrica-etiqueta">Ganancia</span><span class="metrica-valor">$ {{ resumen.ganancia|floatformat:2 }}</span></div>
 </div>
 <section class="bloque">
   {% if movimientos %}
     <div class="desliza"><table class="table small libro">
-      <thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th>Referencia</th><th class="col-derecha">Monto</th><th class="col-derecha">%</th><th class="col-derecha">Ganancia</th></tr></thead>
+      <thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th>Referencia</th><th class="col-derecha">Monto</th></tr></thead>
       <tbody>{% for m in movimientos %}
-        <tr><td class="cifra">{{ m.fecha|date:"d/m/Y" }}</td><td>{{ m.get_tipo_display }}</td><td>{{ m.descripcion|default:"—" }}</td><td class="cifra">{{ m.numero_referencia|default:"—" }}</td><td class="col-derecha cifra">$ {{ m.monto|floatformat:2 }}</td><td class="col-derecha cifra">{{ m.porcentaje_ganancia|floatformat:"-2" }} %</td><td class="col-derecha cifra">$ {{ m.ganancia|floatformat:2 }}</td></tr>
+        <tr><td class="cifra">{{ m.fecha|date:"d/m/Y" }}</td><td>{{ m.get_tipo_display }}</td><td>{{ m.descripcion|default:"—" }}</td><td class="cifra">{{ m.numero_referencia|default:"—" }}</td><td class="col-derecha cifra">$ {{ m.monto|floatformat:2 }}</td></tr>
       {% endfor %}</tbody>
     </table></div>
     {% if pagina.has_other_pages %}<p class="acciones-fila">

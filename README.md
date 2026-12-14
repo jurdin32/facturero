@@ -154,11 +154,17 @@ y la tienda principal sigue saliendo en la raíz. Se crean desde
 **Sistema → Control monetario → Tiendas**, con su usuario administrador y su porcentaje
 de ganancia:
 
-- el administrador de la tienda entra por **Mi tienda** y crea sus usuarios en
-  «Usuarios de mi tienda»; las cuentas quedan vinculadas únicamente a esa tienda;
-- **Control monetario** es del dueño de la plataforma (superusuario o permiso
-  `control_monetario`): muestra ventas, egresos, ganancia por tienda y el histórico de
-  movimientos, y permite cargar ingresos, egresos y ajustes manuales;
+- el superadministrador genera en **Control monetario → Tiendas → Enlaces de registro**
+  un enlace único y exclusivo con el **RUC** del vendedor; al abrirlo, el vendedor
+  registra su tienda y crea su primer usuario, que queda como **administrador de su
+  tienda** (no como superusuario) con control de la aplicación salvo el monitoreo de la
+  plataforma, la creación de tiendas y la seguridad global;
+- el administrador de la tienda entra por **Mi tienda**, configura su vitrina y crea
+  sus usuarios en «Usuarios de mi tienda»; las cuentas quedan vinculadas únicamente a
+  esa tienda y un RUC solo puede tener una tienda;
+- **Control monetario** es exclusivo del superadministrador: muestra ventas, egresos,
+  ganancia por tienda y el histórico de movimientos, y permite cargar ingresos, egresos
+  y ajustes manuales;
 - la ganancia se calcula al registrar cada venta con el porcentaje de la tienda o, si
   no tiene uno propio, con el porcentaje general editable desde el mismo panel;
 - la reputación de cada tienda sale de sus reseñas aprobadas y se controla con los

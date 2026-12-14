@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titulo %}Configuración de la tienda{% endblock %}
+{% block contenido %}
+<div class="titulo-fila">
+  <div>
+    <p class="migas"><a href="{% url 'multitienda:mi_tienda' %}">Mi tienda</a> · Configuración</p>
+    <h1 class="titulo">Configuración de {{ tienda.nombre }}</h1>
+    <p class="subtitulo">Cambie el nombre, la descripción y el color de su vitrina pública.</p>
+  </div>
+  <div class="titulo-acciones">
+    <a class="button small" href="{% url 'multitienda:mi_tienda' %}"><span class="mif-arrow-left"></span> Volver</a>
+  </div>
+</div>
+<form method="post" class="bloque">
+  {% csrf_token %}
+  {% include "multitienda/_formulario.html" %}
+  <p class="ayuda">Dirección pública: <strong>{{ tienda.url_publica }}</strong> · RUC <strong class="cifra">{{ tienda.ruc|default:"—" }}</strong></p>
+  <div class="acciones-fila acciones-separadas">
+    <button type="submit" class="button primary"><span class="mif-checkmark"></span> Guardar configuración</button>
+  </div>
+</form>
+{% endblock %}

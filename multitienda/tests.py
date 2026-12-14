@@ -42,6 +42,7 @@ class PruebasDeTiendas(TestCase):
             reverse("multitienda:tienda_nueva"),
             {
                 "nombre": "Compuventas",
+                "ruc": "0703886697001",
                 "slug": "compuventas",
                 "descripcion": "Equipos de cómputo",
                 "color_primario": "#1570ef",
@@ -325,3 +326,192 @@ class PruebasDeLaReputacion(TestCase):
         )
         self.assertContains(respuesta, "Reputación de Compuventas")
         self.assertContains(respuesta, "Buena")
+
+
+class PruebasDeEnlacesDeRegistro(TestCase):
+    """El superadmin genera un enlace con el RUC y el primero que lo usa es el admin."""
+
+    def setUp(self):
+        self.dueno = get_user_model().objects.create_superuser(
+            "dueno-enlaces", "dueno@example.com", "clave-de-pruebas"
+        )
+        self.client.force_login(self.dueno)
+        self.ruc = "0703886697001"
+
+    def _generar(self, ruc=None):
+        return self.client.post(
+            reverse("multitienda:invitacion_nueva"), {"ruc": ruc or self.ruc}
+        )
+
+    def _datos_registro(self, **extra):
+        datos = {
+            "ruc": self.ruc,
+            "nombre": "Compuventas",
+            "slug": "compuventas",
+            "descripcion": "Equipos de cómputo",
+            "color_primario": "#1570ef",
+            "username": "admin_compuventas",
+            "first_name": "Ana",
+            "last_name": "Torres",
+            "email": "ana@example.com",
+            "clave": "Clave-Segura-2026!",
+            "clave2": "Clave-Segura-2026!",
+        }
+        datos.update(extra)
+        return datos
+
+    def test_el_superadmin_genera_un_enlace_unico_atado_al_ruc(self):
+        from .models import InvitacionTienda
+        from .servicios import generar_invitacion
+
+        self._generar()
+        invitacion = InvitacionTienda.objects.get(ruc=self.ruc)
+        self.assertEqual(invitacion.estado, InvitacionTienda.Estado.PENDIENTE)
+        self.assertTrue(invitacion.token)
+        self.assertEqual(invitacion.url_registro, f"/registro/{invitacion.token}/")
+        # Volver a pedirlo para el mismo RUC devuelve el mismo enlace.
+        self.assertEqual(generar_invitacion(self.ruc, self.dueno).pk, invitacion.pk)
+
+        self.client.logout()
+        pagina = self.client.get(invitacion.url_registro)
+        self.assertEqual(pagina.status_code, 200)
+        self.assertContains(pagina, self.ruc)
+
+    def test_el_enlace_registra_la_tienda_y_su_primer_usuario_administrador(self):
+        from .models import InvitacionTienda
+
+        self._generar()
+        invitacion = InvitacionTienda.objects.get(ruc=self.ruc)
+        self.client.logout()
+        respuesta = self.client.post(
+            invitacion.url_registro, self._datos_registro()
+        )
+        tienda = Tienda.objects.get(ruc=self.ruc)
+        self.assertRedirects(
+            respuesta, reverse("multitienda:mi_tienda"), fetch_redirect_response=False
+        )
+        self.assertEqual(tienda.nombre, "Compuventas")
+        self.assertEqual(tienda.slug, "compuventas")
+        admin = get_user_model().objects.get(username="admin_compuventas")
+        self.assertEqual(tienda.administrador, admin)
+        self.assertFalse(admin.is_superuser)
+        self.assertFalse(admin.is_staff)
+        self.assertTrue(admin.is_active)
+        self.assertTrue(
+            MiembroTienda.objects.filter(
+                tienda=tienda, usuario=admin, rol=MiembroTienda.Rol.ADMINISTRADOR
+            ).exists()
+        )
+        self.assertTrue(admin.roles.filter(nombre="Administrador de tienda").exists())
+
+        # El enlace es de un solo uso: ya no vuelve a abrir el formulario.
+        # (Con la sesión recién iniciada, la ruta pública sigue respondiendo 410.)
+        self.assertEqual(self.client.get(invitacion.url_registro).status_code, 410)
+        invitacion.refresh_from_db()
+        self.assertEqual(invitacion.estado, InvitacionTienda.Estado.USADO)
+        self.assertEqual(invitacion.usuario, admin)
+        self.assertEqual(invitacion.tienda, tienda)
+
+    def test_el_administrador_de_tienda_no_controla_las_metricas_ni_crea_tiendas(self):
+        from personalize_options.models import Permiso
+
+        self._generar()
+        from .models import InvitacionTienda
+
+        invitacion = InvitacionTienda.objects.get(ruc=self.ruc)
+        self.client.logout()
+        self.client.post(invitacion.url_registro, self._datos_registro())
+        admin = get_user_model().objects.get(username="admin_compuventas")
+        rol = admin.roles.get(nombre="Administrador de tienda")
+
+        self.assertTrue(
+            Permiso.objects.filter(rol=rol, opcion="facturar", nivel="escritura").exists()
+        )
+        self.assertTrue(
+            Permiso.objects.filter(rol=rol, opcion="contabilidad", nivel="escritura").exists()
+        )
+        self.assertFalse(
+            Permiso.objects.filter(rol=rol, opcion="control_monetario").exists()
+        )
+        self.assertFalse(Permiso.objects.filter(rol=rol, opcion="tiendas").exists())
+
+        self.client.force_login(admin)
+        self.assertEqual(
+            self.client.get(reverse("multitienda:control")).status_code, 403
+        )
+        self.assertEqual(
+            self.client.get(reverse("multitienda:tiendas")).status_code, 403
+        )
+        self.assertEqual(
+            self.client.get(reverse("multitienda:tienda_nueva")).status_code, 403
+        )
+        self.assertEqual(
+            self.client.get(reverse("multitienda:mi_tienda")).status_code, 200
+        )
+
+    def test_el_enlace_rechaza_un_ruc_distinto_al_generado(self):
+        from .models import InvitacionTienda
+
+        self._generar()
+        invitacion = InvitacionTienda.objects.get(ruc=self.ruc)
+        self.client.logout()
+        respuesta = self.client.post(
+            invitacion.url_registro,
+            self._datos_registro(ruc="1710034065001"),
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertFalse(Tienda.objects.filter(ruc="1710034065001").exists())
+        invitacion.refresh_from_db()
+        self.assertEqual(invitacion.estado, InvitacionTienda.Estado.PENDIENTE)
+
+    def test_un_ruc_solo_puede_tener_una_tienda(self):
+        from django.core.exceptions import ValidationError
+
+        from .models import InvitacionTienda
+        from .servicios import generar_invitacion
+
+        self._generar()
+        invitacion = InvitacionTienda.objects.get(ruc=self.ruc)
+        self.client.logout()
+        self.client.post(invitacion.url_registro, self._datos_registro())
+        with self.assertRaises(ValidationError):
+            generar_invitacion(self.ruc, self.dueno)
+
+    def test_revocar_el_enlace_lo_deja_sin_efecto(self):
+        from .models import InvitacionTienda
+        from .servicios import revocar_invitacion
+
+        self._generar()
+        invitacion = InvitacionTienda.objects.get(ruc=self.ruc)
+        revocar_invitacion(invitacion)
+        self.client.logout()
+        self.assertIn(self.client.get(invitacion.url_registro).status_code, (404, 410))
+        self.client.force_login(self.dueno)
+        respuesta = self.client.post(
+            reverse("multitienda:invitacion_revocar", args=[invitacion.pk])
+        )
+        self.assertRedirects(respuesta, reverse("multitienda:tiendas"))
+
+    def test_el_administrador_configura_los_datos_de_su_tienda(self):
+        from .models import InvitacionTienda
+
+        self._generar()
+        invitacion = InvitacionTienda.objects.get(ruc=self.ruc)
+        self.client.logout()
+        self.client.post(invitacion.url_registro, self._datos_registro())
+        admin = get_user_model().objects.get(username="admin_compuventas")
+        self.client.force_login(admin)
+        pagina = self.client.get(reverse("multitienda:mi_tienda_config"))
+        self.assertEqual(pagina.status_code, 200)
+        respuesta = self.client.post(
+            reverse("multitienda:mi_tienda_config"),
+            {
+                "nombre": "Compuventas Ecuador",
+                "descripcion": "Tecnología",
+                "color_primario": "#ff5500",
+            },
+        )
+        self.assertRedirects(respuesta, reverse("multitienda:mi_tienda"))
+        tienda = Tienda.objects.get(ruc=self.ruc)
+        self.assertEqual(tienda.nombre, "Compuventas Ecuador")
+        self.assertEqual(tienda.color_primario, "#ff5500")

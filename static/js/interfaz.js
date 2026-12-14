@@ -379,3 +379,23 @@
     });
   });
 })();
+
+
+/* Copiar el enlace de registro de una tienda. */
+document.querySelectorAll("[data-copiar]").forEach(function (boton) {
+  boton.addEventListener("click", function () {
+    var campo = document.querySelector(boton.dataset.copiar);
+    if (!campo) {
+      return;
+    }
+    campo.select();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(campo.value);
+    } else {
+      document.execCommand("copy");
+    }
+    var texto = boton.title;
+    boton.title = "Enlace copiado";
+    setTimeout(function () { boton.title = texto; }, 1500);
+  });
+});

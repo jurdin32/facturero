@@ -33,6 +33,9 @@ urlpatterns += [
 ]
 
 urlpatterns += [
+    # Registro público de una tienda desde el enlace único por RUC.
+    path("registro/", include("multitienda.urls_publico")),
+
     # La aplicación, detrás de /panel_usuario/, va antes que la vitrina: si no, una tienda
     # cuyo slug fuera «panel_usuario» o cualquier prefijo de la app la taparía.
     path("panel_usuario/", include("facturero.urls_privado")),

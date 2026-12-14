@@ -5,9 +5,13 @@
   <div>
     <p class="migas">Administración de tienda</p>
     <h1 class="titulo">{{ tienda.nombre }}</h1>
-    <p class="subtitulo">Su tienda pública: <a class="enlace" href="{{ tienda.url_publica }}" target="_blank" rel="noopener">{{ request.get_host }}{{ tienda.url_publica }}</a></p>
+    <p class="subtitulo">
+      RUC {{ tienda.ruc|default:"—" }} · Su tienda pública:
+      <a class="enlace" href="{{ tienda.url_publica }}" target="_blank" rel="noopener">{{ request.get_host }}{{ tienda.url_publica }}</a>
+    </p>
   </div>
   <div class="titulo-acciones">
+    <a class="button small" href="{% url 'multitienda:mi_tienda_config' %}"><span class="mif-cog"></span> Configurar tienda</a>
     <a class="button primary small" href="{% url 'multitienda:usuario_tienda_nuevo' %}"><span class="mif-plus"></span> Nuevo usuario</a>
     <a class="button small" href="{% url 'multitienda:usuarios_tienda' %}"><span class="mif-person"></span> Usuarios</a>
     <a class="button small outline" href="{% url 'multitienda:movimientos_tienda' %}"><span class="mif-money"></span> Movimientos</a>
@@ -19,7 +23,7 @@
 <div class="reporte-metricas">
   <div class="metrica"><span class="metrica-etiqueta">Ventas del período</span><span class="metrica-valor">$ {{ resumen.ventas|floatformat:2 }}</span></div>
   <div class="metrica"><span class="metrica-etiqueta">Neto</span><span class="metrica-valor">$ {{ resumen.neto|floatformat:2 }}</span></div>
-  <div class="metrica"><span class="metrica-etiqueta">Ganancia de la plataforma</span><span class="metrica-valor">$ {{ resumen.ganancia|floatformat:2 }}</span></div>
+  <div class="metrica"><span class="metrica-etiqueta">Movimientos</span><span class="metrica-valor">{{ resumen.cuantos }}</span></div>
   <div class="metrica"><span class="metrica-etiqueta">Usuarios activos</span><span class="metrica-valor">{{ usuarios_cantidad }}</span></div>
 </div>
 

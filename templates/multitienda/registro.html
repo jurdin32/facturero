@@ -1,0 +1,83 @@
+{% load static marca %}<!DOCTYPE html>
+<html lang="es-ec">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Registro de tienda</title>
+  <link rel="stylesheet" href="{% static 'css/interfaz.css' %}?v={{ sello_estatico }}">
+  {% imagen_marca "icono" "logo" as favicon %}{% if favicon %}<link rel="icon" href="{{ favicon }}">{% endif %}
+</head>
+<body class="cuerpo-registro">
+<main class="registro">
+  <header class="registro-cabecera">
+    {% imagen_marca "logo-ancho" "logo" as logo %}
+    {% if logo %}<img class="registro-logo" src="{{ logo }}" alt="Facturación electrónica">{% endif %}
+    <p class="registro-eyebrow">Registro de tienda</p>
+    <h1 class="registro-titulo">Cree su tienda y su usuario administrador</h1>
+    {% if disponible %}
+      <p class="registro-nota">
+        Enlace verificado para el RUC <strong class="cifra">{{ invitacion.ruc }}</strong>.
+        La primera cuenta que cree será la administradora de su tienda.
+      </p>
+    {% endif %}
+  </header>
+
+  {% if not disponible %}
+    <div class="aviso aviso-warning">
+      {% if invitacion.estado == "usado" %}
+        Este enlace de registro ya fue utilizado. Si es su tienda, inicie sesión con el usuario que creó.
+      {% else %}
+        Este enlace de registro fue revocado o ya no está disponible. Pídale uno nuevo al administrador de la plataforma.
+      {% endif %}
+    </div>
+    <p class="registro-acciones">
+      <a class="button primary" href="{% url 'entrar' %}">Ir a iniciar sesión</a>
+      <a class="button" href="{% url 'tienda:portada' %}">Ir a la tienda</a>
+    </p>
+  {% else %}
+    {% if formulario.non_field_errors %}
+      <div class="aviso aviso-error">{{ formulario.non_field_errors }}</div>
+    {% endif %}
+    <form method="post" class="registro-form" novalidate>
+      {% csrf_token %}
+      <h2 class="registro-subtitulo">Datos de la tienda</h2>
+      <div class="registro-rejilla">
+        {% for campo in formulario %}
+          {% if campo.name in "ruc nombre slug descripcion color_primario" %}
+            <div class="registro-campo{% if campo.errors %} registro-campo-error{% endif %}">
+              <label class="etiqueta" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+              {{ campo }}
+              {% if campo.help_text %}<p class="ayuda">{{ campo.help_text }}</p>{% endif %}
+              {% for error in campo.errors %}<p class="error-campo">{{ error }}</p>{% endfor %}
+            </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+      <h2 class="registro-subtitulo">Primer usuario administrador</h2>
+      <div class="registro-rejilla">
+        {% for campo in formulario %}
+          {% if campo.name in "username first_name last_name email clave clave2" %}
+            <div class="registro-campo{% if campo.errors %} registro-campo-error{% endif %}">
+              <label class="etiqueta" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+              {{ campo }}
+              {% if campo.help_text %}<p class="ayuda">{{ campo.help_text }}</p>{% endif %}
+              {% for error in campo.errors %}<p class="error-campo">{{ error }}</p>{% endfor %}
+            </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+      <div class="registro-acciones">
+        <button type="submit" class="button primary large">
+          <span class="mif-checkmark" aria-hidden="true"></span> Registrar mi tienda
+        </button>
+        <a class="enlace" href="{% url 'entrar' %}">Ya tengo una cuenta</a>
+      </div>
+    </form>
+  {% endif %}
+</main>
+<p class="entrar-pie">
+  <span>Facturación electrónica del SRI</span>
+  <span>Emitido con factec</span>
+</p>
+</body>
+</html>
