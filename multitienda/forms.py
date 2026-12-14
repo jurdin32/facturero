@@ -175,6 +175,14 @@ class FormularioRegistroTienda(forms.Form):
         widget=SelectorColor(attrs=caja(icono="palette", placeholder="#1570ef")),
         help_text="Elija el color en la muestra o escriba su código #rrggbb.",
     )
+    confirmar_datos = forms.BooleanField(
+        label="Confirmo que los datos del RUC son correctos y deseo activar mi tienda",
+        required=True,
+        widget=forms.CheckboxInput(),
+        error_messages={
+            "required": "Confirme que los datos son correctos para activar su tienda."
+        },
+    )
     username = forms.CharField(
         label="Usuario administrador",
         max_length=150,
@@ -222,6 +230,21 @@ class FormularioRegistroTienda(forms.Form):
         self.fields["ruc"].initial = invitacion.ruc
         self.fields["username"].initial = ""
         self.fields["clave"].help_text = "Al menos 8 caracteres y que no sea una clave común."
+        nombre_sugerido = (getattr(invitacion, "nombre_sugerido", "") or "").strip()
+        if nombre_sugerido:
+            self.fields["nombre"].initial = nombre_sugerido[:120]
+            self.fields["nombre"].help_text = (
+                "Lo cargamos de los datos verificados en el SRI; puede ajustarlo."
+            )
+            from django.utils.text import slugify
+
+            slug_sugerido = slugify(nombre_sugerido)[:60].strip("-")
+            if (
+                slug_sugerido
+                and slug_sugerido not in SLUGS_RESERVADOS
+                and not Tienda.objects.filter(slug=slug_sugerido).exists()
+            ):
+                self.fields["slug"].initial = slug_sugerido
 
     def clean_ruc(self) -> str:
         ruc = normalizar_ruc(self.cleaned_data.get("ruc"))
@@ -278,7 +301,11 @@ class FormularioRegistroTienda(forms.Form):
     def guardar(self):
         from .servicios import registrar_tienda_desde_invitacion
 
-        datos = dict(self.cleaned_data)
+        datos = {
+            clave: valor
+            for clave, valor in self.cleaned_data.items()
+            if clave != "confirmar_datos"
+        }
         return registrar_tienda_desde_invitacion(self.invitacion, datos)
 
 

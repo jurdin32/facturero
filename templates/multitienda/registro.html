@@ -13,12 +13,19 @@
     {% imagen_marca "logo-ancho" "logo" as logo %}
     {% if logo %}<img class="registro-logo" src="{{ logo }}" alt="Facturación electrónica">{% endif %}
     <p class="registro-eyebrow">Registro de tienda</p>
-    <h1 class="registro-titulo">Cree su tienda y su usuario administrador</h1>
     {% if disponible %}
+      <h1 class="registro-titulo">¡Bienvenido! Su tienda está a un paso de abrir</h1>
       <p class="registro-nota">
-        Enlace verificado para el RUC <strong class="cifra">{{ invitacion.ruc }}</strong>.
-        La primera cuenta que cree será la administradora de su tienda.
+        {% if invitacion.tiene_datos_sri %}
+          Ya verificamos su RUC <strong class="cifra">{{ invitacion.ruc }}</strong> en el SRI.
+          Revise los datos, confírmelos y cree su usuario administrador para activar su tienda.
+        {% else %}
+          Enlace verificado para el RUC <strong class="cifra">{{ invitacion.ruc }}</strong>.
+          La primera cuenta que cree será la administradora de su tienda.
+        {% endif %}
       </p>
+    {% else %}
+      <h1 class="registro-titulo">Registro de tienda</h1>
     {% endif %}
   </header>
 
@@ -35,6 +42,52 @@
       <a class="button" href="{% url 'tienda:portada' %}">Ir a la tienda</a>
     </p>
   {% else %}
+    {% if invitacion.tiene_datos_sri %}
+      <section class="registro-verificado">
+        <div class="registro-verificado-cabecera">
+          <div>
+            <h2 class="registro-subtitulo">Datos verificados en el SRI</h2>
+            <p class="ayuda">Estos datos ya están cargados desde el catastro del SRI. Solo revíselos y confirme que son correctos.</p>
+          </div>
+          <span class="chip small success soft"><span class="label"><span class="mif-checkmark"></span> {{ invitacion.estado_ruc|default:"Verificado" }}</span></span>
+        </div>
+        <div class="registro-datos">
+          <div class="registro-dato">
+            <span class="etiqueta">RUC</span>
+            <strong class="cifra">{{ invitacion.ruc }}</strong>
+          </div>
+          <div class="registro-dato">
+            <span class="etiqueta">Razón social</span>
+            <strong>{{ invitacion.razon_social|default:"—" }}</strong>
+          </div>
+          <div class="registro-dato">
+            <span class="etiqueta">Nombre comercial</span>
+            <span>{{ invitacion.nombre_comercial|default:"—" }}</span>
+          </div>
+          <div class="registro-dato">
+            <span class="etiqueta">Dirección de la matriz</span>
+            <span>{{ invitacion.dir_matriz|default:"—" }}</span>
+          </div>
+          <div class="registro-dato">
+            <span class="etiqueta">Estado en el SRI</span>
+            <span><strong>{{ invitacion.estado_ruc|default:"—" }}</strong></span>
+          </div>
+          <div class="registro-dato">
+            <span class="etiqueta">Régimen</span>
+            <span>{{ invitacion.regimen|default:"—" }}</span>
+          </div>
+          <div class="registro-dato">
+            <span class="etiqueta">Categoría</span>
+            <span>{{ invitacion.categoria|default:"—" }}</span>
+          </div>
+          <div class="registro-dato">
+            <span class="etiqueta">Obligado a llevar contabilidad</span>
+            <span>{% if invitacion.obligado_contabilidad %}Sí{% else %}No{% endif %}</span>
+          </div>
+        </div>
+      </section>
+    {% endif %}
+
     {% if formulario.non_field_errors %}
       <div class="aviso aviso-error">{{ formulario.non_field_errors }}</div>
     {% endif %}
@@ -54,6 +107,7 @@
         {% endfor %}
       </div>
       <h2 class="registro-subtitulo">Primer usuario administrador</h2>
+      <p class="ayuda">Esta cuenta administrará su tienda y podrá crear los usuarios de su equipo.</p>
       <div class="registro-rejilla">
         {% for campo in formulario %}
           {% if campo.name in "username first_name last_name email clave clave2" %}
@@ -66,9 +120,16 @@
           {% endif %}
         {% endfor %}
       </div>
+      <div class="registro-confirmacion{% if formulario.confirmar_datos.errors %} registro-campo-error{% endif %}">
+        <label for="{{ formulario.confirmar_datos.id_for_label }}" class="registro-confirmacion-etiqueta">
+          {{ formulario.confirmar_datos }}
+          <span>{{ formulario.confirmar_datos.label }}</span>
+        </label>
+        {% for error in formulario.confirmar_datos.errors %}<p class="error-campo">{{ error }}</p>{% endfor %}
+      </div>
       <div class="registro-acciones">
         <button type="submit" class="button primary large">
-          <span class="mif-checkmark" aria-hidden="true"></span> Registrar mi tienda
+          <span class="mif-checkmark" aria-hidden="true"></span> Activar mi tienda
         </button>
         <a class="enlace" href="{% url 'entrar' %}">Ya tengo una cuenta</a>
       </div>

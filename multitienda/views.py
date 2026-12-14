@@ -569,7 +569,7 @@ def invitacion_nueva(request: HttpRequest) -> HttpResponse:
                 resultado, problema = verificar_ruc_en_sri(ruc)
                 if not problema and accion == "generar":
                     try:
-                        generar_invitacion(ruc, request.user)
+                        generar_invitacion(ruc, request.user, resultado=resultado)
                     except Exception as error:  # noqa: BLE001 - se le enseña el motivo al dueño
                         problema = str(error)
                     else:
@@ -652,10 +652,15 @@ def registro_tienda(request: HttpRequest, token: Any) -> HttpResponse:
                 usuario,
                 backend="django.contrib.auth.backends.ModelBackend",
             )
+            saludo = (
+                f"¡Bienvenido, {usuario.first_name.strip()}!"
+                if (usuario.first_name or "").strip()
+                else "¡Bienvenido!"
+            )
             messages.success(
                 request,
-                f"¡Bienvenido! «{tienda.nombre}» quedó registrada y su usuario es el "
-                "administrador de la tienda.",
+                f"{saludo} «{tienda.nombre}» quedó activada con su usuario administrador. "
+                "Ya puede configurar su tienda, invitar a su equipo y empezar a vender.",
             )
             return redirect("multitienda:mi_tienda")
         messages.error(request, "Revise lo que está marcado en rojo.")

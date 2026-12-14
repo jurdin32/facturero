@@ -285,7 +285,8 @@ SECCIONES: tuple[dict[str, Any], ...] = (
             "el RUC del vendedor. Antes de crearlo se consulta el SRI y se muestran sus "
             "datos: solo se permite si el RUC está activo y no cerrado. El enlace es único "
             "y exclusivo para ese RUC.",
-            "El vendedor abre el enlace, configura su tienda y crea su primer usuario: queda "
+            "El vendedor abre el enlace: ve los datos verificados en el SRI ya cargados, "
+            "los confirma, completa su cuenta de administrador y activa su tienda. Queda "
             "como administrador de su tienda, no como superusuario de la plataforma.",
             "En el detalle de la tienda fije su porcentaje de ganancia o deje vacío para "
             "usar el porcentaje general del panel de control.",

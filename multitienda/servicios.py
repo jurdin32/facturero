@@ -548,18 +548,55 @@ def verificar_ruc_en_sri(ruc: Any) -> Tuple[Any, str]:
     return resultado, ""
 
 
-def generar_invitacion(ruc: Any, usuario: Any = None) -> InvitacionTienda:
-    """Genera (o devuelve) el enlace único de registro para ese RUC."""
+def _campos_sri(resultado: Any) -> dict[str, Any]:
+    """Los datos del catastro que se trasladan al enlace y a su registro."""
+    if resultado is None or not getattr(resultado, "encontrado", False):
+        return {}
+    datos = resultado.datos
+    return {
+        "razon_social": (getattr(datos, "razon_social", "") or "").strip(),
+        "nombre_comercial": (getattr(datos, "nombre_comercial", "") or "").strip(),
+        "dir_matriz": (getattr(datos, "dir_matriz", "") or "").strip(),
+        "estado_ruc": (getattr(datos, "estado", "") or "").strip(),
+        "regimen": (getattr(datos, "regimen", "") or "").strip(),
+        "categoria": (getattr(datos, "categoria", "") or "").strip(),
+        "tipo_contribuyente": (getattr(datos, "tipo_contribuyente", "") or "").strip(),
+        "actividad_economica": (getattr(datos, "actividad_economica", "") or "").strip(),
+        "fecha_inicio_actividades": (
+            getattr(datos, "fecha_inicio_actividades", "") or ""
+        ).strip(),
+        "obligado_contabilidad": bool(
+            getattr(datos, "obligado_contabilidad", False)
+        ),
+        "verificado_en": timezone.now(),
+    }
+
+
+def generar_invitacion(
+    ruc: Any, usuario: Any = None, resultado: Any = None
+) -> InvitacionTienda:
+    """Genera (o devuelve) el enlace único de registro para ese RUC.
+
+    Si se pasa el resultado de la verificación del SRI, sus datos quedan
+    guardados en el enlace para que el registro público los muestre y el
+    vendedor solo tenga que confirmarlos.
+    """
     from django.core.exceptions import ValidationError
 
     ruc_limpio = validar_ruc(ruc)
     if Tienda.objects.filter(ruc=ruc_limpio).exists():
         raise ValidationError("Ya hay una tienda registrada con ese RUC.")
 
+    datos_sri = _campos_sri(resultado)
+
     pendiente = InvitacionTienda.objects.filter(
         ruc=ruc_limpio, estado=InvitacionTienda.Estado.PENDIENTE
     ).first()
     if pendiente is not None:
+        if datos_sri:
+            for campo, valor in datos_sri.items():
+                setattr(pendiente, campo, valor)
+            pendiente.save(update_fields=list(datos_sri))
         return pendiente
 
     revocada = (
@@ -576,12 +613,17 @@ def generar_invitacion(ruc: Any, usuario: Any = None) -> InvitacionTienda:
         revocada.estado = InvitacionTienda.Estado.PENDIENTE
         revocada.creada_por = usuario if getattr(usuario, "pk", None) else None
         revocada.usada = None
-        revocada.save(update_fields=["token", "estado", "creada_por", "usada"])
+        for campo, valor in datos_sri.items():
+            setattr(revocada, campo, valor)
+        revocada.save(
+            update_fields=["token", "estado", "creada_por", "usada", *datos_sri]
+        )
         return revocada
 
     return InvitacionTienda.objects.create(
         ruc=ruc_limpio,
         creada_por=usuario if getattr(usuario, "pk", None) else None,
+        **datos_sri,
     )
 
 

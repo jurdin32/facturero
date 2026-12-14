@@ -6098,6 +6098,27 @@ body.densidad-compacta .table td { padding-top: 6px; padding-bottom: 6px; }
 .registro-campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .registro-campo input, .registro-campo select, .registro-campo textarea { width: 100%; }
 .registro-campo-error input { border-color: var(--rojo); }
+.registro-verificado {
+  margin: 0 0 var(--e5);
+  padding: var(--e4);
+  border: 1px solid color-mix(in srgb, var(--marca) 28%, var(--linea));
+  border-radius: var(--radio-m);
+  background: var(--marca-tinte);
+}
+.registro-verificado-cabecera { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--e3); margin-bottom: var(--e3); }
+.registro-verificado-cabecera .registro-subtitulo { margin-top: 0; padding-top: 0; border-top: 0; }
+.registro-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--e3) var(--e4); }
+.registro-dato { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.registro-dato .etiqueta { color: var(--tinta-3); font-size: var(--texto-xs); }
+.registro-confirmacion {
+  margin-top: var(--e5);
+  padding: var(--e3) var(--e4);
+  border: 1px solid color-mix(in srgb, var(--marca) 28%, var(--linea));
+  border-radius: var(--radio-m);
+  background: var(--hoja);
+}
+.registro-confirmacion-etiqueta { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-weight: 600; color: var(--tinta); }
+.registro-confirmacion-etiqueta input[type="checkbox"] { width: 18px; height: 18px; margin: 2px 0 0; flex: 0 0 auto; accent-color: var(--marca); }
 .registro-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3); margin-top: var(--e5); }
 @media (max-width: 640px) {
   .cuerpo-registro { padding: var(--e3); }

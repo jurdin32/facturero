@@ -371,6 +371,21 @@ class InvitacionTienda(models.Model):
         "token", default=uuid.uuid4, unique=True, editable=False, db_index=True
     )
     ruc = models.CharField("RUC", max_length=13, db_index=True)
+    razon_social = models.CharField("razón social", max_length=300, blank=True)
+    nombre_comercial = models.CharField("nombre comercial", max_length=300, blank=True)
+    dir_matriz = models.CharField("dirección de la matriz", max_length=300, blank=True)
+    estado_ruc = models.CharField("estado del RUC en el SRI", max_length=60, blank=True)
+    regimen = models.CharField("régimen", max_length=60, blank=True)
+    categoria = models.CharField("categoría", max_length=60, blank=True)
+    tipo_contribuyente = models.CharField("tipo de contribuyente", max_length=80, blank=True)
+    actividad_economica = models.CharField("actividad económica", max_length=300, blank=True)
+    fecha_inicio_actividades = models.CharField(
+        "inicio de actividades", max_length=20, blank=True
+    )
+    obligado_contabilidad = models.BooleanField(
+        "obligado a llevar contabilidad", default=False
+    )
+    verificado_en = models.DateTimeField("verificado en el SRI", null=True, blank=True)
     estado = models.CharField(
         "estado", max_length=12, choices=Estado.choices, default=Estado.PENDIENTE
     )
@@ -415,6 +430,15 @@ class InvitacionTienda(models.Model):
 
     def __str__(self) -> str:
         return f"Registro de tienda RUC {self.ruc} · {self.get_estado_display()}"
+
+    @property
+    def nombre_sugerido(self) -> str:
+        """El nombre de la tienda que se propone al vendedor, sacado del SRI."""
+        return (self.nombre_comercial or self.razon_social or "").strip()
+
+    @property
+    def tiene_datos_sri(self) -> bool:
+        return bool(self.razon_social or self.nombre_comercial or self.dir_matriz)
 
     @property
     def url_registro(self) -> str:

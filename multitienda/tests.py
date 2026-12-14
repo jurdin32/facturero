@@ -461,6 +461,7 @@ class PruebasDeEnlacesDeRegistro(TestCase):
             "email": "ana@example.com",
             "clave": "Clave-Segura-2026!",
             "clave2": "Clave-Segura-2026!",
+            "confirmar_datos": "on",
         }
         datos.update(extra)
         return datos
@@ -810,11 +811,13 @@ class PruebasDeEnlacesDeRegistro(TestCase):
                 {"ruc": self.ruc, "accion": "generar"},
             )
         self.assertRedirects(respuesta, reverse("multitienda:tiendas"))
-        self.assertTrue(
-            InvitacionTienda.objects.filter(
-                ruc=self.ruc, estado=InvitacionTienda.Estado.PENDIENTE
-            ).exists()
+        invitacion = InvitacionTienda.objects.get(
+            ruc=self.ruc, estado=InvitacionTienda.Estado.PENDIENTE
         )
+        self.assertEqual(invitacion.razon_social, "COMPUVENTAS S.A.")
+        self.assertEqual(invitacion.nombre_comercial, "DIZOF")
+        self.assertEqual(invitacion.dir_matriz, "PANAMERICANA Y CARCHI")
+        self.assertEqual(invitacion.estado_ruc, "ACTIVO")
 
     def test_no_genera_enlace_si_el_ruc_no_esta_activo(self):
         from .models import InvitacionTienda
@@ -899,3 +902,51 @@ class PruebasDeEnlacesDeRegistro(TestCase):
             resultado, problema = verificar_ruc_en_sri(self.ruc)
         self.assertIsNone(resultado)
         self.assertIn("no devolvió datos", problema)
+
+    def test_el_enlace_muestra_los_datos_verificados_y_precarga_la_tienda(self):
+        from .models import InvitacionTienda
+
+        self._generar()
+        invitacion = InvitacionTienda.objects.get(ruc=self.ruc)
+        self.client.logout()
+        pagina = self.client.get(invitacion.url_registro)
+        self.assertEqual(pagina.status_code, 200)
+        self.assertContains(pagina, "Datos verificados en el SRI")
+        self.assertContains(pagina, "COMPUVENTAS S.A.")
+        self.assertContains(pagina, "DIZOF")
+        self.assertContains(pagina, "PANAMERICANA Y CARCHI")
+        self.assertContains(pagina, "ACTIVO")
+        self.assertContains(pagina, "¡Bienvenido! Su tienda está a un paso de abrir")
+        formulario = pagina.context["formulario"]
+        self.assertEqual(formulario["nombre"].value(), "DIZOF")
+        self.assertEqual(formulario["slug"].value(), "dizof")
+        self.assertIn("confirmar_datos", formulario.fields)
+
+    def test_no_registra_sin_confirmar_los_datos(self):
+        from .models import InvitacionTienda
+
+        self._generar()
+        invitacion = InvitacionTienda.objects.get(ruc=self.ruc)
+        self.client.logout()
+        datos = self._datos_registro()
+        datos.pop("confirmar_datos")
+        respuesta = self.client.post(invitacion.url_registro, datos)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Confirme que los datos son correctos")
+        self.assertFalse(Tienda.objects.filter(ruc=self.ruc).exists())
+        invitacion.refresh_from_db()
+        self.assertEqual(invitacion.estado, InvitacionTienda.Estado.PENDIENTE)
+
+    def test_al_activar_la_tienda_muestra_un_mensaje_de_bienvenida(self):
+        from .models import InvitacionTienda
+
+        self._generar()
+        invitacion = InvitacionTienda.objects.get(ruc=self.ruc)
+        self.client.logout()
+        respuesta = self.client.post(
+            invitacion.url_registro, self._datos_registro(), follow=True
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "¡Bienvenido, Ana!")
+        self.assertContains(respuesta, "quedó activada con su usuario administrador")
+        self.assertContains(respuesta, "empezar a vender")
