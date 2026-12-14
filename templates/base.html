@@ -70,7 +70,8 @@
               <span class="mif-chevron-down cuenta-menu-flecha" aria-hidden="true"></span>
             </summary>
             <div class="cuenta-menu-panel">
-              <a class="cuenta-menu-opcion" href="{% url 'cambiar_clave' %}">
+              <a class="cuenta-menu-opcion" href="{% url 'cambiar_clave' %}"
+                 data-abrir-modal="modal-cambiar-clave">
                 <span class="mif-key" aria-hidden="true"></span> Cambiar clave
               </a>
               <form method="post" action="{% url 'bloquear' %}">{% csrf_token %}
@@ -148,6 +149,54 @@
   </div>
   {% include "menu.html" %}
 </aside>
+
+{% if request.user.is_authenticated %}
+  <div class="modal-caja" id="modal-cambiar-clave" hidden>
+    <div class="modal-caja-panel" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-clave">
+      <header class="modal-caja-cabecera">
+        <h2 class="modal-caja-titulo" id="titulo-modal-clave">
+          <span class="mif-key" aria-hidden="true"></span> Cambiar mi clave
+        </h2>
+        <button type="button" class="modal-caja-cerrar" data-cerrar-modal aria-label="Cerrar la ventana">
+          <span class="mif-cancel" aria-hidden="true"></span>
+        </button>
+      </header>
+      <form method="post" action="{% url 'cambiar_clave' %}" class="modal-caja-formulario" novalidate
+            data-formulario-clave>
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <div class="modal-caja-cuerpo">
+          <p class="ayuda" data-error-clave hidden></p>
+          <div class="campo-caja">
+            <label class="etiqueta" for="modal-clave-actual">Clave actual</label>
+            <input class="campo" type="password" name="old_password" id="modal-clave-actual"
+                   autocomplete="current-password" required>
+            <p class="error-campo" data-error-campo="old_password" hidden></p>
+          </div>
+          <div class="campo-caja">
+            <label class="etiqueta" for="modal-clave-nueva">Clave nueva</label>
+            <input class="campo" type="password" name="new_password1" id="modal-clave-nueva"
+                   autocomplete="new-password" required>
+            <p class="ayuda">Al menos 8 caracteres y que no sea una clave común.</p>
+            <p class="error-campo" data-error-campo="new_password1" hidden></p>
+          </div>
+          <div class="campo-caja">
+            <label class="etiqueta" for="modal-clave-repetir">Repita la clave nueva</label>
+            <input class="campo" type="password" name="new_password2" id="modal-clave-repetir"
+                   autocomplete="new-password" required>
+            <p class="error-campo" data-error-campo="new_password2" hidden></p>
+          </div>
+        </div>
+        <footer class="modal-caja-pie">
+          <button type="button" class="button dark outline" data-cerrar-modal>Cancelar</button>
+          <button type="submit" class="button primary">
+            <span class="mif-checkmark" aria-hidden="true"></span> Guardar la nueva clave
+          </button>
+        </footer>
+      </form>
+    </div>
+  </div>
+{% endif %}
 
 <script>
   // Metro cambia setTimeout/setInterval por un worker; eso retrasa aperturas y

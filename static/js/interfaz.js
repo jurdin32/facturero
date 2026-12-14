@@ -462,3 +462,90 @@ document.querySelectorAll("[data-copiar]").forEach(function (boton) {
     setTimeout(function () { boton.title = texto; }, 1500);
   });
 });
+
+/* Cambiar la clave desde la ventana del menú de usuario, sin salir de la página. */
+(function () {
+  "use strict";
+
+  var formulario = document.querySelector("[data-formulario-clave]");
+  if (!formulario) {
+    return;
+  }
+
+  function limpiarErrores() {
+    formulario.querySelectorAll("[data-error-campo]").forEach(function (aviso) {
+      aviso.textContent = "";
+      aviso.hidden = true;
+    });
+    var general = formulario.querySelector("[data-error-clave]");
+    if (general) {
+      general.textContent = "";
+      general.hidden = true;
+    }
+  }
+
+  function mostrarError(campo, mensaje) {
+    if (campo === "__all__" || campo === "non_field_errors") {
+      var general = formulario.querySelector("[data-error-clave]");
+      if (general) {
+        general.textContent = mensaje;
+        general.hidden = false;
+      }
+      return;
+    }
+    var aviso = formulario.querySelector('[data-error-campo="' + campo + '"]');
+    if (aviso) {
+      aviso.textContent = mensaje;
+      aviso.hidden = false;
+    }
+  }
+
+  document.addEventListener("click", function (evento) {
+    if (evento.target.closest('[data-abrir-modal="modal-cambiar-clave"]')) {
+      limpiarErrores();
+    }
+  });
+
+  formulario.addEventListener("submit", function (evento) {
+    evento.preventDefault();
+    limpiarErrores();
+    var boton = formulario.querySelector('button[type="submit"]');
+    if (boton) {
+      boton.disabled = true;
+    }
+    fetch(formulario.action, {
+      method: "POST",
+      body: new FormData(formulario),
+      credentials: "same-origin",
+      headers: {
+        "X-Requested-With": "XMLHttpRequest",
+        "Accept": "application/json",
+      },
+    })
+      .then(function (respuesta) {
+        return respuesta.json().then(function (cuerpo) {
+          return { ok: respuesta.ok, cuerpo: cuerpo };
+        });
+      })
+      .then(function (resultado) {
+        if (!resultado.ok) {
+          var errores = resultado.cuerpo.errores || {};
+          Object.keys(errores).forEach(function (campo) {
+            mostrarError(campo, (errores[campo] || [])[0] || "Revise este campo.");
+          });
+          if (!Object.keys(errores).length) {
+            mostrarError("__all__", "No se pudo cambiar la clave. Inténtelo de nuevo.");
+          }
+          if (boton) {
+            boton.disabled = false;
+          }
+          return;
+        }
+        window.location.reload();
+      })
+      .catch(function () {
+        formulario.submit();
+      });
+  });
+})();
+

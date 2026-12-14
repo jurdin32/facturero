@@ -297,9 +297,39 @@ class PruebasDeCambiarClave(TestCase):
         pagina = self.client.get("/panel_usuario/").content.decode()
         self.assertIn('class="cuenta-menu"', pagina)
         self.assertIn("/panel_usuario/cambiar-clave/", pagina)
+        self.assertIn('id="modal-cambiar-clave"', pagina)
+        self.assertIn('data-abrir-modal="modal-cambiar-clave"', pagina)
         self.assertIn('action="/panel_usuario/bloquear/"', pagina)
         self.assertIn('action="/panel_usuario/salir/"', pagina)
         self.assertNotIn('class="menu-sesion', pagina)
+
+    def test_el_modal_cambia_la_clave_y_devuelve_errores_en_json(self) -> None:
+        respuesta = self.client.post(
+            "/panel_usuario/cambiar-clave/",
+            {
+                "old_password": "otra-clave",
+                "new_password1": "Clave-Nueva-2026!",
+                "new_password2": "Clave-Nueva-2026!",
+            },
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertFalse(respuesta.json()["ok"])
+        self.assertIn("old_password", respuesta.json()["errores"])
+
+        respuesta = self.client.post(
+            "/panel_usuario/cambiar-clave/",
+            {
+                "old_password": "Clave-Vieja-2026!",
+                "new_password1": "Clave-Nueva-2026!",
+                "new_password2": "Clave-Nueva-2026!",
+            },
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTrue(respuesta.json()["ok"])
+        self.usuario.refresh_from_db()
+        self.assertTrue(self.usuario.check_password("Clave-Nueva-2026!"))
 
 
 class PruebasDelMenu(TestCase):

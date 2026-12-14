@@ -228,12 +228,28 @@ class VistaEntrar(LoginView):
 
 
 class VistaCambiarClave(PasswordChangeView):
-    """Cada persona cambia su propia clave sin pasar por el administrador."""
+    """Cada persona cambia su propia clave, en modal o en su propia página."""
 
     template_name = "cambiar_clave.html"
     success_url = reverse_lazy("cambiar_clave")
 
+    def _quiere_json(self) -> bool:
+        pedido = self.request.headers.get("x-requested-with", "")
+        acepta = self.request.headers.get("accept", "")
+        return pedido == "XMLHttpRequest" or "application/json" in acepta
+
     def form_valid(self, form: Any) -> HttpResponse:
         respuesta = super().form_valid(form)
         messages.success(self.request, "Su clave quedó actualizada.")
+        if self._quiere_json():
+            return JsonResponse({"ok": True, "siguiente": str(self.success_url)})
         return respuesta
+
+    def form_invalid(self, form: Any) -> HttpResponse:
+        if self._quiere_json():
+            errores = {
+                campo: [error["message"] for error in lista]
+                for campo, lista in form.errors.get_json_data().items()
+            }
+            return JsonResponse({"ok": False, "errores": errores}, status=400)
+        return super().form_invalid(form)
