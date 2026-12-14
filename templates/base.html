@@ -142,7 +142,25 @@
   {% include "menu.html" %}
 </aside>
 
+<script>
+  // Metro cambia setTimeout/setInterval por un worker; eso retrasa aperturas y
+  // cierres de ventanas. Se conservan los temporizadores nativos.
+  window.__temporizadoresNativos = {
+    setTimeout: window.setTimeout,
+    clearTimeout: window.clearTimeout,
+    setInterval: window.setInterval,
+    clearInterval: window.clearInterval
+  };
+</script>
 <script src="{% static 'js/metro/metro.js' %}?v={{ sello_estatico }}"></script>
+<script>
+  if (window.__temporizadoresNativos) {
+    window.setTimeout = window.__temporizadoresNativos.setTimeout;
+    window.clearTimeout = window.__temporizadoresNativos.clearTimeout;
+    window.setInterval = window.__temporizadoresNativos.setInterval;
+    window.clearInterval = window.__temporizadoresNativos.clearInterval;
+  }
+</script>
 <script src="{% static 'js/interfaz.js' %}?v={{ sello_estatico }}"></script>
 <script src="{% static 'js/imprimir.js' %}?v={{ sello_estatico }}"></script>
 <script src="{% static 'js/facturacion.js' %}?v={{ sello_estatico }}"></script>

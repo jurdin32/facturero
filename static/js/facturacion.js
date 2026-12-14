@@ -386,10 +386,17 @@
 
   function cerrarVentanas() {
     Array.prototype.forEach.call(document.querySelectorAll(".ventana-buscador-win"), function (vieja) {
+      if (vieja.__fondo) {
+        vieja.__fondo.remove();
+      }
       var ventana = ventanaAbierta(vieja);
       if (ventana) ventana.close();
       else vieja.remove();
     });
+    document.querySelectorAll(".fondo-buscador").forEach(function (fondo) {
+      fondo.remove();
+    });
+    document.body.classList.remove("con-ventana");
   }
 
   function abrirBuscador(tipo, textoInicial) {
@@ -402,6 +409,11 @@
     var varios = !!ajustes.varios;
     var ancho = Math.min(varios ? 780 : 620, window.innerWidth - 40);
     var alto = Math.min(varios ? 560 : 460, window.innerHeight - 80);
+
+    var fondo = document.createElement("div");
+    fondo.className = "fondo-buscador";
+    document.body.appendChild(fondo);
+    document.body.classList.add("con-ventana");
 
     // Una ventana de Metro: barra de título con su icono y sus botones, que se
     // arrastra y se estira. Dentro va el buscador de la plantilla.
@@ -424,7 +436,15 @@
     });
 
     var caja = document.querySelector(".ventana-buscador-win");
-    if (!caja) return;
+    if (!caja) {
+      fondo.remove();
+      document.body.classList.remove("con-ventana");
+      return;
+    }
+    caja.__fondo = fondo;
+    caja.style.zIndex = "10010";
+    caja.classList.remove("no-visible");
+    centrarVentana(caja);
 
     // El buscador, dentro del componente de Metro si lo envolvió (su div se
     // queda con la clase y el input va dentro).
@@ -464,6 +484,10 @@
       // Lo buscado se queda en la barra de la hoja: así se sigue buscando sin
       // volver a escribirlo.
       if (ajustes.tipo === "producto" && barra) barra.value = texto.value;
+      if (fondo) {
+        fondo.remove();
+      }
+      document.body.classList.remove("con-ventana");
       var ventana = ventanaAbierta(caja);
       if (ventana) ventana.close();
       else caja.remove();
@@ -476,6 +500,19 @@
     document.addEventListener("keydown", alEscape, true);
 
     if (botonCerrar) botonCerrar.addEventListener("click", cerrar);
+
+    var aspa = caja.querySelector(".btn-close");
+    if (aspa) {
+      aspa.addEventListener(
+        "click",
+        function (evento) {
+          evento.preventDefault();
+          evento.stopPropagation();
+          cerrar();
+        },
+        true
+      );
+    }
 
     // ------------------------------------------------------------- lo elegido
 

@@ -4726,7 +4726,6 @@ body.orden-arrastrando .orden-grupo-cabecera { cursor: grabbing; }
   padding: var(--e5) var(--e3);
   overflow-y: auto;
   background: rgba(16, 24, 40, .45);
-  backdrop-filter: blur(1px);
 }
 .modal-caja[hidden] { display: none; }
 
@@ -6144,6 +6143,7 @@ body.densidad-compacta .table td { padding-top: 6px; padding-bottom: 6px; }
 
 /* Los permisos de la aplicación son una lista de casillas, no barras anchas. */
 .campo-caja-ancho { grid-column: 1 / -1; }
+.fondo-buscador { position: fixed; inset: 0; z-index: 10009; background: rgba(16, 24, 40, .45); }
 #id_roles { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 #id_roles > div { min-width: 170px; }
 #id_roles label { display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--tinta); }
@@ -6204,6 +6204,7 @@ body.densidad-compacta .table td { padding-top: 6px; padding-bottom: 6px; }
 .window.ventana-buscador-win,
 .window.ventana-modal-win,
 .window.ventana-codigos {
+  z-index: 10010;
   --window-caption-background: var(--hoja-2);
   --window-caption-color: var(--tinta);
   --window-border-color: var(--linea-2);

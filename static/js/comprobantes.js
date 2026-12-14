@@ -246,6 +246,7 @@
     if (!ventana) return;
     // Encima de la ventana que la abrió: si no, nace detrás y no se ve.
     ventana.style.zIndex = String(zMayor() + 10);
+    ventana.classList.remove("no-visible");
     centrarVentana(ventana);
 
     // Y la que estaba abierta se aparta mientras se rellena esta: dos ventanas
@@ -426,7 +427,7 @@
   // delante de ella y se cierre sin llevársela.
 
   /** La capa que se le da a cada ventana y a su fondo. Empiezan por encima de la barra. */
-  var capa = 1000;
+  var capa = 10000;
   var abiertas = 0;
 
   /** El fondo que tapa la hoja: mientras la ventana está abierta no se toca nada. */
@@ -499,7 +500,7 @@
     cerrarVentanaBusqueda();
     var capa = abrirFondo();
     // Encima de lo que ya está abierto: desde la ventana de una fila también se busca.
-    var encima = Math.max(1000, zMayor());
+    var encima = Math.max(10000, zMayor());
     capa.fondo.style.zIndex = String(encima + 2);
 
     window.Metro.window.create({
@@ -538,6 +539,7 @@
     }
     caja.__fondo = capa.fondo;
     caja.style.zIndex = String(encima + 3);
+    caja.classList.remove("no-visible");
     centrarVentana(caja);
 
     var cerrar = caja.querySelector("[data-cerrar]");
@@ -562,7 +564,7 @@
   function abrirModal(config) {
     if (!window.Metro) return null;
     var capa = abrirFondo();
-    var encima = Math.max(1000, zMayor());
+    var encima = Math.max(10000, zMayor());
     capa.fondo.style.zIndex = String(encima + 2);
 
     window.Metro.window.create({
@@ -591,6 +593,7 @@
     if (config.formulario) config.formulario.appendChild(caja);
     caja.__fondo = capa.fondo;
     caja.style.zIndex = String(encima + 3);
+    caja.classList.remove("no-visible");
     centrarVentana(caja);
 
     var cerrar = caja.querySelector("[data-cerrar]");
