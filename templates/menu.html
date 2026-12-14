@@ -362,4 +362,31 @@ se creen desde la aplicación, con dirección, salen solos.{% endcomment %}
       </details>
     </li>
   {% endfor %}
+
+  {% if request.user.is_authenticated %}
+    <li class="menu-sesion-separador" aria-hidden="true"></li>
+    <li class="menu-sesion">
+      <a href="{% url 'cambiar_clave' %}">
+        <span class="mif-key icon"></span>
+        <span class="caption">Cambiar clave</span>
+      </a>
+    </li>
+    <li class="menu-sesion">
+      <form method="post" action="{% url 'bloquear' %}">{% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button type="submit" class="menu-sesion-boton">
+          <span class="mif-lock icon"></span>
+          <span class="caption">Bloquear</span>
+        </button>
+      </form>
+    </li>
+    <li class="menu-sesion">
+      <form method="post" action="{% url 'salir' %}">{% csrf_token %}
+        <button type="submit" class="menu-sesion-boton">
+          <span class="mif-exit icon"></span>
+          <span class="caption">Salir</span>
+        </button>
+      </form>
+    </li>
+  {% endif %}
 </ul>
