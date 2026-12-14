@@ -19,7 +19,7 @@ from factec.django import conf
 
 from .tienda_contexto import tienda_actual
 
-__all__ = ["instalar", "configuracion_activa"]
+__all__ = ["hay_configuracion_activa", "instalar", "configuracion_activa"]
 
 _instalada = False
 _original_configuracion_activa = None
@@ -88,6 +88,26 @@ def configuracion_activa(ambiente: Optional[int] = None) -> Optional[Any]:
     return _global_sin_tienda(ambiente)
 
 
+def hay_configuracion_activa() -> bool:
+    """Si existe alguna configuración activa, global o de alguna tienda.
+
+    Lo consulta el chequeo del SRI para no reportar E009 cuando la configuración
+    activa pertenece a una tienda y no al ámbito global.
+    """
+    try:
+        from factec.django.models import ConfiguracionEmisor
+
+        from .models import EmisorDeTienda
+
+        if EmisorDeTienda.objects.filter(activo=True).exists():
+            return True
+        return ConfiguracionEmisor.objects.filter(
+            activo=True, tienda_asociada__isnull=True
+        ).exists()
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _ambiente() -> int:
     activa = configuracion_activa()
     if activa is not None:
@@ -104,4 +124,5 @@ def instalar() -> None:
     _original_ambiente = conf.ambiente
     conf.configuracion_activa = configuracion_activa
     conf.ambiente = _ambiente
+    conf.hay_configuracion_activa = hay_configuracion_activa
     _instalada = True
