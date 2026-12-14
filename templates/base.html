@@ -92,21 +92,18 @@
 
     <main class="contenido">
 
-      {% if sin_emisor and request.user.is_authenticated and not ocultar_aviso_emisor %}
-        <div class="banda">
-          <div class="aviso aviso-warning">
-            Todavía no hay configuración del emisor. Sin ella no se puede firmar nada:
-            <a href="{% url 'configuracion:sri' %}">configúrela con su certificado .p12</a>.
-          </div>
-        </div>
-      {% endif %}
-
-      {% if messages %}
+      {% if messages or sin_emisor and request.user.is_authenticated and not ocultar_aviso_emisor and not aviso_emisor %}
         <div class="avisos">
           {% for aviso in messages %}
             {# Sin JavaScript se lee aquí; con JavaScript, interfaz.js lo pasa a aviso flotante de Metro. #}
             <div class="aviso aviso-{{ aviso.tags|default:'info' }}" data-aviso="{{ aviso.tags|default:'info' }}">{{ aviso }}</div>
           {% endfor %}
+          {% if sin_emisor and request.user.is_authenticated and not ocultar_aviso_emisor and not aviso_emisor %}
+            <div class="aviso aviso-warning">
+              Todavía no hay configuración del emisor. Sin ella no se puede firmar nada:
+              <a href="{% url 'configuracion:sri' %}">configúrela con su certificado .p12</a>.
+            </div>
+          {% endif %}
         </div>
       {% endif %}
 
