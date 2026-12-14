@@ -4719,7 +4719,7 @@ body.orden-arrastrando .orden-grupo-cabecera { cursor: grabbing; }
 .modal-caja {
   position: fixed;
   inset: 0;
-  z-index: 9000;
+  z-index: 10000;
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -5849,7 +5849,12 @@ body.densidad-compacta .table td { padding-top: 6px; padding-bottom: 6px; }
 .formulario-rejilla .campo-caja input,
 .formulario-rejilla .campo-caja select { width: 100%; }
 .formulario-rejilla .campo-caja input[type="checkbox"],
-.formulario-rejilla .campo-caja input[type="radio"] { width: auto; }
+.formulario-rejilla .campo-caja input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  align-self: flex-start;
+}
 .campo-color { display: flex; align-items: center; gap: 8px; }
 .campo-color > .campo-color-selector {
   flex: 0 0 46px;

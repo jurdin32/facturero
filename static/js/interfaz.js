@@ -13,6 +13,14 @@
 
   var Metro = window.Metro;
 
+  /* Las ventanas modales viven directamente en el body para que ningún
+   * contenedor con transformación, scroll o z-index de la página las tape. */
+  document.querySelectorAll(".modal-caja").forEach(function (modal) {
+    if (modal.parentElement !== document.body) {
+      document.body.appendChild(modal);
+    }
+  });
+
   /* --------------------------------------------------- los campos de color
    *
    * El selector nativo enseña el color elegido y la caja de texto guarda el
