@@ -250,7 +250,7 @@ class AsistenteTests(TestCase):
                 "activo": "on",
             },
         )
-        self.assertRedirects(respuesta, self.url(2))
+        self.assertRedirects(respuesta, self.url(3))
         self.configuracion.refresh_from_db()
         self.assertEqual(self.configuracion.ambiente, 2)
         self.assertEqual((self.configuracion.estab, self.configuracion.pto_emi), ("002", "003"))

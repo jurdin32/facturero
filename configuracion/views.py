@@ -353,7 +353,7 @@ def _guardar_sri(request: HttpRequest, configuracion: Any) -> HttpResponse:
                 ConfiguracionEmisor.objects.filter(pk=guardado.pk).update(activo=False)
         conf.limpiar_cache()
         messages.success(request, "Ambiente y serie guardados.")
-        return redirect(_url(2, guardado))
+        return redirect(_url(3, guardado))
     messages.error(request, "Revise lo que está marcado en rojo.")
     return _pintar(request, configuracion, 2, formulario=formulario)
 
