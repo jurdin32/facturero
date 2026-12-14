@@ -14,6 +14,8 @@
       --marca-osc: {{ tienda_actual.paleta.marca_osc|default:'#115cc4' }};
       --marca-clara: {{ tienda_actual.paleta.marca_clara|default:'#8ab5f6' }};
       --marca-tinte: {{ tienda_actual.paleta.marca_tinte|default:'#e8f1fd' }};
+      --marca-texto: {{ tienda_actual.paleta.marca_texto|default:'#ffffff' }};
+      --marca-hover: {{ tienda_actual.paleta.marca_hover|default:'#2a82f2' }};
       --marca-fondo: {{ tienda_actual.paleta.marca_fondo|default:'linear-gradient(160deg, #0e3e85, #1154b3 60%, #1570ef)' }};
     }
   </style>
@@ -79,7 +81,7 @@
         <path d="M2 3h3l2.6 12h11L21 7H6"></path>
       </svg>
       Carrito
-      <span class="contador">{{ carrito_unidades|floatformat:"-3" }}</span>
+      <span class="contador contador-carrito">{{ carrito_unidades|floatformat:"-3" }}</span>
     </a>
   </div>
 
