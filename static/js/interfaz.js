@@ -549,3 +549,27 @@ document.querySelectorAll("[data-copiar]").forEach(function (boton) {
   });
 })();
 
+/* Los mensajes de la aplicación van después del título de la página, no encima. */
+(function () {
+  "use strict";
+
+  var contenido = document.querySelector(".contenido");
+  var avisos = contenido && contenido.querySelector(":scope > .avisos");
+  var hoja = contenido && contenido.querySelector(":scope > .hoja");
+  if (!avisos || !hoja) {
+    return;
+  }
+  var titulo = hoja.querySelector(":scope > .titulo-fila");
+  if (!titulo) {
+    var primero = hoja.firstElementChild;
+    if (primero && primero.querySelector("h1")) {
+      titulo = primero;
+    }
+  }
+  if (titulo) {
+    titulo.insertAdjacentElement("afterend", avisos);
+  } else {
+    hoja.prepend(avisos);
+  }
+})();
+

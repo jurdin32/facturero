@@ -722,6 +722,8 @@ select { padding-right: var(--e6); }
 }
 
 .avisos .aviso { margin: 0 0 var(--e2); }
+.hoja > .avisos { max-width: none; margin: 0 0 var(--e4); padding: 0; }
+.hoja > .avisos .aviso:last-child { margin-bottom: 0; }
 
 /* Los avisos: tarjeta con barra de color a la izquierda. */
 .aviso {
