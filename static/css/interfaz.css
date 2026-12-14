@@ -6608,19 +6608,24 @@ body.densidad-compacta .table td { padding-top: 6px; padding-bottom: 6px; }
   align-items: center;
   gap: 7px;
   padding: 6px 10px;
+  border: 1px solid var(--linea-2);
   border-radius: var(--radio-s);
+  background: var(--hoja);
   color: var(--tinta-2);
   font-size: var(--texto-s);
   font-weight: 500;
+  line-height: 1.2;
   cursor: pointer;
   list-style: none;
   white-space: nowrap;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
 }
 .cuenta-menu > summary::-webkit-details-marker { display: none; }
 .cuenta-menu > summary::marker { content: ""; }
 .cuenta-menu > summary:hover,
 .cuenta-menu[open] > summary {
   background: var(--fondo);
+  border-color: var(--marca);
   color: var(--tinta);
 }
 .cuenta-menu-flecha {
