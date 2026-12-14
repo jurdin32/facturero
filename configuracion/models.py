@@ -13,7 +13,12 @@ from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator
 from django.db import models
 
-__all__ = ["LogoEmisor", "EXTENSIONES_LOGO", "TAMANO_MAXIMO_LOGO"]
+__all__ = [
+    "LogoEmisor",
+    "EmisorDeTienda",
+    "EXTENSIONES_LOGO",
+    "TAMANO_MAXIMO_LOGO",
+]
 
 #: Lo que se acepta subir. El SVG se imprime nítido y el PNG con transparencia
 #: queda bien sobre el papel blanco del RIDE.
@@ -74,3 +79,45 @@ class LogoEmisor(models.Model):
             return self.imagen.url
         except ValueError:
             return ""
+
+
+class EmisorDeTienda(models.Model):
+    """La configuración del SRI que pertenece a una tienda.
+
+    Cada tienda tiene sus propias configuraciones de emisor (pruebas, producción o
+    las que haga falta) y solo ve las suyas. El superadministrador conserva las
+    configuraciones globales sin tienda.
+    """
+
+    tienda = models.ForeignKey(
+        "multitienda.Tienda",
+        verbose_name="tienda",
+        on_delete=models.CASCADE,
+        related_name="emisores_sri",
+    )
+    configuracion = models.OneToOneField(
+        "sri_fe.ConfiguracionEmisor",
+        verbose_name="configuración del emisor",
+        on_delete=models.CASCADE,
+        related_name="tienda_asociada",
+    )
+    activo = models.BooleanField(
+        "activa para la tienda",
+        default=False,
+        help_text="Solo una configuración activa por tienda.",
+    )
+    creado = models.DateTimeField("creada", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "emisor de la tienda"
+        verbose_name_plural = "emisores de las tiendas"
+        ordering = ["tienda", "-activo", "-pk"]
+
+    def __str__(self) -> str:
+        return f"{self.tienda} · {self.configuracion}"
+
+    @classmethod
+    def de_configuracion(cls, configuracion: Any) -> Optional["EmisorDeTienda"]:
+        if configuracion is None or not getattr(configuracion, "pk", None):
+            return None
+        return cls.objects.filter(configuracion_id=configuracion.pk).select_related("tienda").first()

@@ -54,7 +54,7 @@ desde la pantalla.
 {% if configuraciones|length > 1 or configuracion %}
   <div class="fichas-configuracion">
     {% for ficha in configuraciones %}
-      <div class="ficha-configuracion{% if ficha.activo %} ficha-en-uso{% endif %}">
+      <div class="ficha-configuracion{% if ficha.en_uso %} ficha-en-uso{% endif %}">
         <a class="ficha-configuracion-nombre"
            href="{% url 'configuracion:sri' %}?paso=1&c={{ ficha.pk }}">
           <span class="mif-cog icon" aria-hidden="true"></span>
@@ -63,7 +63,7 @@ desde la pantalla.
             {% if ficha.ambiente == 2 %}Producción{% else %}Pruebas{% endif %}
           </span>
         </a>
-        {% if ficha.activo %}
+        {% if ficha.en_uso %}
           <span class="ficha-en-uso-etiqueta" title="Es la que firma y la que fija el ambiente">
             <span class="mif-checkmark" aria-hidden="true"></span> En uso
           </span>

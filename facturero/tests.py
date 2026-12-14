@@ -248,12 +248,21 @@ class PruebasDelMenu(TestCase):
             "Liquidaciones de compra", "Guías de remisión", "Retenciones",
             "Productos y servicios", "Clientes", "Conductores", "Vehículos", "Inventario",
             "Categorías", "Pedidos de la tienda",
-            "Configuración del SRI", "Roles y permisos", "Usuarios y sus roles", "Administración",
+            "Configuración del SRI", "Roles y permisos", "Usuarios y sus roles",
             "Caja del turno", "Revisión de caja", "Vales de caja",
             "Plan de cuentas", "Asientos contables",
             "Reportes y estadísticas", "Manual del sistema",
         ):
             self.assertIn(etiqueta, pagina, etiqueta)
+        # La administración de Django es solo del superadministrador.
+        self.assertNotIn("/panel_usuario/admin/", pagina)
+
+    def test_el_superadmin_si_ve_la_administracion_en_el_menu(self) -> None:
+        dueno = User.objects.create_superuser("dueno-admin-menu", "dueno@example.com", "clave")
+        self.client.force_login(dueno)
+        pagina = self._pagina("/panel_usuario/")
+        self.assertIn("/panel_usuario/admin/", pagina)
+        self.assertIn("Administración", pagina)
 
     def test_en_el_tablero_no_hay_ningun_apartado_desplegado(self) -> None:
         self.assertEqual(

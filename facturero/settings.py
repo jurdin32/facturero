@@ -81,6 +81,8 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     # Deja los permisos del usuario en `request.permisos` (ver personalize_options/).
     'personalize_options.middleware.PermisosMiddleware',
+    # Deja el contexto de la tienda para resolver su configuración del SRI.
+    'multitienda.middleware.TiendaActivaMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     # Bloquea la pantalla tras un rato sin usar la aplicación (ver facturero/sesion.py).

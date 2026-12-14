@@ -12,6 +12,24 @@ que escribirlo.
     <div class="aviso aviso-error">{{ error }}</div>
   {% endfor %}
 
+  {% if sri_consultado %}
+    <div class="aviso aviso-info">
+      <p>
+        <span class="mif-cloud-done" aria-hidden="true"></span>
+        Datos del contribuyente cargados desde el SRI para el RUC
+        <strong class="mono">{{ sri_consultado.ruc }}</strong>:
+        <strong>{{ sri_consultado.razon_social }}</strong>.
+        Revise que coincidan y complete lo que el SRI no publica (nombre comercial,
+        direcciones, serie y certificado).
+      </p>
+      {% for aviso in sri_consultado.avisos %}
+        <p>{{ aviso }}</p>
+      {% endfor %}
+    </div>
+  {% elif aviso_sri %}
+    <div class="aviso aviso-warning">{{ aviso_sri }}</div>
+  {% endif %}
+
   <section class="bloque">
     <h2 class="bloque-titulo">El contribuyente</h2>
     <div class="row">

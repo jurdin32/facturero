@@ -140,7 +140,7 @@ class FormularioEmisor(forms.ModelForm):
     def _traer_del_sri(self, ruc: str, datos: Dict[str, Any]) -> None:
         """Consulta el RUC y completa lo que falte, sin pisar lo ya escrito."""
         try:
-            resultado = sri_datos.consultar_datos(ruc)
+            resultado = sri_datos.consultar_datos(ruc, timeout=5)
         except ErrorFacturacion as exc:
             self.add_error("ruc", f"No se pudo consultar el RUC en el SRI: {exc}")
             return

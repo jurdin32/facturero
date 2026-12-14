@@ -324,12 +324,14 @@ se creen desde la aplicación, con dirección, salen solos.{% endcomment %}
               </a>
             </li>
           {% endfor %}
-          <li class="{% if '/panel_usuario/admin/' in request.path %}active{% endif %}" style="order: 9998">
-            <a href="/panel_usuario/admin/">
-              <span class="mif-dashboard icon"></span>
-              <span class="caption">Administración</span>
-            </a>
-          </li>
+          {% if request.user.is_superuser %}
+            <li class="{% if '/panel_usuario/admin/' in request.path %}active{% endif %}" style="order: 9998">
+              <a href="/panel_usuario/admin/">
+                <span class="mif-dashboard icon"></span>
+                <span class="caption">Administración</span>
+              </a>
+            </li>
+          {% endif %}
         </ul>
       </details>
     </li>

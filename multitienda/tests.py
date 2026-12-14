@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -20,6 +21,25 @@ __all__ = [
     "PruebasDelControlMonetario",
     "PruebasDeLaReputacion",
 ]
+
+
+def _resultado_sri(ruc: str, razon_social: str = "COMPUVENTAS S.A."):
+    """Un resultado del catastro del SRI para probar la carga inicial."""
+    from factec.django import sri_datos
+    from factec.sri.consulta_ruc import DatosRuc
+
+    datos = DatosRuc(
+        ruc=ruc,
+        razon_social=razon_social,
+        estado="ACTIVO",
+        regimen="RIMPE",
+        categoria="NEGOCIO POPULAR",
+        obligado_contabilidad=True,
+        encontrado=True,
+    )
+    return sri_datos.ResultadoConsulta(
+        datos=datos, campos=sri_datos.mapear_datos(datos), avisos=[]
+    )
 
 
 class PruebasDeTiendas(TestCase):
@@ -184,6 +204,66 @@ class PruebasDeTiendas(TestCase):
     def test_las_opciones_de_la_plataforma_estan_en_el_menu(self):
         for clave in ("control_monetario", "tiendas", "mi_tienda", "usuarios_tienda"):
             self.assertTrue(Opcion.objects.filter(clave=clave, activo=True, en_menu=True).exists())
+
+
+    def test_una_tienda_creada_por_el_superadmin_carga_los_datos_del_sri(self):
+        from configuracion.models import EmisorDeTienda
+        from factec.django.models import ConfiguracionEmisor
+
+        viejo = ConfiguracionEmisor.objects.create(
+            nombre="Anterior",
+            ambiente=1,
+            ruc="1790012345001",
+            razon_social="EMPRESA ANTERIOR",
+            dir_matriz="QUITO",
+            estab="001",
+            pto_emi="001",
+        )
+        self.client.post(
+            reverse("multitienda:tienda_nueva"),
+            {
+                "nombre": "Compuventas",
+                "ruc": "0703886697001",
+                "slug": "compuventas",
+                "descripcion": "Equipos de cómputo",
+                "color_primario": "#1570ef",
+                "porcentaje_ganancia": "15",
+                "activa": "on",
+                "admin_username": "admin_compuventas",
+                "admin_first_name": "Ana",
+                "admin_last_name": "Torres",
+                "admin_email": "ana@example.com",
+                "admin_password": "Clave-Segura-2026!",
+            },
+        )
+        tienda = Tienda.objects.get(slug="compuventas")
+        self.client.force_login(tienda.administrador)
+
+        with patch(
+            "configuracion.views.sri_datos.consultar_datos",
+            return_value=_resultado_sri("0703886697001"),
+        ) as consulta:
+            pagina = self.client.get(reverse("configuracion:sri"))
+        consulta.assert_called_once_with("0703886697001", timeout=5)
+        self.assertEqual(pagina.status_code, 200)
+        self.assertIsNone(pagina.context["configuracion"])
+        self.assertIsNone(pagina.context["emisor"])
+        self.assertTrue(pagina.context["sin_emisor"])
+        formulario = pagina.context["formulario"]
+        self.assertEqual(formulario["ruc"].value(), "0703886697001")
+        self.assertEqual(formulario["razon_social"].value(), "COMPUVENTAS S.A.")
+        self.assertEqual(formulario["regimen"].value(), "RIMPE")
+        self.assertEqual(formulario["categoria"].value(), "NEGOCIO POPULAR")
+        self.assertTrue(formulario["obligado_contabilidad"].value())
+        # Lo que el SRI no publica no se inventa: queda para escribirlo.
+        self.assertFalse(formulario["nombre_comercial"].value())
+        self.assertFalse(formulario["dir_matriz"].value())
+        self.assertContains(pagina, "Datos del contribuyente cargados desde el SRI")
+        self.assertNotContains(pagina, "EMPRESA ANTERIOR")
+        self.assertNotContains(pagina, "1790012345001")
+        self.assertFalse(EmisorDeTienda.objects.filter(tienda=tienda).exists())
+        viejo.refresh_from_db()
+        self.assertTrue(viejo.activo)
 
 
 class PruebasDelControlMonetario(TestCase):
@@ -515,3 +595,143 @@ class PruebasDeEnlacesDeRegistro(TestCase):
         tienda = Tienda.objects.get(ruc=self.ruc)
         self.assertEqual(tienda.nombre, "Compuventas Ecuador")
         self.assertEqual(tienda.color_primario, "#ff5500")
+
+    def test_la_tienda_nueva_carga_su_sri_y_no_ve_el_de_otra(self):
+        from configuracion.models import EmisorDeTienda
+        from factec.django.models import ConfiguracionEmisor
+
+        viejo = ConfiguracionEmisor.objects.create(
+            nombre="Anterior",
+            ambiente=1,
+            ruc="1790012345001",
+            razon_social="EMPRESA ANTERIOR",
+            dir_matriz="QUITO",
+            estab="001",
+            pto_emi="001",
+        )
+        self._generar()
+        from .models import InvitacionTienda
+
+        invitacion = InvitacionTienda.objects.get(ruc=self.ruc)
+        self.client.logout()
+        self.client.post(invitacion.url_registro, self._datos_registro())
+        tienda = Tienda.objects.get(ruc=self.ruc)
+        admin = tienda.administrador
+        self.client.force_login(admin)
+
+        def respuesta_para(ruc, **kwargs):
+            razon = "COMPUVENTAS S.A." if ruc == self.ruc else "OTRA TIENDA S.A."
+            return _resultado_sri(ruc, razon)
+
+        with patch(
+            "configuracion.views.sri_datos.consultar_datos",
+            side_effect=respuesta_para,
+        ):
+            pagina = self.client.get(reverse("configuracion:sri"))
+            self.assertEqual(pagina.status_code, 200)
+            self.assertIsNone(pagina.context["configuracion"])
+            self.assertIsNone(pagina.context["emisor"])
+            formulario = pagina.context["formulario"]
+            self.assertEqual(formulario["ruc"].value(), self.ruc)
+            self.assertEqual(formulario["razon_social"].value(), "COMPUVENTAS S.A.")
+            self.assertContains(pagina, "Datos del contribuyente cargados desde el SRI")
+            self.assertNotContains(pagina, "EMPRESA ANTERIOR")
+            self.assertNotContains(pagina, "1790012345001")
+
+            # Pedir por parámetro la configuración global tampoco la muestra.
+            pagina = self.client.get(reverse("configuracion:sri"), {"c": viejo.pk})
+            self.assertEqual(pagina.status_code, 200)
+            self.assertIsNone(pagina.context["configuracion"])
+            self.assertEqual(
+                pagina.context["formulario"]["razon_social"].value(),
+                "COMPUVENTAS S.A.",
+            )
+            self.assertNotContains(pagina, "EMPRESA ANTERIOR")
+
+            respuesta = self.client.post(
+                reverse("configuracion:sri"),
+                {
+                    "paso": "1",
+                    "consultar_sri": "on",
+                    "ruc": self.ruc,
+                    "razon_social": "COMPUVENTAS S.A.",
+                    "dir_matriz": "AV. SIEMPRE VIVA",
+                    "nombre_comercial": "",
+                    "dir_establecimiento": "",
+                    "regimen": "RIMPE",
+                    "categoria": "NEGOCIO POPULAR",
+                    "contribuyente_especial": "",
+                    "agente_retencion": "",
+                    "campos_adicionales": "",
+                },
+            )
+            self.assertEqual(respuesta.status_code, 302)
+
+        nueva = ConfiguracionEmisor.objects.get(ruc=self.ruc)
+        self.assertFalse(nueva.activo)
+        self.assertEqual(nueva.razon_social, "COMPUVENTAS S.A.")
+        self.assertEqual(nueva.regimen, "RIMPE")
+        self.assertEqual(nueva.categoria, "NEGOCIO POPULAR")
+        self.assertTrue(
+            EmisorDeTienda.objects.filter(
+                tienda=tienda, configuracion=nueva, activo=True
+            ).exists()
+        )
+        viejo.refresh_from_db()
+        self.assertTrue(viejo.activo)
+
+        # Otra tienda nueva trae los datos de su propio RUC, no los de esta.
+        self.client.force_login(self.dueno)
+        otro_ruc = "1710034065001"
+        self._generar(ruc=otro_ruc)
+        otra = InvitacionTienda.objects.get(ruc=otro_ruc)
+        self.client.logout()
+        self.client.post(
+            otra.url_registro,
+            self._datos_registro(
+                ruc=otro_ruc,
+                nombre="Otra Tienda",
+                slug="otra-tienda",
+                username="admin_otra",
+                email="otra@example.com",
+            ),
+        )
+        tienda_b = Tienda.objects.get(ruc=otro_ruc)
+        self.client.force_login(tienda_b.administrador)
+        with patch(
+            "configuracion.views.sri_datos.consultar_datos",
+            return_value=_resultado_sri(otro_ruc, "OTRA TIENDA S.A."),
+        ):
+            pagina = self.client.get(reverse("configuracion:sri"), {"c": nueva.pk})
+        self.assertEqual(pagina.status_code, 200)
+        self.assertIsNone(pagina.context["configuracion"])
+        formulario = pagina.context["formulario"]
+        self.assertEqual(formulario["ruc"].value(), otro_ruc)
+        self.assertEqual(formulario["razon_social"].value(), "OTRA TIENDA S.A.")
+        self.assertNotContains(pagina, "COMPUVENTAS S.A.")
+        self.assertFalse(EmisorDeTienda.objects.filter(tienda=tienda_b).exists())
+
+    def test_si_el_sri_falla_la_tienda_nueva_solo_trae_su_ruc(self):
+        from factec.excepciones import ErrorFacturacion
+
+        self._generar()
+        from .models import InvitacionTienda
+
+        invitacion = InvitacionTienda.objects.get(ruc=self.ruc)
+        self.client.logout()
+        self.client.post(invitacion.url_registro, self._datos_registro())
+        tienda = Tienda.objects.get(ruc=self.ruc)
+        self.client.force_login(tienda.administrador)
+
+        with patch(
+            "configuracion.views.sri_datos.consultar_datos",
+            side_effect=ErrorFacturacion("sin red"),
+        ):
+            pagina = self.client.get(reverse("configuracion:sri"))
+        self.assertEqual(pagina.status_code, 200)
+        formulario = pagina.context["formulario"]
+        self.assertEqual(formulario["ruc"].value(), self.ruc)
+        self.assertFalse(formulario["razon_social"].value())
+        self.assertFalse(formulario["regimen"].value())
+        self.assertFalse(formulario["obligado_contabilidad"].value())
+        self.assertContains(pagina, "No se pudo consultar el RUC")

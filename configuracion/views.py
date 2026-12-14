@@ -40,7 +40,7 @@ from .forms import (
     FormularioSecuenciales,
     FormularioSRI,
 )
-from .models import LogoEmisor
+from .models import EmisorDeTienda, LogoEmisor
 
 __all__ = ["sri", "otra", "probar_sri", "logo"]
 
@@ -72,6 +72,62 @@ CAMPOS_QUE_SE_COPIAN = (
 )
 
 
+# ------------------------------------------------------------------ las tiendas
+
+
+def _tienda_del_usuario(request: HttpRequest) -> Optional[Any]:
+    """La tienda del administrador conectado, o ``None`` para el superadmin/global."""
+    if not getattr(request.user, "is_authenticated", False) or getattr(request.user, "is_superuser", False):
+        return None
+    try:
+        from multitienda.servicios import tienda_de_usuario
+
+        return tienda_de_usuario(request.user)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _configuraciones_de(request: HttpRequest) -> Any:
+    """Las configuraciones que puede ver el usuario: las suyas o las globales."""
+    tienda = _tienda_del_usuario(request)
+    if tienda is not None:
+        return ConfiguracionEmisor.objects.filter(tienda_asociada__tienda=tienda)
+    return ConfiguracionEmisor.objects.filter(tienda_asociada__isnull=True)
+
+
+def _activa_de_tienda(tienda: Any) -> Optional[Any]:
+    relacion = (
+        EmisorDeTienda.objects.filter(tienda=tienda, activo=True)
+        .select_related("configuracion")
+        .order_by("-pk")
+        .first()
+    )
+    return relacion.configuracion if relacion is not None else None
+
+
+def _asociar_a_tienda(tienda: Any, configuracion: Any) -> EmisorDeTienda:
+    relacion, _ = EmisorDeTienda.objects.get_or_create(
+        configuracion=configuracion, defaults={"tienda": tienda, "activo": False}
+    )
+    if relacion.tienda_id != tienda.pk:
+        relacion.tienda = tienda
+        relacion.save(update_fields=["tienda"])
+    return relacion
+
+
+def _activar_de_tienda(tienda: Any, configuracion: Any) -> None:
+    """Deja una configuración como activa para esa tienda, sin tocar las demás."""
+    _asociar_a_tienda(tienda, configuracion)
+    EmisorDeTienda.objects.filter(tienda=tienda).exclude(
+        configuracion=configuracion
+    ).update(activo=False)
+    EmisorDeTienda.objects.filter(configuracion=configuracion).update(activo=True)
+    # El campo global no se usa para las tiendas; se mantiene apagado para no
+    # pisar la configuración global del superadministrador.
+    ConfiguracionEmisor.objects.filter(pk=configuracion.pk).update(activo=False)
+    configuracion.activo = False
+
+
 # ------------------------------------------------------------------ el asistente
 
 
@@ -99,12 +155,21 @@ def activar(request: HttpRequest, pk: int) -> HttpResponse:
     """
     from django.shortcuts import get_object_or_404
 
-    configuracion = get_object_or_404(ConfiguracionEmisor, pk=pk)
-    configuracion.activo = True
-    configuracion.save()
-    en_produccion = int(configuracion.ambiente) == int(Ambiente.PRODUCCION)
-    ajustes_sri.poner("sri_ambiente", "produccion" if en_produccion else "pruebas")
-    conf.limpiar_cache()
+    tienda = _tienda_del_usuario(request)
+    if tienda is not None:
+        configuracion = get_object_or_404(
+            ConfiguracionEmisor, pk=pk, tienda_asociada__tienda=tienda
+        )
+        _activar_de_tienda(tienda, configuracion)
+        en_produccion = int(configuracion.ambiente) == int(Ambiente.PRODUCCION)
+        conf.limpiar_cache()
+    else:
+        configuracion = get_object_or_404(ConfiguracionEmisor, pk=pk)
+        configuracion.activo = True
+        configuracion.save()
+        en_produccion = int(configuracion.ambiente) == int(Ambiente.PRODUCCION)
+        ajustes_sri.poner("sri_ambiente", "produccion" if en_produccion else "pruebas")
+        conf.limpiar_cache()
 
     if en_produccion:
         messages.warning(
@@ -147,7 +212,9 @@ def otra(request: HttpRequest) -> HttpResponse:
         if original.certificado:
             copia.certificado = original.certificado.name
     copia.save()
-
+    tienda = _tienda_del_usuario(request)
+    if tienda is not None:
+        _asociar_a_tienda(tienda, copia)
     conf.limpiar_cache()
     donde = "producción" if ambiente == int(Ambiente.PRODUCCION) else "pruebas"
     messages.success(
@@ -244,11 +311,19 @@ def _guardar(request: HttpRequest, configuracion: Any, paso: int) -> HttpRespons
 
 
 def _guardar_emisor(request: HttpRequest, configuracion: Any) -> HttpResponse:
+    tienda = _tienda_del_usuario(request)
     formulario = FormularioEmisor(
         request.POST, instance=configuracion or ConfiguracionEmisor()
     )
     if formulario.is_valid():
+        if tienda is not None:
+            # Las configuraciones de una tienda no tocan el flag global.
+            formulario.instance.activo = False
         guardado = formulario.save()
+        if tienda is not None:
+            _asociar_a_tienda(tienda, guardado)
+            if _activa_de_tienda(tienda) is None:
+                _activar_de_tienda(tienda, guardado)
         conf.limpiar_cache()
         if formulario.completados:
             messages.success(
@@ -263,9 +338,19 @@ def _guardar_emisor(request: HttpRequest, configuracion: Any) -> HttpResponse:
 
 
 def _guardar_sri(request: HttpRequest, configuracion: Any) -> HttpResponse:
+    tienda = _tienda_del_usuario(request)
     formulario = FormularioSRI(request.POST, instance=configuracion)
     if formulario.is_valid():
+        querer_activa = bool(formulario.cleaned_data.get("activo")) if tienda else False
+        if tienda is not None:
+            formulario.instance.activo = False
         guardado = formulario.save()
+        if tienda is not None:
+            _asociar_a_tienda(tienda, guardado)
+            if querer_activa or _activa_de_tienda(tienda) is None:
+                _activar_de_tienda(tienda, guardado)
+            else:
+                ConfiguracionEmisor.objects.filter(pk=guardado.pk).update(activo=False)
         conf.limpiar_cache()
         messages.success(request, "Ambiente y serie guardados.")
         return redirect(_url(2, guardado))
@@ -322,8 +407,13 @@ def _pintar(
         messages.info(request, "Empiece por decir quién emite.")
         return redirect(_url(1))
 
+    tienda = _tienda_del_usuario(request)
+    aviso_sri = ""
+    datos_sri = None
     if formulario is None:
-        formulario = _formulario_del_paso(paso, configuracion)
+        formulario, aviso_sri, datos_sri = _formulario_del_paso(
+            paso, configuracion, tienda
+        )
     if formset is None and paso == 2:
         formset = _formset_de_secuenciales(configuracion)
 
@@ -334,15 +424,31 @@ def _pintar(
     pasos = [{**ficha, **estado[ficha["numero"]]} for ficha in PASOS]
     hechos = sum(1 for ficha in pasos if ficha["hecho"])
 
+    if tienda is not None:
+        configuraciones = list(
+            _configuraciones_de(request).order_by("-pk")
+        )
+        activa = _activa_de_tienda(tienda)
+        en_uso = activa
+        for ficha in configuraciones:
+            ficha.en_uso = bool(activa is not None and ficha.pk == activa.pk)
+    else:
+        configuraciones = list(
+            _configuraciones_de(request).order_by("-activo", "nombre")
+        )
+        for ficha in configuraciones:
+            ficha.en_uso = bool(ficha.activo)
+        en_uso = next((ficha for ficha in configuraciones if ficha.en_uso), None)
+
     contexto: Dict[str, Any] = {
         **marco(request),
         "pasos": pasos,
         "paso": paso,
         "porcentaje": round(100 * hechos / len(PASOS)),
         "configuracion": configuracion,
-        "configuraciones": ConfiguracionEmisor.objects.all().order_by("-activo", "nombre"),
+        "configuraciones": configuraciones,
         # La que de verdad se usa, para poder decir si se está mirando otra.
-        "en_uso": ConfiguracionEmisor.objects.filter(activo=True).first(),
+        "en_uso": en_uso,
         "firma": firma,
         "firma_titular": _nombre_comun(firma.titular) if firma else "",
         "firma_emisor": _nombre_comun(firma.emisor) if firma else "",
@@ -350,17 +456,66 @@ def _pintar(
         "formset": formset,
         "logo": LogoEmisor.de(configuracion),
         "comprobaciones": _comprobaciones(firma) if paso == 4 else None,
+        "aviso_sri": aviso_sri,
+        "sri_consultado": (
+            {
+                "ruc": datos_sri.datos.ruc,
+                "razon_social": datos_sri.datos.razon_social,
+                "avisos": datos_sri.avisos,
+            }
+            if datos_sri is not None and datos_sri.encontrado
+            else None
+        ),
     }
     return render(request, "configuracion/sri.html", contexto)
 
 
-def _formulario_del_paso(paso: int, configuracion: Any) -> Any:
+def _consulta_del_sri(tienda: Any) -> tuple[Dict[str, Any], str, Any]:
+    """Completa el alta de la tienda con lo que el SRI publica de su RUC.
+
+    Devuelve los valores iniciales del formulario, un aviso si la consulta falla
+    y el resultado del catastro. Nunca inventa datos: lo que el SRI no publica
+    (nombre comercial, direcciones, serie y certificado) queda para escribirlo.
+    """
+    iniciales: Dict[str, Any] = {}
+    ruc = (getattr(tienda, "ruc", None) or "").strip()
+    if not ruc:
+        return iniciales, "", None
+    iniciales["ruc"] = ruc
+    try:
+        resultado = sri_datos.consultar_datos(ruc, timeout=5)
+    except ErrorFacturacion as exc:
+        return (
+            iniciales,
+            f"No se pudo consultar el RUC {ruc} en el SRI: {exc}. "
+            "Complete los datos a mano o vuelva a intentarlo.",
+            None,
+        )
+    if not resultado.encontrado:
+        return iniciales, f"El SRI no devolvió datos para el RUC {ruc}.", None
+    for campo, valor in (resultado.campos or {}).items():
+        if campo in FormularioEmisor.base_fields:
+            iniciales[campo] = valor
+    return iniciales, "", resultado
+
+
+def _formulario_del_paso(
+    paso: int, configuracion: Any, tienda: Any = None
+) -> tuple[Any, str, Any]:
     """El formulario del paso, con lo que haya guardado por defecto."""
     clases = {1: FormularioEmisor, 2: FormularioSRI, 3: FormularioCertificado}
     clase = clases.get(paso)
     if clase is None:
-        return None
-    return clase(instance=configuracion or ConfiguracionEmisor())
+        return None, "", None
+    iniciales: Dict[str, Any] = {}
+    aviso_sri = ""
+    datos_sri = None
+    if paso == 1 and configuracion is None and tienda is not None:
+        iniciales, aviso_sri, datos_sri = _consulta_del_sri(tienda)
+    formulario = clase(
+        instance=configuracion or ConfiguracionEmisor(), initial=iniciales
+    )
+    return formulario, aviso_sri, datos_sri
 
 
 def _formset_de_secuenciales(configuracion: Any, datos: Any = None) -> Any:
@@ -467,15 +622,26 @@ def _chequeos() -> List[Any]:
 def _la_configuracion(request: HttpRequest) -> Optional[Any]:
     """La configuración con la que se está trabajando.
 
-    Se elige con ``?c=<pk>`` (o en el POST); por defecto, la activa. Así se puede
-    tener la de pruebas y la de producción y pasar de una a otra sin perderse.
+    Se elige con ``?c=<pk>`` (o en el POST); por defecto, la activa. El
+    administrador de una tienda solo puede elegir entre las configuraciones de su
+    tienda; si su tienda es nueva, empieza en blanco.
     """
     cual = (request.GET.get("c") or request.POST.get("c") or "").strip()
+    tienda = _tienda_del_usuario(request)
+    if tienda is not None:
+        configuraciones = _configuraciones_de(request)
+        if cual.isdigit():
+            elegida = configuraciones.filter(pk=int(cual)).first()
+            if elegida is not None:
+                return elegida
+        return _activa_de_tienda(tienda) or configuraciones.order_by("-pk").first()
     if cual.isdigit():
         elegida = ConfiguracionEmisor.objects.filter(pk=int(cual)).first()
         if elegida is not None:
             return elegida
-    return conf.configuracion_activa() or ConfiguracionEmisor.objects.first()
+    return conf.configuracion_activa() or ConfiguracionEmisor.objects.filter(
+        tienda_asociada__isnull=True
+    ).first()
 
 
 def _paso_pedido(request: HttpRequest) -> int:
