@@ -1,0 +1,18 @@
+<header class="modal-caja-cabecera">
+  <h2 class="modal-caja-titulo" id="titulo-modal-producto">
+    <span class="mif-{% if es_nuevo %}plus{% else %}pencil{% endif %}" aria-hidden="true"></span>
+    {% if es_nuevo %}Nuevo producto o servicio{% else %}{{ producto.descripcion }}{% endif %}
+  </h2>
+  <button type="button" class="modal-caja-cerrar" data-cerrar-modal aria-label="Cerrar la ventana">
+    <span class="mif-close" aria-hidden="true"></span>
+  </button>
+</header>
+<div class="modal-caja-cuerpo modal-caja-cuerpo-producto">
+  {% include "catalogos/_formulario_producto.html" %}
+</div>
+<footer class="modal-caja-pie">
+  <button type="button" class="button outline dark" data-cerrar-modal>Cancelar</button>
+  <button type="submit" form="formulario-producto" class="button success">
+    <span class="mif-checkmark" aria-hidden="true"></span> Guardar
+  </button>
+</footer>

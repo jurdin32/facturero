@@ -172,6 +172,9 @@
   }
 
   function montar(caja) {
+    if (caja.dataset.fotosListo) {
+      return;
+    }
     var rejilla = caja.querySelector("[data-rejilla]");
     var zona = caja.querySelector("[data-soltar]");
     var entrada = caja.querySelector("[data-archivo]");
@@ -512,4 +515,6 @@
   } else {
     arrancar();
   }
+
+  window.FotosProducto = { arrancar: arrancar };
 })();

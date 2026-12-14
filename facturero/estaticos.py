@@ -40,13 +40,19 @@ PROPIOS = (
     "js/contabilidad.js",
     "js/caja.js",
     "js/multitienda.js",
+    "js/asistente_producto.js",
     "js/editor_rico.js",
     "js/fotos_producto.js",
+    "js/catalogos.js",
     "js/tienda.js",
     "js/ordenar_menu.js",
     "js/imprimir.js",
     "js/bloqueo.js",
     "js/entrar.js",
+    "richtexteditor/rte_theme_default.min.css",
+    "richtexteditor/rte.min.js",
+    "richtexteditor/plugins/all_plugins.min.js",
+    "richtexteditor/lang/rte-lang-es.js",
 )
 
 

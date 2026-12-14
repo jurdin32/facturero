@@ -1,6 +1,11 @@
 {% extends "base.html" %}
+{% load static %}
 {% load personalize_options %}
 {% block titulo %}Productos y servicios{% endblock %}
+
+{% block estilos %}
+  <link rel="stylesheet" href="{% static 'richtexteditor/rte_theme_default.min.css' %}?v={{ sello_estatico }}">
+{% endblock %}
 
 {% block contenido %}
 {% puede_escribir "productos" as puede_añadir %}
@@ -16,7 +21,16 @@
       <a class="enlace" href="{% if tienda_usuario %}{{ tienda_usuario.url_publica }}{% else %}{% url 'tienda:portada' %}{% endif %}" target="_blank" rel="noopener">ver la tienda en línea</a>
     </p>
   </div>
-  {% if puede_añadir %}<a class="button primary" href="{% url 'catalogos:producto_nuevo' %}"><span class="mif-plus"></span> Añadir</a>{% endif %}
+  {% if puede_añadir %}
+    <div class="titulo-acciones">
+      <button type="button" class="button outline primary" data-abrir-carga>
+        <span class="mif-cloud-upload" aria-hidden="true"></span> Carga masiva
+      </button>
+      <a class="button primary" href="{% url 'catalogos:producto_nuevo' %}" data-abrir-producto>
+        <span class="mif-plus" aria-hidden="true"></span> Añadir
+      </a>
+    </div>
+  {% endif %}
 </div>
 
 <form class="filtros" method="get">
@@ -127,7 +141,7 @@
           </td>
           <td class="col-acciones">
             {% if puede_añadir %}<a class="button small square outline primary" href="{% url 'catalogos:producto' p.pk %}"
-               title="Editar {{ p.descripcion }}" aria-label="Editar"><span class="mif-pencil"></span></a>{% endif %}
+               data-abrir-producto title="Editar {{ p.descripcion }}" aria-label="Editar"><span class="mif-pencil"></span></a>{% endif %}
             {% if p.es_producto %}
               <a class="button small square outline dark" href="{% url 'inventario:kardex' p.pk %}"
                  title="Libro de movimientos" aria-label="Libro de movimientos"><span class="mif-history"></span></a>
@@ -142,8 +156,132 @@
   <div class="vacio">
     <p>El catálogo está vacío.</p>
     <p class="tenue">Un producto o servicio es lo que después se elige en la línea de la factura.</p>
-    <p>{% if puede_añadir %}<a class="button primary" href="{% url 'catalogos:producto_nuevo' %}"><span class="mif-plus"></span> Añadir el primero</a>{% endif %}</p>
+    <p>{% if puede_añadir %}<a class="button primary" href="{% url 'catalogos:producto_nuevo' %}" data-abrir-producto><span class="mif-plus"></span> Añadir el primero</a>{% endif %}</p>
   </div>
 {% endif %}
 
+
+{% if puede_añadir %}
+<div class="modal-caja" id="modal-producto" hidden>
+  <div class="modal-caja-panel modal-caja-producto" role="dialog" aria-modal="true"
+       aria-labelledby="titulo-modal-producto" data-modal-producto-panel></div>
+</div>
+
+<div class="modal-caja" id="modal-carga" hidden data-modal-carga
+     data-url-revisar="{% url 'catalogos:productos_carga_revisar' %}"
+     data-url-importar="{% url 'catalogos:productos_carga_importar' %}">
+  <div class="modal-caja-panel modal-caja-carga" role="dialog" aria-modal="true"
+       aria-labelledby="titulo-modal-carga">
+    <header class="modal-caja-cabecera">
+      <h2 class="modal-caja-titulo" id="titulo-modal-carga">
+        <span class="mif-cloud-upload" aria-hidden="true"></span> Carga masiva de productos
+      </h2>
+      <button type="button" class="modal-caja-cerrar" data-cerrar-carga aria-label="Cerrar la ventana">
+        <span class="mif-close" aria-hidden="true"></span>
+      </button>
+    </header>
+    <div class="modal-caja-cuerpo modal-caja-cuerpo-carga">
+      <div class="asistente asistente-carga" data-asistente-carga>
+        <div class="asistente-barra">
+          {% include "fragmentos/progreso.html" with valor=33 etiqueta="Progreso de la carga masiva" %}
+          <span class="asistente-cuenta" data-carga-cuenta>1 de 3</span>
+        </div>
+        <ol class="pasos">
+          <li class="paso paso-activo" data-paso-carga="1">
+            <a href="#carga-paso-1" data-ir-carga="1">
+              <span class="paso-numero">1</span>
+              <span class="paso-texto">
+                <span class="paso-titulo">Plantilla y archivo</span>
+                <span class="paso-que">Descargue y complete las columnas</span>
+              </span>
+            </a>
+          </li>
+          <li class="paso" data-paso-carga="2">
+            <a href="#carga-paso-2" data-ir-carga="2">
+              <span class="paso-numero">2</span>
+              <span class="paso-texto">
+                <span class="paso-titulo">Revisar</span>
+                <span class="paso-que">Productos listos y errores</span>
+              </span>
+            </a>
+          </li>
+          <li class="paso" data-paso-carga="3">
+            <a href="#carga-paso-3" data-ir-carga="3">
+              <span class="paso-numero">3</span>
+              <span class="paso-texto">
+                <span class="paso-titulo">Listo</span>
+                <span class="paso-que">Resultado de la importación</span>
+              </span>
+            </a>
+          </li>
+        </ol>
+      </div>
+
+      <section class="carga-seccion" data-seccion-carga="1">
+        <p class="ayuda">
+          Descargue la plantilla, escriba un producto o servicio por fila y suba el archivo.
+          Las columnas con el encabezado en rojo son obligatorias; las demás son opcionales.
+        </p>
+        <div class="carga-obligatorias">
+          <span class="carga-obligatorias-titulo">Obligatorias</span>
+          {% for columna in columnas_obligatorias %}
+            <span class="chip alert soft"><span class="label">{{ columna.titulo }}</span></span>
+          {% endfor %}
+        </div>
+        <div class="carga-acciones">
+          <a class="button primary" href="{% url 'catalogos:productos_plantilla' %}" download>
+            <span class="mif-download" aria-hidden="true"></span> Descargar plantilla Excel
+          </a>
+          <span class="ayuda">Incluye hoja de instrucciones y ejemplo.</span>
+        </div>
+        <div class="campo-caja carga-archivo">
+          <label class="etiqueta" for="carga-archivo">Archivo de productos</label>
+          <input type="file" id="carga-archivo" name="archivo" accept=".xlsx,.csv" data-carga-archivo>
+          <p class="ayuda">Excel (.xlsx) o CSV. Hasta 2000 filas y 10 MB.</p>
+        </div>
+        <p class="carga-error" data-carga-error role="alert" hidden></p>
+        <div class="acciones-fila acciones-paso">
+          <button type="button" class="button primary" data-carga-revisar>
+            <span class="mif-search" aria-hidden="true"></span> Revisar archivo
+          </button>
+        </div>
+      </section>
+
+      <section class="carga-seccion" data-seccion-carga="2" hidden>
+        <div class="carga-resumen" data-carga-resumen></div>
+        <p class="ayuda" data-carga-nota-fotos hidden></p>
+        <div class="carga-vista-previa" data-carga-vista></div>
+        <div class="acciones-fila acciones-paso">
+          <button type="button" class="button outline dark" data-carga-volver>Atrás</button>
+          <button type="button" class="button success" data-carga-importar>
+            <span class="mif-checkmark" aria-hidden="true"></span> Importar productos
+          </button>
+        </div>
+      </section>
+
+      <section class="carga-seccion" data-seccion-carga="3" hidden>
+        <div class="carga-resultado" data-carga-resultado></div>
+        <div class="acciones-fila acciones-paso">
+          <button type="button" class="button outline dark" data-cerrar-carga>Cerrar</button>
+          <button type="button" class="button primary" data-carga-ver>
+            <span class="mif-refresh" aria-hidden="true"></span> Ver el catálogo
+          </button>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/asistente_producto.js' %}?v={{ sello_estatico }}"></script>
+  <script src="{% static 'richtexteditor/rte.min.js' %}?v={{ sello_estatico }}"></script>
+  <script>RTE_DefaultConfig.url_base = "{% static 'richtexteditor' %}";</script>
+  <script src="{% static 'richtexteditor/plugins/all_plugins.min.js' %}?v={{ sello_estatico }}"></script>
+  <script src="{% static 'richtexteditor/lang/rte-lang-es.js' %}?v={{ sello_estatico }}"></script>
+  <script src="{% static 'js/editor_rico.js' %}?v={{ sello_estatico }}"></script>
+  <script src="{% static 'js/fotos_producto.js' %}?v={{ sello_estatico }}"></script>
+  <script src="{% static 'js/catalogos.js' %}?v={{ sello_estatico }}"></script>
 {% endblock %}

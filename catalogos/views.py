@@ -19,6 +19,8 @@ from django.db.models import Count, IntegerField, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 from factec.catalogos import TipoIdentificacion
 from factec.django.documentos import (
@@ -44,6 +46,13 @@ from tienda.models import ProductoTienda
 
 from .sri_datos import direccion_matriz
 
+from .carga_masiva import (
+    COLUMNAS,
+    COLUMNAS_OBLIGATORIAS,
+    analizar_archivo,
+    generar_plantilla,
+    importar_archivo,
+)
 from .forms import (
     FormularioCliente,
     FormularioConductor,
@@ -56,6 +65,9 @@ from .forms import (
 __all__ = [
     "productos",
     "producto",
+    "productos_plantilla",
+    "productos_carga_revisar",
+    "productos_carga_importar",
     "cliente",
     "clientes",
     "cliente_nuevo",
@@ -132,6 +144,8 @@ def productos(request: HttpRequest) -> HttpResponse:
         "cuantos": len(productos),
         "cuantos_servicios": Producto.objects.filter(tipo=TipoProducto.SERVICIO.value).count(),
         "cuantos_bienes": Producto.objects.filter(tipo=TipoProducto.PRODUCTO.value).count(),
+        "columnas_carga": COLUMNAS,
+        "columnas_obligatorias": COLUMNAS_OBLIGATORIAS,
     }
     return render(request, "catalogos/productos.html", contexto)
 
@@ -156,6 +170,9 @@ def producto(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
         None,
     ):
         raise Http404("Ese producto es de otra tienda.")
+
+    solicita_modal = request.GET.get("modal") == "1" or request.POST.get("modal") == "1"
+    es_fetch = request.headers.get("x-requested-with") == "fetch"
 
     if request.method == "POST":
         exigir_escritura(request, "productos")
@@ -214,12 +231,17 @@ def producto(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
                         messages.success(
                             request, f"«{guardado.descripcion}» está en el catálogo."
                         )
+                    if solicita_modal and es_fetch:
+                        return JsonResponse(
+                            {"ok": True, "redirect": reverse("catalogos:productos")}
+                        )
                     return redirect("catalogos:productos")
                 # Las fotos no se pudieron guardar, pero el producto sí: se sigue en
                 # su pantalla, con las fotos marcadas, para corregirlas sin darlo de
                 # alta otra vez. Con una redirección el error se perdía y solo se veía
                 # el aviso, sin decir cuál era la foto.
-                messages.error(request, "El producto se guardó; revise las fotos de la tienda.")
+                if not (solicita_modal and es_fetch):
+                    messages.error(request, "El producto se guardó; revise las fotos de la tienda.")
                 objeto = guardado
                 pk = guardado.pk
                 tienda = tienda or ProductoTienda.de(guardado)
@@ -228,9 +250,11 @@ def producto(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
                     if guardado.es_producto
                     else None
                 )
-            messages.error(request, "Revise lo que está marcado en rojo en la tienda.")
+            if not (solicita_modal and es_fetch):
+                messages.error(request, "Revise lo que está marcado en rojo en la tienda.")
         else:
-            messages.error(request, "Revise lo que está marcado en rojo.")
+            if not (solicita_modal and es_fetch):
+                messages.error(request, "Revise lo que está marcado en rojo.")
     else:
         formulario = FormularioProducto(instance=objeto)
         formulario_tienda = FormularioTienda(
@@ -249,8 +273,62 @@ def producto(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
         "tienda": tienda,
         "existencia": existencia,
         "es_nuevo": objeto.pk is None,
+        "modal": solicita_modal,
+        "accion_formulario": (request.path + "?modal=1") if solicita_modal else "",
     }
+    if solicita_modal and es_fetch:
+        if request.method == "POST":
+            html = render_to_string(
+                "catalogos/_producto_modal.html", contexto, request=request
+            )
+            return JsonResponse({"ok": False, "html": html})
+        return render(request, "catalogos/_producto_modal.html", contexto)
     return render(request, "catalogos/producto.html", contexto)
+
+
+@login_required
+@requiere_lectura("productos")
+def productos_plantilla(request: HttpRequest) -> HttpResponse:
+    """Descarga la plantilla Excel para cargar productos en lote."""
+    contenido = generar_plantilla(_tienda_trabajo(request))
+    respuesta = HttpResponse(
+        contenido,
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    respuesta["Content-Disposition"] = (
+        'attachment; filename="plantilla_productos_facturero.xlsx"'
+    )
+    return respuesta
+
+
+@login_required
+@requiere_lectura("productos")
+@require_POST
+def productos_carga_revisar(request: HttpRequest) -> JsonResponse:
+    """Valida el archivo de carga masiva y devuelve la vista previa."""
+    exigir_escritura(request, "productos")
+    archivo = request.FILES.get("archivo")
+    if archivo is None:
+        return JsonResponse(
+            {"ok": False, "error": "Elija un archivo Excel (.xlsx) o CSV."},
+            status=400,
+        )
+    return JsonResponse(analizar_archivo(archivo, _tienda_trabajo(request)))
+
+
+@login_required
+@requiere_lectura("productos")
+@require_POST
+def productos_carga_importar(request: HttpRequest) -> JsonResponse:
+    """Importa las filas válidas del archivo de carga masiva."""
+    exigir_escritura(request, "productos")
+    archivo = request.FILES.get("archivo")
+    if archivo is None:
+        return JsonResponse(
+            {"ok": False, "error": "Elija un archivo Excel (.xlsx) o CSV."},
+            status=400,
+        )
+    return JsonResponse(importar_archivo(archivo, request, _tienda_trabajo(request)))
 
 
 def _heredar_del_producto(destino: ProductoTienda, origen: Producto) -> None:

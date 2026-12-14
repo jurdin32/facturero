@@ -1461,23 +1461,17 @@ class PruebasDelEditorDeLaDescripcion(TestCase):
         producto = crear_producto()
         respuesta = self.client.get(f"/panel_usuario/catalogos/productos/{producto.pk}/")
         self.assertContains(respuesta, "data-editor-rico")
-        self.assertContains(respuesta, "contenteditable=\"true\"")
+        self.assertContains(respuesta, "data-editor-host")
 
-    def test_la_pantalla_carga_el_guion_del_editor(self):
+    def test_la_pantalla_carga_richtexteditor(self):
         producto = crear_producto()
         respuesta = self.client.get(f"/panel_usuario/catalogos/productos/{producto.pk}/")
         self.assertContains(respuesta, "js/editor_rico.js")
-
-    def test_la_barra_de_la_tabla_trae_unir_y_dividir(self):
-        producto = crear_producto()
-        respuesta = self.client.get(f"/panel_usuario/catalogos/productos/{producto.pk}/")
-
-        self.assertContains(respuesta, 'data-tabla="unir"')
-        self.assertContains(respuesta, 'data-tabla="dividir"')
-        self.assertContains(respuesta, 'data-tabla="marcar-fila"')
-        self.assertContains(respuesta, 'data-tabla="marcar-columna"')
-        self.assertContains(respuesta, "data-cuenta-celdas")
-        self.assertContains(respuesta, "data-ancho")
+        self.assertContains(respuesta, "richtexteditor/rte.min.js")
+        self.assertContains(respuesta, "richtexteditor/rte_theme_default.min.css")
+        self.assertContains(respuesta, "richtexteditor/plugins/all_plugins.min.js")
+        self.assertContains(respuesta, "richtexteditor/lang/rte-lang-es.js")
+        self.assertContains(respuesta, "RTE_DefaultConfig.url_base")
 
 
 class PruebasDeLasFotos(TestCase):

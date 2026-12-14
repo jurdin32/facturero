@@ -1,0 +1,400 @@
+<form method="post" enctype="multipart/form-data" id="formulario-producto" novalidate action="{{ accion_formulario|default:'' }}" data-formulario-producto>{% csrf_token %}{% if modal %}<input type="hidden" name="modal" value="1">{% endif %}
+
+  {% comment %}
+  La ficha, como el asistente de configuración del SRI: arriba la barra con el
+  progreso y los tres pasos —se puede saltar a cualquiera— y debajo el paso que
+  se esté viendo. Sin JavaScript se ven los tres seguidos, que es como se envía.
+  {% endcomment %}
+  <div class="bloque asistente" data-asistente>
+    <div class="asistente-barra">
+      {% include "fragmentos/progreso.html" with valor=33 etiqueta="Progreso de la ficha del producto" %}
+      <span class="asistente-cuenta" data-cuenta>1 de 3</span>
+    </div>
+    <ol class="pasos" data-pasos>
+      <li class="paso paso-activo" data-paso="1">
+        <a href="#paso-basico" data-ir="1" aria-current="step">
+          <span class="paso-numero">1</span>
+          <span class="paso-texto">
+            <span class="paso-titulo">Lo básico</span>
+            <span class="paso-que">Lo que se factura</span>
+          </span>
+        </a>
+      </li>
+      <li class="paso" data-paso="2">
+        <a href="#paso-tienda" data-ir="2">
+          <span class="paso-numero">2</span>
+          <span class="paso-texto">
+            <span class="paso-titulo">En la tienda</span>
+            <span class="paso-que">Publicarlo y ponerle precio</span>
+          </span>
+        </a>
+      </li>
+      <li class="paso" data-paso="3">
+        <a href="#paso-ficha" data-ir="3">
+          <span class="paso-numero">3</span>
+          <span class="paso-texto">
+            <span class="paso-titulo">Fotos y descripción</span>
+            <span class="paso-que">Lo que se ve en la web</span>
+          </span>
+        </a>
+      </li>
+    </ol>
+  </div>
+
+  <section class="bloque" id="paso-basico" data-seccion="1">
+    <div class="columnas columnas-paso">
+      <div class="columna-principal">
+
+        <section class="tarjeta-ficha">
+          <h3 class="tarjeta-ficha-titulo">Lo que es</h3>
+          <div class="row">
+            <div class="cell-5">
+              <div class="campo-caja">
+                <label class="etiqueta" for="{{ formulario.tipo.id_for_label }}">{{ formulario.tipo.label }}</label>
+                {{ formulario.tipo }}
+                <p class="ayuda">Un bien lleva inventario; un servicio no se agota.</p>
+              </div>
+            </div>
+            <div class="cell-4">
+              <div class="campo-caja">
+                <label class="etiqueta" for="{{ formulario.codigo_principal.id_for_label }}">{{ formulario.codigo_principal.label }}</label>
+                {{ formulario.codigo_principal }}
+                {% if formulario.codigo_principal.errors %}<p class="error">{{ formulario.codigo_principal.errors.0 }}</p>{% endif %}
+              </div>
+            </div>
+            <div class="cell-3">
+              <div class="campo-caja">
+                <label class="etiqueta" for="{{ formulario.unidad_medida.id_for_label }}">{{ formulario.unidad_medida.label }}</label>
+                {{ formulario.unidad_medida }}
+                <p class="ayuda">Vacía: UNIDAD o SERVICIO.</p>
+              </div>
+            </div>
+            <div class="cell-12">
+              <div class="campo-caja">
+                <label class="etiqueta" for="{{ formulario.descripcion.id_for_label }}">{{ formulario.descripcion.label }}</label>
+                {{ formulario.descripcion }}
+                {% if formulario.descripcion.errors %}<p class="error">{{ formulario.descripcion.errors.0 }}</p>{% endif %}
+                <p class="ayuda">Es el texto que sale en la factura: escríbalo como quiere que lo lea el cliente.</p>
+              </div>
+            </div>
+            <div class="cell-12">
+              <div class="campo-caja">
+                <label class="etiqueta" for="{{ formulario.datos_adicionales.id_for_label }}">Detalles adicionales</label>
+                {{ formulario.datos_adicionales }}
+                <p class="ayuda">Se copian en cada línea (hasta 3 campos): MARCA=ACME; GARANTIA=12 MESES</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="tarjeta-ficha" id="bloque-inventario">
+          <h3 class="tarjeta-ficha-titulo">Inventario</h3>
+          <div class="row">
+            {% if es_nuevo %}
+              <div class="cell-4">
+                <div class="campo-caja">
+                  <label class="etiqueta" for="{{ formulario.stock_inicial.id_for_label }}">Con cuánto empieza</label>
+                  {{ formulario.stock_inicial }}
+                  <p class="ayuda">Queda como el primer movimiento del libro.</p>
+                </div>
+              </div>
+            {% endif %}
+            <div class="cell-4">
+              <div class="campo-caja">
+                <label class="etiqueta" for="{{ formulario.minimo.id_for_label }}">Mínimo para reponer</label>
+                {{ formulario.minimo }}
+              </div>
+            </div>
+            <div class="{% if es_nuevo %}cell-4{% else %}cell-8{% endif %}">
+              <div class="campo-caja">
+                <label class="etiqueta" for="{{ formulario.ubicacion.id_for_label }}">Ubicación</label>
+                {{ formulario.ubicacion }}
+              </div>
+            </div>
+          </div>
+          {% if not es_nuevo %}
+            <p class="ayuda">
+              La existencia no se cambia aquí: se mueve con entradas, salidas y ajustes, para que
+              el libro cuadre. <a class="enlace" href="{% url 'inventario:kardex' producto.pk %}">Mover el inventario</a>
+            </p>
+          {% endif %}
+        </section>
+      </div>
+
+      <aside class="columna-lateral">
+        <section class="tarjeta-ficha">
+          <h3 class="tarjeta-ficha-titulo">A cómo se factura</h3>
+          <div class="row">
+            <div class="cell-5">
+              <div class="campo-caja">
+                <label class="etiqueta" for="{{ formulario.precio_unitario.id_for_label }}">Precio sin IVA</label>
+                {{ formulario.precio_unitario }}
+                {% if formulario.precio_unitario.errors %}<p class="error">{{ formulario.precio_unitario.errors.0 }}</p>{% endif %}
+              </div>
+            </div>
+            <div class="cell-7">
+              <div class="campo-caja">
+                <label class="etiqueta" for="{{ formulario.codigo_porcentaje_iva.id_for_label }}">IVA que aplica</label>
+                {{ formulario.codigo_porcentaje_iva }}
+              </div>
+            </div>
+          </div>
+          <div class="campo-caja">
+            <label class="etiqueta" for="{{ formulario.codigo_auxiliar.id_for_label }}">Código auxiliar</label>
+            {{ formulario.codigo_auxiliar }}
+            <p class="ayuda">Código de barras o del fabricante, si lo tiene.</p>
+          </div>
+        </section>
+
+        <section class="tarjeta-ficha">
+          <h3 class="tarjeta-ficha-titulo">Estado</h3>
+          <div class="campo-caja">
+            <label class="switch">
+              {{ formulario.activo }}
+              <span class="caption-append">Ofrecerlo en las facturas nuevas</span>
+            </label>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <div class="acciones-fila acciones-paso">
+      <button type="button" class="button" data-seguir="2">Seguir con la tienda</button>
+    </div>
+  </section>
+
+  <section class="bloque" id="paso-tienda" data-seccion="2">
+    <p class="ayuda paso-nota">
+      Si no se publica, se sigue facturando igual y no aparece en la web.
+    </p>
+
+    {% if formulario_tienda.non_field_errors %}
+      <p class="error">{{ formulario_tienda.non_field_errors.0 }}</p>
+    {% endif %}
+
+    <section class="tarjeta-ficha">
+    <div class="row">
+      <div class="cell-5">
+        <div class="campo-caja">
+          <label class="switch">
+            {{ formulario_tienda.publicado }}
+            <span class="caption-append">Publicado en la tienda</span>
+          </label>
+        </div>
+      </div>
+      <div class="cell-5">
+        <div class="campo-caja">
+          <label class="switch">
+            {{ formulario_tienda.destacado }}
+            <span class="caption-append">Destacado en la portada</span>
+          </label>
+        </div>
+      </div>
+      <div class="cell-2">
+        <div class="campo-caja">
+          <label class="etiqueta" for="{{ formulario_tienda.orden.id_for_label }}">Orden</label>
+          {{ formulario_tienda.orden }}
+          {% if formulario_tienda.orden.errors %}<p class="error">{{ formulario_tienda.orden.errors.0 }}</p>{% endif %}
+          <p class="ayuda">Menor número, primero.</p>
+        </div>
+      </div>
+
+      <div class="cell-6">
+        <div class="campo-caja">
+          <label class="etiqueta" for="{{ formulario_tienda.categoria.id_for_label }}">Categoría</label>
+          {{ formulario_tienda.categoria }}
+          {% if formulario_tienda.categoria.errors %}<p class="error">{{ formulario_tienda.categoria.errors.0 }}</p>{% endif %}
+          <p class="ayuda">Dónde se encuentra en el menú de la tienda. <a class="enlace" href="{% url 'gestion_tienda:categorias' %}" target="_blank" rel="noopener">administrar las categorías</a></p>
+        </div>
+      </div>
+      <div class="cell-6">
+        <div class="campo-caja">
+          <label class="etiqueta" for="{{ formulario_tienda.titulo.id_for_label }}">Nombre en la web</label>
+          {{ formulario_tienda.titulo }}
+          {% if formulario_tienda.titulo.errors %}<p class="error">{{ formulario_tienda.titulo.errors.0 }}</p>{% endif %}
+          <p class="ayuda">Si se deja vacío se usa la descripción del producto.</p>
+        </div>
+      </div>
+      <div class="cell-12">
+        <div class="campo-caja">
+          <label class="etiqueta" for="{{ formulario_tienda.resumen.id_for_label }}">Resumen</label>
+          {{ formulario_tienda.resumen }}
+          {% if formulario_tienda.resumen.errors %}<p class="error">{{ formulario_tienda.resumen.errors.0 }}</p>{% endif %}
+          <p class="ayuda">Una o dos líneas para el listado y el buscador.</p>
+        </div>
+      </div>
+
+      <div class="cell-3">
+        <div class="campo-caja">
+          <label class="etiqueta" for="{{ formulario_tienda.precio_web.id_for_label }}">Precio en la web</label>
+          {{ formulario_tienda.precio_web }}
+          {% if formulario_tienda.precio_web.errors %}<p class="error">{{ formulario_tienda.precio_web.errors.0 }}</p>{% endif %}
+          <p class="ayuda">Sin IVA. Vacío: el del producto.</p>
+        </div>
+      </div>
+      <div class="cell-3">
+        <div class="campo-caja">
+          <label class="etiqueta" for="{{ formulario_tienda.precio_oferta.id_for_label }}">Precio de oferta</label>
+          {{ formulario_tienda.precio_oferta }}
+          {% if formulario_tienda.precio_oferta.errors %}<p class="error">{{ formulario_tienda.precio_oferta.errors.0 }}</p>{% endif %}
+          <p class="ayuda">Sin IVA; tiene que ser menor.</p>
+        </div>
+      </div>
+      <div class="cell-2" id="bloque-envio">
+        <div class="campo-caja">
+          <label class="etiqueta" for="{{ formulario_tienda.peso.id_for_label }}">Peso (kg)</label>
+          {{ formulario_tienda.peso }}
+          {% if formulario_tienda.peso.errors %}<p class="error">{{ formulario_tienda.peso.errors.0 }}</p>{% endif %}
+          <p class="ayuda">Opcional: para calcular el envío.</p>
+        </div>
+      </div>
+      <div class="cell-2">
+        <div class="campo-caja">
+          <label class="etiqueta" for="{{ formulario_tienda.oferta_desde.id_for_label }}">Oferta desde</label>
+          {{ formulario_tienda.oferta_desde }}
+          {% if formulario_tienda.oferta_desde.errors %}<p class="error">{{ formulario_tienda.oferta_desde.errors.0 }}</p>{% endif %}
+          <p class="ayuda">Si se deja vacío, la oferta no caduca.</p>
+        </div>
+      </div>
+      <div class="cell-2">
+        <div class="campo-caja">
+          <label class="etiqueta" for="{{ formulario_tienda.oferta_hasta.id_for_label }}">Oferta hasta</label>
+          {{ formulario_tienda.oferta_hasta }}
+          {% if formulario_tienda.oferta_hasta.errors %}<p class="error">{{ formulario_tienda.oferta_hasta.errors.0 }}</p>{% endif %}
+        </div>
+      </div>
+    </div>
+    </section>
+
+    <div class="acciones-fila acciones-paso">
+      <button type="button" class="button outline dark" data-seguir="1">Atrás</button>
+      <button type="button" class="button" data-seguir="3">Seguir con las fotos</button>
+    </div>
+  </section>
+
+  <section class="bloque" id="paso-ficha" data-seccion="3">
+    <p class="ayuda paso-nota">
+      Lo que se ve en la ficha del producto en la web.
+    </p>
+
+    <section class="tarjeta-ficha">
+      <h3 class="tarjeta-ficha-titulo">Descripción larga</h3>
+      <div class="campo-caja">
+        <div class="editor-rico editor-rico-rte" data-editor-rico>
+          <div class="editor-rico-host" data-editor-host></div>
+          <input type="hidden" name="descripcion_larga" id="id_descripcion_larga"
+                 value="{{ formulario_tienda.descripcion_larga.value|default_if_none:'' }}"
+                 data-campo>
+        </div>
+        <p class="ayuda">Se ve tal como quedará en la web. Escriba con formato, listas, enlaces y tablas; el editor guarda el HTML limpio de la descripción.</p>
+      </div>
+    </section>
+
+    <section class="tarjeta-ficha">
+      <h3 class="tarjeta-ficha-titulo">Fotos y videos</h3>
+        <p class="ayuda">
+          Arrastre las fotos o los videos al recuadro, o elíjalos con el botón. La
+          primera foto es la principal. Las fotos se reducen solas al subirlas: se ven
+          igual de bien y pesan mucho menos.
+        </p>
+        {{ formset_imagenes.management_form }}
+
+        <div class="fotos" data-fotos
+             data-nombre="{% if formulario_tienda.titulo.value %}{{ formulario_tienda.titulo.value }}{% else %}{{ producto.descripcion|default:'Producto' }}{% endif %}">
+          <div class="fotos-soltar" data-soltar>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 16V4"></path><path d="m7 9 5-5 5 5"></path>
+              <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path>
+            </svg>
+            <div class="fotos-soltar-texto">
+              <p class="fotos-titulo">Arrastre las fotos o los videos aquí</p>
+              <p class="fotos-nota">JPG, PNG o WEBP · MP4 o WEBM · puede soltar varios a la vez</p>
+            </div>
+            <button type="button" class="boton" data-elegir>Añadir archivos</button>
+            <input class="fotos-archivo" type="file" accept="image/*,video/mp4,video/webm,video/quicktime"
+                   multiple data-archivo
+                   aria-label="Elegir las fotos y los videos del producto">
+          </div>
+
+          <ul class="fotos-lista" data-rejilla>
+            {% for foto in formset_imagenes %}
+              <li class="foto" data-foto-tarjeta>
+                {{ foto.id }}
+                <div class="foto-mini">
+                  {% if foto.instance.pk %}
+                    {% if foto.instance.es_video %}
+                      <video src="{{ foto.instance.imagen.url }}#t=0.1" data-vista
+                             muted playsinline preload="metadata"
+                             aria-label="{{ foto.instance.alt }}"></video>
+                      <span class="foto-tipo" aria-hidden="true">▶</span>
+                    {% else %}
+                      <img src="{{ foto.instance.imagen.url }}" alt="{{ foto.instance.alt }}" data-vista>
+                    {% endif %}
+                  {% else %}
+                    <img alt="" data-vista hidden>
+                    <video data-vista-video hidden muted playsinline preload="metadata"></video>
+                    <span class="foto-vacia" data-vacia>·</span>
+                    <span class="foto-tipo" data-tipo hidden aria-hidden="true">▶</span>
+                  {% endif %}
+                </div>
+                <span class="foto-nombre" data-nombre-foto>
+                  {% if foto.instance.pk %}{{ foto.instance.nombre_archivo }}{% else %}Foto nueva{% endif %}
+                </span>
+                <span class="foto-peso" data-peso>
+                  {% if foto.instance.peso %}{{ foto.instance.peso|filesizeformat }}{% endif %}
+                </span>
+                <span class="foto-principal">Principal</span>
+                <div class="foto-acciones">
+                  <button type="button" data-izquierda aria-label="Moverla arriba">↑</button>
+                  <button type="button" data-derecha aria-label="Moverla abajo">↓</button>
+                  <button type="button" class="foto-quitar" data-quitar
+                          aria-label="Quitar la foto">×</button>
+                </div>
+                <div class="foto-campos">
+                  {{ foto.imagen }}
+                  {{ foto.orden }}
+                  {{ foto.DELETE }}
+                  {{ foto.alt }}
+                </div>
+                {% if foto.imagen.errors %}<p class="error">{{ foto.imagen.errors.0 }}</p>{% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+
+          <p class="foto-aviso" data-aviso aria-live="polite"></p>
+        </div>
+
+        <template data-plantilla-foto>
+          <li class="foto" data-foto-tarjeta>
+            <div class="foto-mini">
+              <img alt="" data-vista hidden>
+              <video data-vista-video hidden muted playsinline preload="metadata"></video>
+              <span class="foto-vacia" data-vacia>·</span>
+              <span class="foto-tipo" data-tipo hidden aria-hidden="true">▶</span>
+            </div>
+            <span class="foto-nombre" data-nombre-foto>Foto nueva</span>
+            <span class="foto-peso" data-peso></span>
+            <span class="foto-principal">Principal</span>
+            <div class="foto-acciones">
+              <button type="button" data-izquierda aria-label="Moverla arriba">↑</button>
+              <button type="button" data-derecha aria-label="Moverla abajo">↓</button>
+              <button type="button" class="foto-quitar" data-quitar
+                      aria-label="Quitar la foto">×</button>
+            </div>
+            <div class="foto-campos">{{ formset_imagenes.empty_form }}</div>
+          </li>
+        </template>
+
+        {% if formset_imagenes.non_form_errors %}
+          <p class="error">{{ formset_imagenes.non_form_errors.0 }}</p>
+        {% endif %}
+    </section>
+
+    <div class="acciones-fila acciones-paso">
+      <button type="button" class="button outline dark" data-seguir="2">Atrás</button>
+      <button type="submit" class="button success"><span class="mif-checkmark"></span> Guardar el producto</button>
+    </div>
+  </section>
+
+</form>

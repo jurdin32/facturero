@@ -10,6 +10,17 @@ app_name = "catalogos"
 
 urlpatterns = [
     path("productos/", views.productos, name="productos"),
+    path("productos/plantilla/", views.productos_plantilla, name="productos_plantilla"),
+    path(
+        "productos/carga-masiva/revisar/",
+        views.productos_carga_revisar,
+        name="productos_carga_revisar",
+    ),
+    path(
+        "productos/carga-masiva/importar/",
+        views.productos_carga_importar,
+        name="productos_carga_importar",
+    ),
     path("productos/nuevo/", views.producto, name="producto_nuevo"),
     path("productos/<int:pk>/", views.producto, name="producto"),
     path("clientes/", views.clientes, name="clientes"),

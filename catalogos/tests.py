@@ -7,9 +7,12 @@ desde el producto: si se cambia, aquí se ve.
 
 from __future__ import annotations
 
+import io
+import json
 import shutil
 import tempfile
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -24,8 +27,11 @@ from factec.django.documentos import (
     Vehiculo,
 )
 
-from inventario.models import Existencia
-from tienda.models import ProductoTienda
+from openpyxl import load_workbook
+
+from catalogos.carga_masiva import COLUMNAS, COLUMNAS_OBLIGATORIAS, generar_plantilla
+from inventario.models import Existencia, Movimiento
+from tienda.models import Categoria, ImagenProducto, ProductoTienda
 
 __all__ = [
     "PruebasDelCatalogo",
@@ -526,3 +532,274 @@ class PruebasDeLaTiendaEnElCatalogo(TestCase):
         self.assertIsNotNone(tienda)
         self.assertFalse(tienda.publicado)
         self.assertEqual(tienda.imagenes.count(), 1)
+
+class PruebasDeLaCargaMasiva(TestCase):
+    """La plantilla, la vista previa y la importación de productos en lote."""
+
+    def setUp(self) -> None:
+        User.objects.create_user("quien-carga-el-catalogo", password="x")
+        self.client.force_login(User.objects.get(username="quien-carga-el-catalogo"))
+
+    def _archivo(self, filas, nombre="productos.xlsx"):
+        libro = load_workbook(io.BytesIO(generar_plantilla(None)))
+        hoja = libro["Productos"]
+        for fila in filas:
+            hoja.append([fila.get(columna.clave, "") for columna in COLUMNAS])
+        salida = io.BytesIO()
+        libro.save(salida)
+        return SimpleUploadedFile(
+            nombre,
+            salida.getvalue(),
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+
+    def _fila_valida(self, **cambios):
+        fila = {
+            "tipo": "Producto (bien)",
+            "codigo_principal": "P-001",
+            "descripcion": "CAJA DE DOCE",
+            "precio_unitario": "10,50",
+            "codigo_porcentaje_iva": "IVA 15%",
+            "unidad_medida": "CAJA",
+            "codigo_auxiliar": "CAJ-12",
+            "datos_adicionales": "MARCA=ACME",
+            "activo": "Sí",
+            "stock_inicial": "12",
+            "minimo": "5",
+            "ubicacion": "Bodega A",
+            "publicado": "Sí",
+            "destacado": "No",
+            "orden": "2",
+            "titulo": "Caja de doce",
+            "resumen": "Doce unidades",
+            "descripcion_larga": "**Algodón**",
+            "precio_web": "9,99",
+            "precio_oferta": "",
+            "peso": "0,250",
+            "oferta_desde": "",
+            "oferta_hasta": "",
+            "fotos": "",
+            "fotos_alt": "",
+        }
+        fila.update(cambios)
+        return fila
+
+    def test_la_plantilla_trae_todas_las_columnas_y_las_obligatorias_en_rojo(self):
+        respuesta = self.client.get("/panel_usuario/catalogos/productos/plantilla/")
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIn("spreadsheetml", respuesta["Content-Type"])
+        self.assertIn("plantilla_productos_facturero.xlsx", respuesta["Content-Disposition"])
+        libro = load_workbook(io.BytesIO(respuesta.content))
+        hoja = libro["Productos"]
+        titulos = [hoja.cell(1, i).value for i in range(1, len(COLUMNAS) + 1)]
+        self.assertEqual(titulos, [columna.titulo for columna in COLUMNAS])
+        self.assertEqual(
+            [columna.titulo for columna in COLUMNAS_OBLIGATORIAS],
+            ["Tipo", "Código principal", "Descripción", "Precio sin IVA", "IVA"],
+        )
+        for indice, columna in enumerate(COLUMNAS, 1):
+            relleno = hoja.cell(1, indice).fill
+            self.assertEqual(relleno.fill_type, "solid")
+            if columna.obligatoria:
+                self.assertTrue(relleno.start_color.rgb.endswith("C00000"))
+            else:
+                self.assertTrue(relleno.start_color.rgb.endswith("334155"))
+        self.assertIn("Instrucciones", libro.sheetnames)
+        self.assertIn("Ejemplo", libro.sheetnames)
+
+    def test_la_vista_previa_senala_faltantes_y_repetidos_sin_guardar(self):
+        archivo = self._archivo(
+            [
+                self._fila_valida(),
+                self._fila_valida(codigo_principal="SIN-DESC", descripcion=""),
+                self._fila_valida(descripcion="REPETIDO"),
+            ]
+        )
+
+        respuesta = self.client.post(
+            "/panel_usuario/catalogos/productos/carga-masiva/revisar/",
+            {"archivo": archivo},
+            HTTP_X_REQUESTED_WITH="fetch",
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        datos = respuesta.json()
+        self.assertTrue(datos["ok"])
+        self.assertEqual(datos["resumen"]["total"], 3)
+        self.assertEqual(datos["resumen"]["validos"], 1)
+        self.assertEqual(datos["resumen"]["con_errores"], 2)
+        self.assertEqual(Producto.objects.count(), 0)
+        self.assertTrue(any("Descripción" in e for e in datos["filas"][1]["errores"]))
+        self.assertTrue(any("repetido" in e.lower() for e in datos["filas"][2]["errores"]))
+
+    def test_importar_guarda_producto_tienda_inventario_y_descripcion(self):
+        Categoria.objects.create(nombre="Ropa")
+        archivo = self._archivo([self._fila_valida(categoria="Ropa")])
+
+        respuesta = self.client.post(
+            "/panel_usuario/catalogos/productos/carga-masiva/importar/",
+            {"archivo": archivo},
+            HTTP_X_REQUESTED_WITH="fetch",
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        datos = respuesta.json()
+        self.assertTrue(datos["ok"])
+        self.assertEqual(datos["importados"], 1)
+        self.assertEqual(datos["con_errores"], 0)
+        producto = Producto.objects.get(codigo_principal="P-001")
+        self.assertEqual(producto.precio_unitario, Decimal("10.50"))
+        self.assertEqual(producto.unidad_medida, "CAJA")
+        self.assertTrue(producto.activo)
+        existencia = Existencia.objects.get(producto=producto)
+        self.assertEqual(existencia.minimo, Decimal("5"))
+        self.assertEqual(existencia.ubicacion, "Bodega A")
+        movimiento = Movimiento.objects.get(producto=producto)
+        self.assertEqual(movimiento.cantidad, Decimal("12"))
+        tienda = ProductoTienda.de(producto)
+        self.assertIsNotNone(tienda)
+        self.assertTrue(tienda.publicado)
+        self.assertEqual(tienda.titulo, "Caja de doce")
+        self.assertEqual(tienda.resumen, "Doce unidades")
+        self.assertIn("<strong>Algodón</strong>", tienda.descripcion_larga)
+        self.assertEqual(tienda.precio_web, Decimal("9.99"))
+        self.assertEqual(tienda.categoria.nombre, "Ropa")
+        self.assertEqual(tienda.orden, 2)
+
+    def test_importar_acepta_csv_con_columnas_obligatorias(self):
+        contenido = (
+            "Tipo;Código principal;Descripción;Precio sin IVA;IVA\n"
+            "Servicio;HORA;HORA DE CONSULTA;25,00;IVA 15%\n"
+        ).encode("utf-8")
+        archivo = SimpleUploadedFile("productos.csv", contenido, content_type="text/csv")
+
+        respuesta = self.client.post(
+            "/panel_usuario/catalogos/productos/carga-masiva/importar/",
+            {"archivo": archivo},
+            HTTP_X_REQUESTED_WITH="fetch",
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.json()["importados"], 1)
+        producto = Producto.objects.get(codigo_principal="HORA")
+        self.assertEqual(producto.tipo, "servicio")
+        self.assertEqual(producto.precio_unitario, Decimal("25"))
+
+    def test_importar_descarga_las_fotos_indicadas(self):
+        class RespuestaFoto:
+            headers = {"Content-Type": "image/png"}
+            status_code = 200
+
+            def raise_for_status(self):
+                return None
+
+            def iter_content(self, tamano):
+                yield b"\x89PNG\r\n\x1a\n"
+
+            def close(self):
+                return None
+
+        with tempfile.TemporaryDirectory() as carpeta, override_settings(MEDIA_ROOT=carpeta):
+            with patch("catalogos.carga_masiva.requests.get", return_value=RespuestaFoto()):
+                archivo = self._archivo(
+                    [
+                        self._fila_valida(
+                            fotos="https://example.com/frente.png",
+                            fotos_alt="Frente de la caja",
+                        )
+                    ]
+                )
+                respuesta = self.client.post(
+                    "/panel_usuario/catalogos/productos/carga-masiva/importar/",
+                    {"archivo": archivo},
+                    HTTP_X_REQUESTED_WITH="fetch",
+                )
+
+            self.assertEqual(respuesta.status_code, 200)
+            self.assertEqual(respuesta.json()["importados"], 1)
+            producto = Producto.objects.get(codigo_principal="P-001")
+            imagen = ImagenProducto.objects.get(producto_id=producto.pk)
+            self.assertEqual(imagen.alt, "Frente de la caja")
+            self.assertFalse(imagen.es_video)
+            self.assertTrue(imagen.imagen.name.endswith(".png"))
+
+    def test_avisa_de_las_columnas_obligatorias_que_faltan(self):
+        archivo = SimpleUploadedFile("productos.csv", b"Tipo;Descripcion\nServicio;Prueba\n")
+
+        respuesta = self.client.post(
+            "/panel_usuario/catalogos/productos/carga-masiva/revisar/",
+            {"archivo": archivo},
+            HTTP_X_REQUESTED_WITH="fetch",
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        datos = respuesta.json()
+        self.assertFalse(datos["ok"])
+        self.assertIn("Código principal", datos["error"])
+        self.assertIn("Precio sin IVA", datos["error"])
+
+
+class PruebasDelModalDeProducto(TestCase):
+    """El alta y la edición se abren como fragmento en el modal del catálogo."""
+
+    def setUp(self) -> None:
+        User.objects.create_user("quien-usa-el-modal", password="x")
+        self.client.force_login(User.objects.get(username="quien-usa-el-modal"))
+
+    def test_la_lista_trae_los_modales_y_el_boton_de_carga_masiva(self):
+        pagina = self.client.get("/panel_usuario/catalogos/productos/").content.decode()
+
+        self.assertIn('id="modal-producto"', pagina)
+        self.assertIn('id="modal-carga"', pagina)
+        self.assertIn("data-abrir-producto", pagina)
+        self.assertIn("data-abrir-carga", pagina)
+        self.assertIn("catalogos/productos/plantilla/", pagina)
+
+    def test_el_formulario_se_pide_como_fragmento_para_el_modal(self):
+        respuesta = self.client.get(
+            "/panel_usuario/catalogos/productos/nuevo/?modal=1",
+            HTTP_X_REQUESTED_WITH="fetch",
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "data-formulario-producto")
+        self.assertContains(respuesta, 'name="modal" value="1"')
+        self.assertContains(respuesta, "titulo-modal-producto")
+        self.assertContains(respuesta, "action=\"/panel_usuario/catalogos/productos/nuevo/?modal=1\"")
+
+    def test_guardar_desde_el_modal_responde_json(self):
+        respuesta = self.client.post(
+            "/panel_usuario/catalogos/productos/nuevo/?modal=1",
+            {
+                "modal": "1",
+                "tipo": "servicio",
+                "codigo_principal": "HORA-MODAL",
+                "descripcion": "HORA DE CONSULTA",
+                "unidad_medida": "HORA",
+                "precio_unitario": "25",
+                "codigo_porcentaje_iva": "4",
+                "activo": "on",
+            },
+            HTTP_X_REQUESTED_WITH="fetch",
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        datos = respuesta.json()
+        self.assertTrue(datos["ok"])
+        self.assertEqual(datos["redirect"], "/panel_usuario/catalogos/productos/")
+        self.assertTrue(Producto.objects.filter(codigo_principal="HORA-MODAL").exists())
+
+    def test_un_error_en_el_modal_devuelve_el_fragmento(self):
+        respuesta = self.client.post(
+            "/panel_usuario/catalogos/productos/nuevo/?modal=1",
+            {"modal": "1", "tipo": "servicio", "codigo_principal": "", "descripcion": ""},
+            HTTP_X_REQUESTED_WITH="fetch",
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        datos = respuesta.json()
+        self.assertFalse(datos["ok"])
+        self.assertIn("data-formulario-producto", datos["html"])
+        self.assertEqual(Producto.objects.count(), 0)
+

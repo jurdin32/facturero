@@ -12,6 +12,10 @@
   var TOTAL = 3;
 
   function arrancar(caja) {
+    if (caja.dataset.asistenteListo) {
+      return;
+    }
+    caja.dataset.asistenteListo = "1";
     var formulario = caja.closest("form") || document;
     var secciones = Array.prototype.slice.call(
       formulario.querySelectorAll("[data-seccion]")
@@ -102,4 +106,6 @@
   } else {
     arrancarTodo();
   }
+
+  window.AsistenteProducto = { arrancar: arrancarTodo };
 })();
