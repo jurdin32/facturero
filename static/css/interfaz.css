@@ -6147,3 +6147,149 @@ body.densidad-compacta .table td { padding-top: 6px; padding-bottom: 6px; }
 #id_roles { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 #id_roles > div { min-width: 170px; }
 #id_roles label { display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--tinta); }
+
+
+/* --------------------------------------------------- un solo estilo de modales
+ *
+ * Las ventanas de Metro (diálogos y ventanas) siguen la misma estructura que las
+ * .modal-caja de la casa: cabecera clara con borde, cuerpo con aire, pie con
+ * acciones y cierre discreto. Así cualquier modal de la aplicación se ve igual.
+ */
+
+.dialog {
+  border: 1px solid var(--linea-2);
+  border-radius: 12px;
+  background: var(--hoja);
+  box-shadow: 0 18px 48px rgba(16, 24, 40, .22);
+  overflow: hidden;
+  max-height: calc(100vh - 48px);
+}
+.dialog-title {
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 16px 56px 16px 24px;
+  background: var(--hoja-2);
+  border-bottom: 1px solid var(--linea);
+  font-family: var(--sans);
+  font-size: var(--texto-titulo);
+  font-weight: 600;
+  color: var(--tinta);
+}
+.dialog-content {
+  padding: 20px 24px;
+  font-family: var(--sans);
+  font-size: var(--texto-m);
+  color: var(--tinta-2);
+  line-height: 1.55;
+}
+.dialog-actions {
+  gap: 12px;
+  padding: 16px 24px;
+  background: var(--hoja-2);
+  border-top: 1px solid var(--linea);
+}
+.dialog .closer {
+  top: 12px;
+  right: 16px;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radio-s);
+  background: transparent;
+  color: var(--tinta-3);
+}
+.dialog .closer:hover { background: var(--linea); color: var(--tinta); }
+.dialog .closer:before { font-size: 22px; margin-top: -2px; }
+
+.window.ventana-buscador-win,
+.window.ventana-modal-win,
+.window.ventana-codigos {
+  --window-caption-background: var(--hoja-2);
+  --window-caption-color: var(--tinta);
+  --window-border-color: var(--linea-2);
+  --window-sys-button-color: var(--tinta-3);
+  --window-close-button-backgroud-hover: var(--rojo-tinte);
+  --window-close-button-color-hover: var(--rojo);
+  --window-background: var(--hoja);
+  --window-button-size: 2.5rem;
+  border: 1px solid var(--linea-2);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 18px 48px rgba(16, 24, 40, .22);
+}
+.window.ventana-buscador-win .window-caption,
+.window.ventana-modal-win .window-caption,
+.window.ventana-codigos .window-caption {
+  height: 3.5rem;
+  line-height: 3.5rem;
+  background: var(--hoja-2) !important;
+  color: var(--tinta) !important;
+  border-bottom: 1px solid var(--linea) !important;
+  cursor: default;
+}
+.window.ventana-buscador-win .window-caption .icon,
+.window.ventana-modal-win .window-caption .icon,
+.window.ventana-codigos .window-caption .icon { color: var(--marca); }
+.window.ventana-buscador-win .window-caption .title,
+.window.ventana-modal-win .window-caption .title,
+.window.ventana-codigos .window-caption .title {
+  color: var(--tinta);
+  font-size: var(--texto-titulo);
+  font-weight: 600;
+}
+.window.ventana-buscador-win .window-caption .buttons .sys-button,
+.window.ventana-modal-win .window-caption .buttons .sys-button,
+.window.ventana-codigos .window-caption .buttons .sys-button {
+  color: var(--tinta-3);
+  border-radius: var(--radio-s);
+}
+.window.ventana-buscador-win .window-caption .buttons .sys-button:hover,
+.window.ventana-modal-win .window-caption .buttons .sys-button:hover,
+.window.ventana-codigos .window-caption .buttons .sys-button:hover {
+  background: var(--linea);
+  color: var(--tinta);
+}
+.window.ventana-buscador-win .window-content,
+.window.ventana-modal-win .window-content,
+.window.ventana-codigos .window-content {
+  height: calc(100% - 3.5rem);
+  background: var(--hoja);
+  border: 0;
+}
+.ventana-modal-win .ventana-acciones {
+  padding: 16px 24px;
+  background: var(--hoja-2);
+  border-top: 1px solid var(--linea);
+}
+.ventana-modal-win .grupo-campos { padding: 24px; }
+
+/* En el modal de usuarios: interruptor para el acceso y permisos como fichas. */
+.campo-caja .switch-campo { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; font-weight: 500; color: var(--tinta); cursor: pointer; }
+.formulario-rejilla .campo-caja label.switch-campo > input[type="checkbox"] {
+  width: 48px;
+  height: 20px;
+  flex: none;
+  align-self: auto;
+}
+#id_roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+#id_roles > div { min-width: 0; }
+#id_roles label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--linea-2);
+  border-radius: 8px;
+  background: var(--hoja);
+  color: var(--tinta);
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color .12s ease, background .12s ease;
+}
+#id_roles label:hover { border-color: var(--marca); }
+#id_roles label:has(input:checked) { border-color: var(--marca); background: var(--marca-tinte); color: var(--marca-osc); }
+#id_roles input[type="checkbox"] { margin: 0; flex: 0 0 16px; }
+
+@media (max-width: 720px) {
+  .window[class*="ventana"] .window-content { height: calc(100% - 3.5rem) !important; }
+}

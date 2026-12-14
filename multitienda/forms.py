@@ -551,15 +551,15 @@ class FormularioUsuarioTienda(forms.ModelForm):
         self.persona = persona or self.instance
         self.fields["roles"].queryset = Rol.objects.filter(activo=True).order_by("nombre")
         nueva = not getattr(self.persona, "pk", None)
+        self.fields["is_active"].help_text = (
+            "Si se desactiva, la persona no puede entrar, pero no se borra la cuenta."
+        )
         if nueva:
             self.fields["is_active"].initial = True
             self.fields["clave"].required = True
             self.fields["clave"].help_text = "Al menos 8 caracteres y que no sea una clave común."
         else:
             self.fields["clave"].help_text = "Déjela en blanco para no cambiarla."
-            self.fields["is_active"].help_text = (
-                "Si se desmarca, la persona no puede entrar, pero no se borra nada."
-            )
             membresia = MiembroTienda.objects.filter(tienda=tienda, usuario=self.persona).first()
             if membresia is not None:
                 self.fields["rol"].initial = membresia.rol

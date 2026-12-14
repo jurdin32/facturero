@@ -77,6 +77,16 @@
                 {% if campo.help_text %}<p class="ayuda">{{ campo.help_text }}</p>{% endif %}
                 {% for error in campo.errors %}<p class="error-campo">{{ error }}</p>{% endfor %}
               </div>
+            {% elif campo.name == "is_active" %}
+              <div class="campo-caja{% if campo.errors %} campo-error{% endif %}">
+                <span class="etiqueta">{{ campo.label }}</span>
+                <label class="switch switch-campo">
+                  {{ campo }}
+                  <span class="caption-append">Acceso permitido</span>
+                </label>
+                {% if campo.help_text %}<p class="ayuda">{{ campo.help_text }}</p>{% endif %}
+                {% for error in campo.errors %}<p class="error-campo">{{ error }}</p>{% endfor %}
+              </div>
             {% else %}
               {% include "multitienda/_campo.html" with campo=campo %}
             {% endif %}
