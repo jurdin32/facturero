@@ -65,7 +65,10 @@ class FormularioInvitacion(forms.Form):
         widget=forms.TextInput(
             attrs=caja(icono="id-card", placeholder="0703886697001", inputmode="numeric")
         ),
-        help_text="El enlace quedará atado a este RUC y se usará una sola vez.",
+        help_text=(
+            "Primero se verifica en el SRI que el RUC esté activo y no cerrado. "
+            "El enlace queda atado a este RUC y se usa una sola vez."
+        ),
     )
 
     def clean_ruc(self) -> str:

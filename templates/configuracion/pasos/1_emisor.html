@@ -1,7 +1,8 @@
 {% comment %}
-Paso 1: el contribuyente. Los datos que el SRI publica de un RUC se pueden traer
-solos; lo que no consta en el catastro (el nombre comercial, las direcciones) hay
-que escribirlo.
+Paso 1: el contribuyente. Los datos que publica el SRI para el RUC (razón social,
+nombre comercial, dirección de la matriz, régimen y categoría) se traen solos; lo
+que no consta en el catastro (la dirección del establecimiento si es otra, la serie
+y el certificado) se completa después.
 {% endcomment %}
 
 <form method="post" id="formulario-paso" novalidate>{% csrf_token %}
@@ -19,8 +20,8 @@ que escribirlo.
         Datos del contribuyente cargados desde el SRI para el RUC
         <strong class="mono">{{ sri_consultado.ruc }}</strong>:
         <strong>{{ sri_consultado.razon_social }}</strong>.
-        Revise que coincidan y complete lo que el SRI no publica (nombre comercial,
-        direcciones, serie y certificado).
+        Revise que coincidan y complete lo que el SRI no publica (la dirección del
+        establecimiento si es otra, la serie y el certificado).
       </p>
       {% for aviso in sri_consultado.avisos %}
         <p>{{ aviso }}</p>

@@ -86,6 +86,8 @@ def resultado_del_sri(razon_social: str = RAZON_SOCIAL) -> sri_datos.ResultadoCo
         estado="ACTIVO",
         regimen="RIMPE",
         categoria="NEGOCIO POPULAR",
+        nombre_comercial="DIZOF",
+        dir_matriz="PANAMERICANA Y CARCHI",
         obligado_contabilidad=False,
         encontrado=True,
     )
@@ -179,6 +181,8 @@ class AsistenteTests(TestCase):
         self.assertRedirects(respuesta, self.url(2))
         self.configuracion.refresh_from_db()
         self.assertEqual(self.configuracion.razon_social, RAZON_SOCIAL)
+        self.assertEqual(self.configuracion.nombre_comercial, "DIZOF")
+        self.assertEqual(self.configuracion.dir_matriz, "PANAMERICANA Y CARCHI")
         self.assertEqual(self.configuracion.regimen, "RIMPE")
         self.assertEqual(self.configuracion.categoria, "NEGOCIO POPULAR")
 

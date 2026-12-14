@@ -9,14 +9,15 @@
       </p>
     </div>
   </div>
-  <form method="post" action="{% url 'multitienda:invitacion_nueva' %}" class="acciones-fila acciones-separadas">
-    {% csrf_token %}
-    <label class="etiqueta" for="id_ruc_invitacion">RUC del vendedor</label>
-    <input type="text" id="id_ruc_invitacion" name="ruc" class="campo-angosto"
-           placeholder="0703886697001" inputmode="numeric" maxlength="20" required>
-    <button type="submit" class="button primary small"><span class="mif-link"></span> Generar enlace</button>
-    <span class="ayuda">El enlace queda atado a ese RUC y no se puede usar dos veces.</span>
-  </form>
+  <div class="acciones-fila acciones-separadas">
+    <a class="button primary small" href="{% url 'multitienda:invitacion_nueva' %}">
+      <span class="mif-link"></span> Generar enlace
+    </a>
+    <span class="ayuda">
+      Antes de generar el enlace se consulta el SRI para verificar que el RUC esté
+      activo y no cerrado. El enlace queda atado a ese RUC y no se puede usar dos veces.
+    </span>
+  </div>
 
   {% if invitaciones %}
     <div class="desliza" style="margin-top:var(--e4)">

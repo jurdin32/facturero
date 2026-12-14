@@ -57,6 +57,7 @@ from .servicios import (
     registrar_movimiento,
     revocar_invitacion,
     tienda_de_usuario,
+    verificar_ruc_en_sri,
 )
 
 __all__ = [
@@ -329,7 +330,6 @@ def tiendas(request: HttpRequest) -> HttpResponse:
             **marco(request),
             "tiendas": lista,
             "invitaciones": invitaciones,
-            "formulario_invitacion": FormularioInvitacion(),
             "porcentaje_global": porcentaje_global(),
             "titulo_seccion": "Tiendas",
         },
@@ -550,25 +550,58 @@ def movimientos_tienda(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
-@require_POST
 def invitacion_nueva(request: HttpRequest) -> HttpResponse:
-    """Genera un enlace único de registro atado al RUC del vendedor."""
+    """Verifica el RUC en el SRI y, si está activo, genera el enlace de registro."""
     _exigir_control(request)
-    formulario = FormularioInvitacion(request.POST)
-    if formulario.is_valid():
-        try:
-            invitacion = generar_invitacion(formulario.cleaned_data["ruc"], request.user)
-        except Exception as error:  # noqa: BLE001 - se le enseña el motivo al dueño
-            messages.error(request, str(error))
+    accion = (request.POST.get("accion") or "").strip()
+    formulario = FormularioInvitacion(request.POST if request.method == "POST" else None)
+    resultado = None
+    problema = ""
+
+    if request.method == "POST":
+        if not formulario.is_valid():
+            problema = "Escriba un RUC de 13 dígitos."
         else:
-            messages.success(
-                request,
-                "Enlace de registro listo para compartir con el vendedor. "
-                "Es único y exclusivo para ese RUC.",
-            )
-    else:
-        messages.error(request, "Escriba un RUC de 13 dígitos.")
-    return redirect("multitienda:tiendas")
+            ruc = formulario.cleaned_data["ruc"]
+            if Tienda.objects.filter(ruc=ruc).exists():
+                problema = "Ya hay una tienda registrada con ese RUC."
+            else:
+                resultado, problema = verificar_ruc_en_sri(ruc)
+                if not problema and accion == "generar":
+                    try:
+                        generar_invitacion(ruc, request.user)
+                    except Exception as error:  # noqa: BLE001 - se le enseña el motivo al dueño
+                        problema = str(error)
+                    else:
+                        messages.success(
+                            request,
+                            "Enlace de registro listo para compartir con el vendedor. "
+                            "Es único y exclusivo para ese RUC.",
+                        )
+                        return redirect("multitienda:tiendas")
+
+    contribuyente = (
+        resultado.datos if resultado is not None and resultado.encontrado else None
+    )
+    activo = bool(
+        resultado is not None
+        and resultado.encontrado
+        and resultado.datos.activo
+    )
+    return render(
+        request,
+        "multitienda/invitacion_verificar.html",
+        {
+            **marco(request),
+            "titulo_seccion": "Generar enlace de registro",
+            "formulario": formulario,
+            "contribuyente": contribuyente,
+            "contribuyente_activo": activo,
+            "avisos_sri": list(resultado.avisos) if resultado is not None else [],
+            "problema": problema,
+            "puede_generar": bool(activo and not problema),
+        },
+    )
 
 
 @login_required

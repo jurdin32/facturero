@@ -475,7 +475,8 @@ def _consulta_del_sri(tienda: Any) -> tuple[Dict[str, Any], str, Any]:
 
     Devuelve los valores iniciales del formulario, un aviso si la consulta falla
     y el resultado del catastro. Nunca inventa datos: lo que el SRI no publica
-    (nombre comercial, direcciones, serie y certificado) queda para escribirlo.
+    (dirección del establecimiento si es otra, serie y certificado) queda para
+    escribirlo.
     """
     iniciales: Dict[str, Any] = {}
     ruc = (getattr(tienda, "ruc", None) or "").strip()

@@ -39,8 +39,9 @@ class FormularioEmisor(forms.ModelForm):
     """Paso 1: quién emite y qué obligaciones tiene declaradas.
 
     Si se marca «traer los datos del SRI», al guardar se consulta el catastro y se
-    rellenan solos la razón social, el régimen, la categoría y la obligación de
-    llevar contabilidad. Lo que ya venga escrito no se pisa.
+    rellenan solos la razón social, el nombre comercial, la dirección de la matriz,
+    el régimen, la categoría y la obligación de llevar contabilidad. Lo que ya
+    venga escrito no se pisa.
     """
 
     consultar_sri = forms.BooleanField(
@@ -49,8 +50,9 @@ class FormularioEmisor(forms.ModelForm):
         initial=True,
         widget=forms.CheckboxInput(),
         help_text=(
-            "Rellena la razón social, el régimen, la categoría y lo de llevar "
-            "contabilidad con lo que publica el SRI. Necesita conexión."
+            "Rellena la razón social, el nombre comercial, la dirección de la "
+            "matriz, el régimen, la categoría y lo de llevar contabilidad con lo "
+            "que publica el SRI. Necesita conexión."
         ),
     )
 

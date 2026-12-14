@@ -23,7 +23,14 @@ __all__ = [
 ]
 
 
-def _resultado_sri(ruc: str, razon_social: str = "COMPUVENTAS S.A."):
+def _resultado_sri(
+    ruc: str,
+    razon_social: str = "COMPUVENTAS S.A.",
+    nombre_comercial: str = "DIZOF",
+    dir_matriz: str = "PANAMERICANA Y CARCHI",
+    estado: str = "ACTIVO",
+    encontrado: bool = True,
+):
     """Un resultado del catastro del SRI para probar la carga inicial."""
     from factec.django import sri_datos
     from factec.sri.consulta_ruc import DatosRuc
@@ -31,11 +38,13 @@ def _resultado_sri(ruc: str, razon_social: str = "COMPUVENTAS S.A."):
     datos = DatosRuc(
         ruc=ruc,
         razon_social=razon_social,
-        estado="ACTIVO",
+        estado=estado,
         regimen="RIMPE",
         categoria="NEGOCIO POPULAR",
         obligado_contabilidad=True,
-        encontrado=True,
+        nombre_comercial=nombre_comercial,
+        dir_matriz=dir_matriz,
+        encontrado=encontrado,
     )
     return sri_datos.ResultadoConsulta(
         datos=datos, campos=sri_datos.mapear_datos(datos), avisos=[]
@@ -254,10 +263,12 @@ class PruebasDeTiendas(TestCase):
         self.assertEqual(formulario["razon_social"].value(), "COMPUVENTAS S.A.")
         self.assertEqual(formulario["regimen"].value(), "RIMPE")
         self.assertEqual(formulario["categoria"].value(), "NEGOCIO POPULAR")
+        self.assertEqual(formulario["nombre_comercial"].value(), "DIZOF")
+        self.assertEqual(formulario["dir_matriz"].value(), "PANAMERICANA Y CARCHI")
         self.assertTrue(formulario["obligado_contabilidad"].value())
         # Lo que el SRI no publica no se inventa: queda para escribirlo.
-        self.assertFalse(formulario["nombre_comercial"].value())
-        self.assertFalse(formulario["dir_matriz"].value())
+        self.assertFalse(formulario["dir_establecimiento"].value())
+        self.assertFalse(formulario["campos_adicionales"].value())
         self.assertContains(pagina, "Datos del contribuyente cargados desde el SRI")
         self.assertNotContains(pagina, "EMPRESA ANTERIOR")
         self.assertNotContains(pagina, "1790012345001")
@@ -419,9 +430,15 @@ class PruebasDeEnlacesDeRegistro(TestCase):
         self.ruc = "0703886697001"
 
     def _generar(self, ruc=None):
-        return self.client.post(
-            reverse("multitienda:invitacion_nueva"), {"ruc": ruc or self.ruc}
-        )
+        ruc = ruc or self.ruc
+        with patch(
+            "multitienda.views.verificar_ruc_en_sri",
+            return_value=(_resultado_sri(ruc), ""),
+        ):
+            return self.client.post(
+                reverse("multitienda:invitacion_nueva"),
+                {"ruc": ruc, "accion": "generar"},
+            )
 
     def _datos_registro(self, **extra):
         datos = {
@@ -634,6 +651,8 @@ class PruebasDeEnlacesDeRegistro(TestCase):
             formulario = pagina.context["formulario"]
             self.assertEqual(formulario["ruc"].value(), self.ruc)
             self.assertEqual(formulario["razon_social"].value(), "COMPUVENTAS S.A.")
+            self.assertEqual(formulario["nombre_comercial"].value(), "DIZOF")
+            self.assertEqual(formulario["dir_matriz"].value(), "PANAMERICANA Y CARCHI")
             self.assertContains(pagina, "Datos del contribuyente cargados desde el SRI")
             self.assertNotContains(pagina, "EMPRESA ANTERIOR")
             self.assertNotContains(pagina, "1790012345001")
@@ -672,6 +691,7 @@ class PruebasDeEnlacesDeRegistro(TestCase):
         self.assertEqual(nueva.razon_social, "COMPUVENTAS S.A.")
         self.assertEqual(nueva.regimen, "RIMPE")
         self.assertEqual(nueva.categoria, "NEGOCIO POPULAR")
+        self.assertEqual(nueva.nombre_comercial, "DIZOF")
         self.assertTrue(
             EmisorDeTienda.objects.filter(
                 tienda=tienda, configuracion=nueva, activo=True
@@ -700,7 +720,12 @@ class PruebasDeEnlacesDeRegistro(TestCase):
         self.client.force_login(tienda_b.administrador)
         with patch(
             "configuracion.views.sri_datos.consultar_datos",
-            return_value=_resultado_sri(otro_ruc, "OTRA TIENDA S.A."),
+            return_value=_resultado_sri(
+                otro_ruc,
+                "OTRA TIENDA S.A.",
+                nombre_comercial="OTRA FANTASIA",
+                dir_matriz="DIRECCION DE OTRA",
+            ),
         ):
             pagina = self.client.get(reverse("configuracion:sri"), {"c": nueva.pk})
         self.assertEqual(pagina.status_code, 200)
@@ -708,6 +733,8 @@ class PruebasDeEnlacesDeRegistro(TestCase):
         formulario = pagina.context["formulario"]
         self.assertEqual(formulario["ruc"].value(), otro_ruc)
         self.assertEqual(formulario["razon_social"].value(), "OTRA TIENDA S.A.")
+        self.assertEqual(formulario["nombre_comercial"].value(), "OTRA FANTASIA")
+        self.assertEqual(formulario["dir_matriz"].value(), "DIRECCION DE OTRA")
         self.assertNotContains(pagina, "COMPUVENTAS S.A.")
         self.assertFalse(EmisorDeTienda.objects.filter(tienda=tienda_b).exists())
 
@@ -732,6 +759,129 @@ class PruebasDeEnlacesDeRegistro(TestCase):
         formulario = pagina.context["formulario"]
         self.assertEqual(formulario["ruc"].value(), self.ruc)
         self.assertFalse(formulario["razon_social"].value())
+        self.assertFalse(formulario["nombre_comercial"].value())
+        self.assertFalse(formulario["dir_matriz"].value())
         self.assertFalse(formulario["regimen"].value())
         self.assertFalse(formulario["obligado_contabilidad"].value())
         self.assertContains(pagina, "No se pudo consultar el RUC")
+
+    def test_la_verificacion_muestra_los_datos_antes_de_generar_el_enlace(self):
+        from .models import InvitacionTienda
+
+        verificacion = (_resultado_sri(self.ruc), "")
+        with patch(
+            "multitienda.views.verificar_ruc_en_sri", return_value=verificacion
+        ):
+            pagina = self.client.get(reverse("multitienda:invitacion_nueva"))
+            self.assertEqual(pagina.status_code, 200)
+            self.assertContains(pagina, "Verificar RUC en el SRI")
+            respuesta = self.client.post(
+                reverse("multitienda:invitacion_nueva"),
+                {"ruc": self.ruc, "accion": "verificar"},
+            )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "COMPUVENTAS S.A.")
+        self.assertContains(respuesta, "DIZOF")
+        self.assertContains(respuesta, "PANAMERICANA Y CARCHI")
+        self.assertContains(respuesta, "ACTIVO")
+        self.assertContains(respuesta, "Puede generar el enlace de registro")
+        self.assertContains(respuesta, 'value="generar"')
+        self.assertFalse(InvitacionTienda.objects.exists())
+
+        with patch(
+            "multitienda.views.verificar_ruc_en_sri", return_value=verificacion
+        ):
+            respuesta = self.client.post(
+                reverse("multitienda:invitacion_nueva"),
+                {"ruc": self.ruc, "accion": "generar"},
+            )
+        self.assertRedirects(respuesta, reverse("multitienda:tiendas"))
+        self.assertTrue(
+            InvitacionTienda.objects.filter(
+                ruc=self.ruc, estado=InvitacionTienda.Estado.PENDIENTE
+            ).exists()
+        )
+
+    def test_no_genera_enlace_si_el_ruc_no_esta_activo(self):
+        from .models import InvitacionTienda
+
+        resultado = _resultado_sri(
+            self.ruc, "EMPRESA CERRADA", estado="CERRADO"
+        )
+        problema = (
+            f"El RUC {self.ruc} figura con estado «CERRADO» en el SRI. "
+            "Solo se puede generar el enlace para un RUC activo y no cerrado."
+        )
+        with patch(
+            "multitienda.views.verificar_ruc_en_sri",
+            return_value=(resultado, problema),
+        ):
+            respuesta = self.client.post(
+                reverse("multitienda:invitacion_nueva"),
+                {"ruc": self.ruc, "accion": "generar"},
+            )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "EMPRESA CERRADA")
+        self.assertContains(respuesta, "CERRADO")
+        self.assertContains(respuesta, "No se puede generar el enlace")
+        self.assertNotContains(respuesta, 'value="generar"')
+        self.assertFalse(InvitacionTienda.objects.exists())
+
+    def test_si_el_sri_no_responde_no_se_genera_el_enlace(self):
+        from .models import InvitacionTienda
+
+        with patch(
+            "multitienda.views.verificar_ruc_en_sri",
+            return_value=(
+                None,
+                "No se pudo consultar el RUC en el SRI: sin red",
+            ),
+        ):
+            respuesta = self.client.post(
+                reverse("multitienda:invitacion_nueva"),
+                {"ruc": self.ruc, "accion": "verificar"},
+            )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "No se pudo consultar el RUC en el SRI")
+        self.assertNotContains(respuesta, 'value="generar"')
+        self.assertFalse(InvitacionTienda.objects.exists())
+
+    def test_verificar_ruc_en_sri_activo_e_inactivo(self):
+        from factec.excepciones import ErrorFacturacion
+
+        from .servicios import verificar_ruc_en_sri
+
+        with patch(
+            "factec.django.sri_datos.consultar_datos",
+            return_value=_resultado_sri(self.ruc),
+        ):
+            resultado, problema = verificar_ruc_en_sri(self.ruc)
+        self.assertIsNotNone(resultado)
+        self.assertEqual(problema, "")
+
+        inactivo = _resultado_sri(
+            self.ruc, "EMPRESA CERRADA", estado="CERRADO"
+        )
+        with patch(
+            "factec.django.sri_datos.consultar_datos", return_value=inactivo
+        ):
+            resultado, problema = verificar_ruc_en_sri(self.ruc)
+        self.assertIsNotNone(resultado)
+        self.assertIn("CERRADO", problema)
+        self.assertIn("no cerrado", problema)
+
+        with patch(
+            "factec.django.sri_datos.consultar_datos",
+            side_effect=ErrorFacturacion("sin red"),
+        ):
+            resultado, problema = verificar_ruc_en_sri(self.ruc)
+        self.assertIsNone(resultado)
+        self.assertIn("No se pudo consultar el RUC en el SRI", problema)
+
+        with patch(
+            "factec.django.sri_datos.consultar_datos",
+            return_value=_resultado_sri(self.ruc, encontrado=False),
+        ):
+            resultado, problema = verificar_ruc_en_sri(self.ruc)
+        self.assertIsNone(resultado)
+        self.assertIn("no devolvió datos", problema)

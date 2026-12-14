@@ -45,6 +45,7 @@ __all__ = [
     "generar_invitacion",
     "registrar_tienda_desde_invitacion",
     "revocar_invitacion",
+    "verificar_ruc_en_sri",
 ]
 
 AJUSTE_PORCENTAJE = "multitienda_porcentaje_ganancia"
@@ -511,6 +512,40 @@ def rol_operativo(rol_tienda: Optional[str] = None):
 
 
 # ---------------------------------------------- enlaces de registro de tienda
+
+
+def verificar_ruc_en_sri(ruc: Any) -> Tuple[Any, str]:
+    """Verifica en el SRI que el RUC exista y esté activo antes de generar el enlace.
+
+    Devuelve ``(resultado, problema)``: si ``problema`` está vacío, el RUC está
+    activo y se puede generar el enlace; el resultado trae los datos para
+    enseñarlos. Si el SRI no responde o el RUC no está activo, ``problema`` dice
+    el motivo exacto y no se debe generar el enlace.
+    """
+    from django.core.exceptions import ValidationError
+    from factec.django import sri_datos
+    from factec.excepciones import ErrorFacturacion
+
+    try:
+        ruc_limpio = validar_ruc(ruc)
+    except ValidationError as error:
+        return None, error.messages[0]
+
+    try:
+        resultado = sri_datos.consultar_datos(ruc_limpio, timeout=5)
+    except ErrorFacturacion as exc:
+        return None, f"No se pudo consultar el RUC en el SRI: {exc}"
+
+    if not resultado.encontrado:
+        return None, f"El SRI no devolvió datos para el RUC {ruc_limpio}."
+
+    estado = (resultado.datos.estado or "").strip() or "sin estado"
+    if not resultado.datos.activo:
+        return resultado, (
+            f"El RUC {ruc_limpio} figura con estado «{estado}» en el SRI. "
+            "Solo se puede generar el enlace para un RUC activo y no cerrado."
+        )
+    return resultado, ""
 
 
 def generar_invitacion(ruc: Any, usuario: Any = None) -> InvitacionTienda:

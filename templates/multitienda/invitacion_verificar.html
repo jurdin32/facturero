@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block titulo %}Generar enlace de registro{% endblock %}
+{% block contenido %}
+<div class="titulo-fila">
+  <div>
+    <p class="migas"><a href="{% url 'multitienda:tiendas' %}">Tiendas</a> · Enlaces de registro</p>
+    <h1 class="titulo">Generar enlace de registro</h1>
+    <p class="subtitulo">
+      Primero se verifica el RUC en el SRI. Solo se genera el enlace si el RUC está
+      activo y no cerrado.
+    </p>
+  </div>
+  <div class="titulo-acciones">
+    <a class="button small" href="{% url 'multitienda:tiendas' %}"><span class="mif-arrow-left"></span> Volver</a>
+  </div>
+</div>
+
+<form method="post" class="bloque">
+  {% csrf_token %}
+  <h2 class="bloque-titulo">Verificar el RUC del vendedor</h2>
+  <p class="ayuda">
+    Escriba el RUC y consulte el catastro del SRI. Se mostrarán los datos y el estado
+    del contribuyente antes de crear el enlace de registro.
+  </p>
+  <div class="formulario-rejilla">
+    {% include "multitienda/_campo.html" with campo=formulario.ruc %}
+  </div>
+  <div class="acciones-fila acciones-separadas">
+    <button type="submit" name="accion" value="verificar" class="button primary">
+      <span class="mif-search"></span> Verificar RUC en el SRI
+    </button>
+  </div>
+</form>
+
+{% if problema %}
+  <div class="aviso aviso-error" role="alert">{{ problema }}</div>
+{% endif %}
+
+{% if contribuyente %}
+  <section class="bloque">
+    <div class="bloque-cabecera">
+      <div>
+        <h2 class="bloque-titulo">Datos del RUC en el SRI</h2>
+        <p class="ayuda">Consultados en el catastro del SRI para este RUC.</p>
+      </div>
+      <div>
+        {% if contribuyente_activo %}
+          <span class="chip small success soft"><span class="label"><span class="mif-checkmark"></span> {{ contribuyente.estado }}</span></span>
+        {% else %}
+          <span class="chip small error soft"><span class="label"><span class="mif-cancel"></span> {{ contribuyente.estado|default:"Sin estado" }}</span></span>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="cell-12 cell-md-4">
+        <p class="etiqueta">RUC</p>
+        <p class="cifra">{{ contribuyente.ruc }}</p>
+      </div>
+      <div class="cell-12 cell-md-8">
+        <p class="etiqueta">Razón social</p>
+        <p>{{ contribuyente.razon_social|default:"—" }}</p>
+      </div>
+      <div class="cell-12 cell-md-6">
+        <p class="etiqueta">Nombre comercial</p>
+        <p>{{ contribuyente.nombre_comercial|default:"—" }}</p>
+      </div>
+      <div class="cell-12 cell-md-6">
+        <p class="etiqueta">Dirección de la matriz</p>
+        <p>{{ contribuyente.dir_matriz|default:"—" }}</p>
+      </div>
+      <div class="cell-12 cell-md-4">
+        <p class="etiqueta">Estado en el SRI</p>
+        <p><strong>{{ contribuyente.estado|default:"Sin estado" }}</strong></p>
+      </div>
+      <div class="cell-12 cell-md-4">
+        <p class="etiqueta">Régimen</p>
+        <p>{{ contribuyente.regimen|default:"—" }}</p>
+      </div>
+      <div class="cell-12 cell-md-4">
+        <p class="etiqueta">Categoría</p>
+        <p>{{ contribuyente.categoria|default:"—" }}</p>
+      </div>
+      <div class="cell-12 cell-md-4">
+        <p class="etiqueta">Tipo de contribuyente</p>
+        <p>{{ contribuyente.tipo_contribuyente|default:"—" }}</p>
+      </div>
+      <div class="cell-12 cell-md-4">
+        <p class="etiqueta">Obligado a llevar contabilidad</p>
+        <p>{% if contribuyente.obligado_contabilidad %}Sí{% else %}No{% endif %}</p>
+      </div>
+      <div class="cell-12 cell-md-4">
+        <p class="etiqueta">Inicio de actividades</p>
+        <p>{{ contribuyente.fecha_inicio_actividades|default:"—" }}</p>
+      </div>
+      {% if contribuyente.actividad_economica %}
+        <div class="cell-12">
+          <p class="etiqueta">Actividad económica principal</p>
+          <p>{{ contribuyente.actividad_economica }}</p>
+        </div>
+      {% endif %}
+    </div>
+
+    {% if contribuyente_activo and not problema %}
+      <div class="aviso aviso-success">
+        <p>
+          <span class="mif-checkmark" aria-hidden="true"></span>
+          El RUC está <strong>ACTIVO</strong> y no cerrado en el SRI. Puede generar el enlace de registro.
+        </p>
+      </div>
+    {% elif not contribuyente_activo %}
+      <div class="aviso aviso-error">
+        No se puede generar el enlace: el RUC no está activo en el SRI.
+      </div>
+    {% endif %}
+
+    {% for aviso in avisos_sri %}
+      <div class="aviso aviso-warning">{{ aviso }}</div>
+    {% endfor %}
+
+    {% if puede_generar %}
+      <form method="post" class="acciones-fila acciones-separadas">
+        {% csrf_token %}
+        <input type="hidden" name="ruc" value="{{ contribuyente.ruc }}">
+        <button type="submit" name="accion" value="generar" class="button success">
+          <span class="mif-link"></span> Generar enlace de registro
+        </button>
+        <span class="ayuda">
+          El enlace queda atado al RUC {{ contribuyente.ruc }} y se usa una sola vez.
+        </span>
+      </form>
+    {% endif %}
+  </section>
+{% endif %}
+{% endblock %}
