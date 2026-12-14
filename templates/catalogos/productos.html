@@ -94,6 +94,13 @@
               <span class="listado-meta cifra">
               {{ p.codigo_principal }}{% if p.unidad_medida %} · {{ p.unidad_medida }}{% endif %} · {{ p.get_codigo_porcentaje_iva_display }}
             </span>
+            {% if p.precio_costo is not None or p.porcentaje_ganancia is not None %}
+              <span class="listado-meta cifra">
+                {% if p.precio_costo is not None %}Costo {{ p.precio_costo|floatformat:2 }}{% endif %}
+                {% if p.precio_costo is not None and p.porcentaje_ganancia is not None %} · {% endif %}
+                {% if p.porcentaje_ganancia is not None %}Ganancia {{ p.porcentaje_ganancia|floatformat:"-2" }} %{% endif %}
+              </span>
+            {% endif %}
             <span class="listado-meta">
               {% if not p.cuantas_veces %}sin facturar
               {% elif p.cuantas_veces == 1 %}1 vez facturado
@@ -170,6 +177,7 @@
 <div class="modal-caja" id="modal-carga" hidden data-modal-carga
      data-url-revisar="{% url 'catalogos:productos_carga_revisar' %}"
      data-url-importar="{% url 'catalogos:productos_carga_importar' %}">
+  {% csrf_token %}
   <div class="modal-caja-panel modal-caja-carga" role="dialog" aria-modal="true"
        aria-labelledby="titulo-modal-carga">
     <header class="modal-caja-cabecera">
@@ -281,6 +289,7 @@
   <script>RTE_DefaultConfig.url_base = "{% static 'richtexteditor' %}";</script>
   <script src="{% static 'richtexteditor/plugins/all_plugins.min.js' %}?v={{ sello_estatico }}"></script>
   <script src="{% static 'richtexteditor/lang/rte-lang-es.js' %}?v={{ sello_estatico }}"></script>
+  <script src="{% static 'js/precio_producto.js' %}?v={{ sello_estatico }}"></script>
   <script src="{% static 'js/editor_rico.js' %}?v={{ sello_estatico }}"></script>
   <script src="{% static 'js/fotos_producto.js' %}?v={{ sello_estatico }}"></script>
   <script src="{% static 'js/catalogos.js' %}?v={{ sello_estatico }}"></script>

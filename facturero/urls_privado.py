@@ -40,6 +40,9 @@ urlpatterns = [
     path("catalogos/", include("catalogos.urls")),
     path("inventario/", include("inventario.urls")),
 
+    # Proveedores y facturas de compra (integradas con inventario y contabilidad).
+    path("compras/", include("compras.urls")),
+
     # La trastienda de la tienda: categorías, pedidos, preguntas y reseñas.
     path("tienda/", include("tienda.urls_gestion")),
 

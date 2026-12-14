@@ -1,6 +1,10 @@
 {% extends "base.html" %}
-{% load personalize_options %}
+{% load static personalize_options %}
 {% block titulo %}Inventario{% endblock %}
+
+{% block estilos %}
+  <link rel="stylesheet" href="{% static 'richtexteditor/rte_theme_default.min.css' %}?v={{ sello_estatico }}">
+{% endblock %}
 
 {% block contenido %}
 {% puede_escribir "productos" as puede_añadir %}
@@ -14,7 +18,7 @@
       {% if bajo_minimo %} · <span class="chip alert soft small"><span class="label">{{ bajo_minimo }} por reponer</span></span>{% endif %}
     </p>
   </div>
-  {% if puede_añadir %}<a class="button primary" href="{% url 'catalogos:producto_nuevo' %}"><span class="mif-plus"></span> Añadir producto</a>{% endif %}
+  {% if puede_añadir %}<a class="button primary" href="{% url 'catalogos:producto_nuevo' %}?volver_a={{ request.get_full_path|urlencode }}" data-abrir-producto><span class="mif-plus"></span> Añadir producto</a>{% endif %}
 </div>
 
 <form class="filtros" method="get">
@@ -117,9 +121,28 @@
     {% else %}
       <p>No hay bienes en el catálogo todavía.</p>
       <p class="tenue">Los servicios no llevan inventario; los bienes sí, y su existencia sale de los movimientos.</p>
-      <p>{% if puede_añadir %}<a class="button primary" href="{% url 'catalogos:producto_nuevo' %}"><span class="mif-plus"></span> Añadir un producto</a>{% endif %}</p>
+      <p>{% if puede_añadir %}<a class="button primary" href="{% url 'catalogos:producto_nuevo' %}?volver_a={{ request.get_full_path|urlencode }}" data-abrir-producto><span class="mif-plus"></span> Añadir un producto</a>{% endif %}</p>
     {% endif %}
   </div>
 {% endif %}
 
+
+{% if puede_añadir %}
+<div class="modal-caja" id="modal-producto" hidden>
+  <div class="modal-caja-panel modal-caja-producto" role="dialog" aria-modal="true"
+       aria-labelledby="titulo-modal-producto" data-modal-producto-panel></div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/asistente_producto.js' %}?v={{ sello_estatico }}"></script>
+  <script src="{% static 'richtexteditor/rte.min.js' %}?v={{ sello_estatico }}"></script>
+  <script>RTE_DefaultConfig.url_base = "{% static 'richtexteditor' %}";</script>
+  <script src="{% static 'richtexteditor/plugins/all_plugins.min.js' %}?v={{ sello_estatico }}"></script>
+  <script src="{% static 'richtexteditor/lang/rte-lang-es.js' %}?v={{ sello_estatico }}"></script>
+  <script src="{% static 'js/precio_producto.js' %}?v={{ sello_estatico }}"></script>
+  <script src="{% static 'js/editor_rico.js' %}?v={{ sello_estatico }}"></script>
+  <script src="{% static 'js/fotos_producto.js' %}?v={{ sello_estatico }}"></script>
+  <script src="{% static 'js/catalogos.js' %}?v={{ sello_estatico }}"></script>
 {% endblock %}

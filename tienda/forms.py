@@ -30,7 +30,7 @@ class FormularioPedido(forms.ModelForm):
 
     class Meta:
         model = Pedido
-        fields = ["nombre", "identificacion", "email", "telefono", "direccion", "nota"]
+        fields = ["identificacion", "nombre", "email", "telefono", "direccion", "nota"]
         labels = {
             "nombre": "Nombre y apellido",
             "identificacion": "Cédula o RUC",
@@ -41,11 +41,13 @@ class FormularioPedido(forms.ModelForm):
         }
         widgets = {
             "nombre": forms.TextInput(
-                attrs=caja(placeholder="Como consta en la cédula", autofocus=True)
+                attrs=caja(placeholder="Como consta en la cédula")
             ),
             "identificacion": forms.TextInput(
                 attrs=caja(
-                    icono="user", placeholder="Opcional: sin ella se factura a consumidor final"
+                    icono="user",
+                    placeholder="Opcional: sin ella se factura a consumidor final",
+                    autofocus=True,
                 )
             ),
             "email": forms.EmailInput(attrs=caja(icono="envelope", placeholder="Para avisarle")),

@@ -605,6 +605,8 @@ class PruebasDeLaCargaMasiva(TestCase):
                 self.assertTrue(relleno.start_color.rgb.endswith("C00000"))
             else:
                 self.assertTrue(relleno.start_color.rgb.endswith("334155"))
+        self.assertIn("Precio de costo sin IVA", titulos)
+        self.assertIn("Porcentaje de ganancia (%)", titulos)
         self.assertIn("Instrucciones", libro.sheetnames)
         self.assertIn("Ejemplo", libro.sheetnames)
 
@@ -666,6 +668,30 @@ class PruebasDeLaCargaMasiva(TestCase):
         self.assertEqual(tienda.precio_web, Decimal("9.99"))
         self.assertEqual(tienda.categoria.nombre, "Ropa")
         self.assertEqual(tienda.orden, 2)
+
+    def test_importar_calcula_el_precio_con_costo_y_ganancia(self):
+        archivo = self._archivo(
+            [
+                self._fila_valida(
+                    precio_unitario="",
+                    precio_costo="8,00",
+                    porcentaje_ganancia="31,25",
+                )
+            ]
+        )
+
+        respuesta = self.client.post(
+            "/panel_usuario/catalogos/productos/carga-masiva/importar/",
+            {"archivo": archivo},
+            HTTP_X_REQUESTED_WITH="fetch",
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.json()["importados"], 1)
+        producto = Producto.objects.get(codigo_principal="P-001")
+        self.assertEqual(producto.precio_costo, Decimal("8.00"))
+        self.assertEqual(producto.porcentaje_ganancia, Decimal("31.25"))
+        self.assertEqual(producto.precio_unitario, Decimal("10.50"))
 
     def test_importar_acepta_csv_con_columnas_obligatorias(self):
         contenido = (
@@ -789,6 +815,82 @@ class PruebasDelModalDeProducto(TestCase):
         self.assertTrue(datos["ok"])
         self.assertEqual(datos["redirect"], "/panel_usuario/catalogos/productos/")
         self.assertTrue(Producto.objects.filter(codigo_principal="HORA-MODAL").exists())
+
+    def test_guardar_con_costo_y_ganancia_calcula_el_precio_final(self):
+        respuesta = self.client.post(
+            "/panel_usuario/catalogos/productos/nuevo/",
+            {
+                "tipo": "producto",
+                "codigo_principal": "COSTO-1",
+                "descripcion": "PRODUCTO CON COSTO",
+                "unidad_medida": "UNIDAD",
+                "precio_costo": "8,00",
+                "porcentaje_ganancia": "31,25",
+                "precio_unitario": "",
+                "codigo_porcentaje_iva": "4",
+                "activo": "on",
+            },
+        )
+
+        self.assertEqual(respuesta.status_code, 302)
+        producto = Producto.objects.get(codigo_principal="COSTO-1")
+        self.assertEqual(producto.precio_costo, Decimal("8.00"))
+        self.assertEqual(producto.porcentaje_ganancia, Decimal("31.25"))
+        self.assertEqual(producto.precio_unitario, Decimal("10.50"))
+
+    def test_la_lista_muestra_el_porcentaje_de_ganancia(self):
+        Producto.objects.create(
+            tipo="producto",
+            codigo_principal="GAN-1",
+            descripcion="CAJA",
+            precio_costo=Decimal("8.00"),
+            porcentaje_ganancia=Decimal("31.25"),
+        )
+
+        pagina = self.client.get("/panel_usuario/catalogos/productos/").content.decode()
+
+        self.assertIn("Ganancia 31,25 %", pagina)
+        self.assertIn("Costo 8,00", pagina)
+
+    def test_guardar_desde_el_modal_vuelve_al_inventario_si_se_abrio_desde_ahi(self):
+        respuesta = self.client.post(
+            "/panel_usuario/catalogos/productos/nuevo/?modal=1",
+            {
+                "modal": "1",
+                "volver_a": "/panel_usuario/inventario/",
+                "tipo": "producto",
+                "codigo_principal": "INV-1",
+                "descripcion": "PRODUCTO PARA INVENTARIO",
+                "unidad_medida": "UNIDAD",
+                "precio_unitario": "10",
+                "codigo_porcentaje_iva": "4",
+                "activo": "on",
+            },
+            HTTP_X_REQUESTED_WITH="fetch",
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.json()["redirect"], "/panel_usuario/inventario/")
+
+    def test_el_modal_no_acepta_una_redireccion_externa(self):
+        respuesta = self.client.post(
+            "/panel_usuario/catalogos/productos/nuevo/?modal=1",
+            {
+                "modal": "1",
+                "volver_a": "https://example.com/otro-sitio",
+                "tipo": "servicio",
+                "codigo_principal": "SRV-EXT",
+                "descripcion": "SERVICIO",
+                "unidad_medida": "SERVICIO",
+                "precio_unitario": "10",
+                "codigo_porcentaje_iva": "4",
+                "activo": "on",
+            },
+            HTTP_X_REQUESTED_WITH="fetch",
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.json()["redirect"], "/panel_usuario/catalogos/productos/")
 
     def test_un_error_en_el_modal_devuelve_el_fragmento(self):
         respuesta = self.client.post(

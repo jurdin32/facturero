@@ -92,13 +92,23 @@ COLUMNAS: tuple[ColumnaCarga, ...] = (
     ),
     ColumnaCarga(
         "precio_unitario", "Precio sin IVA", True, 18,
-        "Precio sin impuestos. Se acepta coma o punto decimal.",
+        "Precio de venta sin impuestos. Obligatoria, salvo que complete costo y porcentaje de ganancia.",
         "10,50",
     ),
     ColumnaCarga(
         "codigo_porcentaje_iva", "IVA", True, 24,
         "Etiqueta del IVA: IVA 15%, IVA 12%, IVA 5%, Exento de IVA, etc.",
         "IVA 15%",
+    ),
+    ColumnaCarga(
+        "precio_costo", "Precio de costo sin IVA", False, 20,
+        "Lo que cuesta el producto sin impuestos. Si completa costo y porcentaje de ganancia, el precio sin IVA se calcula solo.",
+        "8,00",
+    ),
+    ColumnaCarga(
+        "porcentaje_ganancia", "Porcentaje de ganancia (%)", False, 22,
+        "Porcentaje que se suma al costo para calcular el precio de venta: costo × (1 + % / 100).",
+        "31,25",
     ),
     ColumnaCarga(
         "unidad_medida", "Unidad de medida", False, 20,
@@ -703,6 +713,12 @@ def _analizar_fila(
     errores: list[str] = []
 
     for columna in COLUMNAS_OBLIGATORIAS:
+        if (
+            columna.clave == "precio_unitario"
+            and not _vacio(crudos["precio_costo"])
+            and not _vacio(crudos["porcentaje_ganancia"])
+        ):
+            continue
         if _vacio(crudos[columna.clave]):
             errores.append(f"La columna «{columna.titulo}» es obligatoria.")
 
@@ -740,6 +756,8 @@ def _analizar_fila(
     precio_unitario = texto_numero("precio_unitario", "Precio sin IVA")
     if _vacio(crudos["precio_unitario"]):
         precio_unitario = ""
+    precio_costo = texto_numero("precio_costo", "Precio de costo sin IVA")
+    porcentaje_ganancia = texto_numero("porcentaje_ganancia", "Porcentaje de ganancia")
     stock_inicial = texto_numero("stock_inicial", "Stock inicial")
     minimo = texto_numero("minimo", "Mínimo para reponer")
     precio_web = texto_numero("precio_web", "Precio en la web")
@@ -770,6 +788,8 @@ def _analizar_fila(
         "codigo_principal": codigo,
         "descripcion": descripcion,
         "unidad_medida": _texto(crudos["unidad_medida"]),
+        "precio_costo": precio_costo,
+        "porcentaje_ganancia": porcentaje_ganancia,
         "precio_unitario": precio_unitario,
         "codigo_porcentaje_iva": iva or "",
         "codigo_auxiliar": _texto(crudos["codigo_auxiliar"]),

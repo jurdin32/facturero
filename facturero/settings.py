@@ -52,6 +52,8 @@ INSTALLED_APPS = [
     'comprobantes',
     'catalogos',
     'inventario',
+    # Proveedores y facturas de compra: tablas del paquete factec y pantallas propias.
+    'compras',
     # El catálogo de la tienda en línea: la ficha publicada de cada producto, sus
     # fotos y las categorías con las que se navega. No toca la facturación.
     'tienda',

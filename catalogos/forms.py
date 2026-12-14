@@ -58,7 +58,8 @@ class FormularioProducto(forms.ModelForm):
     class Meta:
         model = Producto
         fields = [
-            "tipo", "codigo_principal", "descripcion", "unidad_medida", "precio_unitario",
+            "tipo", "codigo_principal", "descripcion", "unidad_medida",
+            "precio_costo", "porcentaje_ganancia", "precio_unitario",
             "codigo_porcentaje_iva", "codigo_auxiliar", "datos_adicionales", "activo",
         ]
         labels = {
@@ -66,7 +67,9 @@ class FormularioProducto(forms.ModelForm):
             "codigo_principal": "Código",
             "descripcion": "Descripción",
             "unidad_medida": "Unidad",
-            "precio_unitario": "Precio",
+            "precio_costo": "Precio de costo sin IVA",
+            "porcentaje_ganancia": "Porcentaje de ganancia (%)",
+            "precio_unitario": "Precio de venta sin IVA",
             "codigo_porcentaje_iva": "IVA",
             "codigo_auxiliar": "Código auxiliar",
             "datos_adicionales": "Detalles adicionales",
@@ -96,9 +99,34 @@ class FormularioProducto(forms.ModelForm):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.fields["precio_unitario"] = CampoImporte(
-            min_value=Decimal("0"), decimal_places=6, label="Precio"
+            required=False, min_value=Decimal("0"), decimal_places=6,
+            label="Precio de venta sin IVA",
         )
-        for nombre in ("precio_unitario", "stock_inicial", "minimo"):
+        for nombre, etiqueta, decimales, ayuda in (
+            (
+                "precio_costo",
+                "Precio de costo sin IVA",
+                6,
+                "Lo que cuesta el producto sin impuestos.",
+            ),
+            (
+                "porcentaje_ganancia",
+                "Porcentaje de ganancia (%)",
+                2,
+                "Se suma al costo para calcular el precio de venta: costo × (1 + % / 100).",
+            ),
+        ):
+            self.fields[nombre] = CampoImporte(
+                required=False,
+                min_value=Decimal("0"),
+                decimal_places=decimales,
+                label=etiqueta,
+                help_text=ayuda,
+            )
+        for nombre in (
+            "precio_costo", "porcentaje_ganancia", "precio_unitario",
+            "stock_inicial", "minimo",
+        ):
             self.fields[nombre].widget.attrs.update(numero())
         if self.instance.pk:
             # El stock no se cambia aquí: se mueve con entradas, salidas y ajustes.
@@ -112,6 +140,24 @@ class FormularioProducto(forms.ModelForm):
         if not datos.get("unidad_medida"):
             tipo = datos.get("tipo") or TipoProducto.PRODUCTO.value
             datos["unidad_medida"] = UNIDAD_POR_TIPO.get(tipo, "UNIDAD")
+
+        costo = datos.get("precio_costo")
+        porcentaje = datos.get("porcentaje_ganancia")
+        precio = datos.get("precio_unitario")
+        if porcentaje is not None and costo is None:
+            self.add_error(
+                "precio_costo",
+                "Indique el precio de costo sin IVA para aplicar el porcentaje de ganancia.",
+            )
+        if costo is not None and porcentaje is not None:
+            datos["precio_unitario"] = Producto.calcular_precio_con_ganancia(
+                costo, porcentaje
+            )
+        elif precio in (None, "") and not self.errors.get("precio_unitario"):
+            self.add_error(
+                "precio_unitario",
+                "Indique el precio sin IVA o el costo con el porcentaje de ganancia.",
+            )
         return datos
 
     @property
@@ -284,7 +330,7 @@ class FormularioCliente(forms.ModelForm):
     class Meta:
         model = Cliente
         fields = [
-            "razon_social", "tipo_identificacion", "identificacion", "direccion",
+            "identificacion", "tipo_identificacion", "razon_social", "direccion",
             "email", "telefono",
         ]
         labels = {
@@ -297,13 +343,13 @@ class FormularioCliente(forms.ModelForm):
         }
         widgets = {
             "razon_social": forms.TextInput(
-                attrs=caja(icono="shop", placeholder="Como sale en la factura", autofocus=True)
+                attrs=caja(icono="shop", placeholder="Como sale en la factura")
             ),
             "tipo_identificacion": forms.Select(
                 choices=OPCIONES_TIPO_IDENTIFICACION, attrs=desplegable(icono="person-card")
             ),
             "identificacion": forms.TextInput(
-                attrs=caja(clase="mono", inputmode="numeric")
+                attrs=caja(icono="person-card", clase="mono", inputmode="numeric", autofocus=True)
             ),
             "direccion": forms.TextInput(attrs=caja(icono="location")),
             "email": forms.EmailInput(attrs=caja(icono="email")),
@@ -320,7 +366,7 @@ class FormularioConductor(forms.ModelForm):
 
     class Meta:
         model = Conductor
-        fields = ["razon_social", "tipo_identificacion", "identificacion", "telefono", "activo"]
+        fields = ["identificacion", "tipo_identificacion", "razon_social", "telefono", "activo"]
         labels = {
             "razon_social": "Nombre o razón social",
             "tipo_identificacion": "Tipo",
@@ -330,12 +376,14 @@ class FormularioConductor(forms.ModelForm):
         }
         widgets = {
             "razon_social": forms.TextInput(
-                attrs=caja(icono="shop", placeholder="Como consta en el RUC", autofocus=True)
+                attrs=caja(icono="shop", placeholder="Como consta en el RUC")
             ),
             "tipo_identificacion": forms.Select(
                 choices=OPCIONES_TIPO_IDENTIFICACION, attrs=desplegable(icono="person-card")
             ),
-            "identificacion": forms.TextInput(attrs=caja(icono="person-card", clase="mono")),
+            "identificacion": forms.TextInput(
+                attrs=caja(icono="person-card", clase="mono", autofocus=True)
+            ),
             "telefono": forms.TextInput(attrs=caja(icono="phone")),
             "activo": forms.CheckboxInput(),
         }

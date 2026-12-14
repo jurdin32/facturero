@@ -23,16 +23,16 @@
         {% endif %}
 
         <div class="campo">
-          <label for="{{ formulario.nombre.id_for_label }}">{{ formulario.nombre.label }}</label>
-          {{ formulario.nombre }}
-          {% if formulario.nombre.errors %}<p class="error">{{ formulario.nombre.errors.0 }}</p>{% endif %}
-        </div>
-
-        <div class="campo">
           <label for="{{ formulario.identificacion.id_for_label }}">{{ formulario.identificacion.label }}</label>
           {{ formulario.identificacion }}
           {% if formulario.identificacion.errors %}<p class="error">{{ formulario.identificacion.errors.0 }}</p>{% endif %}
-          <p class="ayuda">Opcional. Con ella la factura sale a su nombre.</p>
+          <p class="ayuda">Opcional. Escríbala primero si quiere la factura a su nombre.</p>
+        </div>
+
+        <div class="campo">
+          <label for="{{ formulario.nombre.id_for_label }}">{{ formulario.nombre.label }}</label>
+          {{ formulario.nombre }}
+          {% if formulario.nombre.errors %}<p class="error">{{ formulario.nombre.errors.0 }}</p>{% endif %}
         </div>
 
         <div class="campo">

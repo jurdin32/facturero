@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% load personalize_options %}
+{% block titulo %}Proveedores{% endblock %}
+
+{% block contenido %}
+{% puede_escribir "proveedores" as puede_añadir %}
+
+<div class="titulo-fila">
+  <div>
+    <h1 class="titulo">Proveedores</h1>
+    <p class="subtitulo">{{ cuantos }} registrado{{ cuantos|pluralize }} · sus datos se usan en las facturas de compra y en la contabilidad</p>
+  </div>
+  <div class="titulo-acciones">
+    <a class="button outline dark" href="{% url 'compras:facturas_compra' %}">
+      <span class="mif-cart-product" aria-hidden="true"></span> Facturas de compra
+    </a>
+    {% if puede_añadir %}
+      <a class="button primary" href="{% url 'compras:proveedor_nuevo' %}">
+        <span class="mif-plus" aria-hidden="true"></span> Nuevo proveedor
+      </a>
+    {% endif %}
+  </div>
+</div>
+
+<form class="filtros" method="get">
+  <div class="row">
+    <div class="cell-12 cell-md-6 cell-lg-5">
+      <div class="filtro">
+        <label class="etiqueta" for="q">Buscar</label>
+        <input type="search" name="q" id="q" value="{{ filtros.q }}"
+               data-role="input" data-clear-button="true" data-prepend="<span class='mif-search'></span>"
+               placeholder="Razón social, RUC, contacto o correo">
+      </div>
+    </div>
+    <div class="cell-12 cell-md-3 cell-lg-3">
+      <div class="filtro">
+        <label class="etiqueta" for="estado">Estado</label>
+        <select name="estado" id="estado" data-role="select">
+          <option value="">Todos</option>
+          <option value="activos" {% if filtros.estado == "activos" %}selected{% endif %}>Activos</option>
+          <option value="inactivos" {% if filtros.estado == "inactivos" %}selected{% endif %}>Inactivos</option>
+        </select>
+      </div>
+    </div>
+    <div class="cell-12 cell-md-3 cell-lg-2">
+      <div class="filtro filtro-boton">
+        <button type="submit" class="button primary"><span class="mif-search"></span> Filtrar</button>
+      </div>
+    </div>
+  </div>
+</form>
+
+{% if proveedores %}
+  <div class="desliza"><table class="table small libro">
+    <thead>
+      <tr>
+        <th class="col-marca"></th>
+        <th>Proveedor</th>
+        <th>Contacto</th>
+        <th class="col-dato">Compras</th>
+        <th>Estado</th>
+        <th class="col-acciones"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in proveedores %}
+        <tr>
+          <td class="col-marca"><span class="marca"><span class="mif-shop"></span></span></td>
+          <td>
+            <span class="listado-titulo">{{ p.razon_social }}</span>
+            <span class="listado-meta cifra">{{ p.identificacion }}{% if p.direccion %} · {{ p.direccion }}{% endif %}</span>
+          </td>
+          <td>
+            {% if p.contacto %}<span class="listado-titulo">{{ p.contacto }}</span>{% endif %}
+            <span class="listado-meta">{% if p.telefono %}{{ p.telefono }}{% endif %}{% if p.email %}{% if p.telefono %} · {% endif %}{{ p.email }}{% endif %}</span>
+          </td>
+          <td class="col-dato cifra">{{ p.cuantas_compras }}</td>
+          <td>
+            {% if p.activo %}
+              <span class="chip success soft"><span class="label">activo</span></span>
+            {% else %}
+              <span class="chip soft"><span class="label">inactivo</span></span>
+            {% endif %}
+          </td>
+          <td class="col-acciones">
+            {% if puede_añadir %}
+              <a class="button small square outline primary" href="{% url 'compras:proveedor' p.pk %}"
+                 title="Editar {{ p.razon_social }}" aria-label="Editar"><span class="mif-pencil"></span></a>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+{% else %}
+  <div class="vacio">
+    {% if filtros.q or filtros.estado %}
+      <p>Ningún proveedor coincide con ese filtro.</p>
+      <p><a class="enlace" href="{% url 'compras:proveedores' %}">Ver todos</a></p>
+    {% else %}
+      <p>Todavía no hay proveedores registrados.</p>
+      <p class="tenue">Regístrelos una vez y después elíjalos en cada factura de compra.</p>
+      {% if puede_añadir %}
+        <p><a class="button primary" href="{% url 'compras:proveedor_nuevo' %}"><span class="mif-plus"></span> Nuevo proveedor</a></p>
+      {% endif %}
+    {% endif %}
+  </div>
+{% endif %}
+
+{% endblock %}

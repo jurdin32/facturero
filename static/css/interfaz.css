@@ -1156,9 +1156,12 @@ select { padding-right: var(--e6); }
 .row > .cell-7 { flex: 0 0 calc(58.3333% - var(--e4)); max-width: calc(58.3333% - var(--e4)); }
 
 @media (min-width: 768px) {
+  .row > .cell-md-2 { flex: 0 0 calc(16.6667% - var(--e4)); max-width: calc(16.6667% - var(--e4)); }
   .row > .cell-md-3 { flex: 0 0 calc(25% - var(--e4)); max-width: calc(25% - var(--e4)); }
   .row > .cell-md-4 { flex: 0 0 calc(33.3333% - var(--e4)); max-width: calc(33.3333% - var(--e4)); }
+  .row > .cell-md-5 { flex: 0 0 calc(41.6667% - var(--e4)); max-width: calc(41.6667% - var(--e4)); }
   .row > .cell-md-6 { flex: 0 0 calc(50% - var(--e4)); max-width: calc(50% - var(--e4)); }
+  .row > .cell-md-7 { flex: 0 0 calc(58.3333% - var(--e4)); max-width: calc(58.3333% - var(--e4)); }
   .row > .cell-md-8 { flex: 0 0 calc(66.6667% - var(--e4)); max-width: calc(66.6667% - var(--e4)); }
   .row > .cell-md-9 { flex: 0 0 calc(75% - var(--e4)); max-width: calc(75% - var(--e4)); }
   .row > .cell-md-12 { flex: 0 0 calc(100% - var(--e4)); max-width: calc(100% - var(--e4)); }
@@ -1168,6 +1171,8 @@ select { padding-right: var(--e6); }
   .row > .cell-lg-2 { flex: 0 0 calc(16.6667% - var(--e4)); max-width: calc(16.6667% - var(--e4)); }
   .row > .cell-lg-3 { flex: 0 0 calc(25% - var(--e4)); max-width: calc(25% - var(--e4)); }
   .row > .cell-lg-4 { flex: 0 0 calc(33.3333% - var(--e4)); max-width: calc(33.3333% - var(--e4)); }
+  .row > .cell-lg-5 { flex: 0 0 calc(41.6667% - var(--e4)); max-width: calc(41.6667% - var(--e4)); }
+  .row > .cell-lg-6 { flex: 0 0 calc(50% - var(--e4)); max-width: calc(50% - var(--e4)); }
   .row > .cell-lg-one-fifth { flex: 0 0 calc(20% - var(--e4)); max-width: calc(20% - var(--e4)); }
   .row > .cell-lg-two-fifth { flex: 0 0 calc(40% - var(--e4)); max-width: calc(40% - var(--e4)); }
 }
@@ -6465,3 +6470,111 @@ body.densidad-compacta .table td { padding-top: 6px; padding-bottom: 6px; }
   .carga-seccion { padding: var(--e4); }
 }
 
+/* El costo y la ganancia del producto con el valor final calculado. */
+.precio-final-caja {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--e3);
+  margin-top: var(--e4);
+  padding: var(--e4);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-m);
+  background: var(--hoja-2);
+}
+.precio-final-dato {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.precio-final-etiqueta {
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--tinta-3);
+}
+.precio-final-dato strong {
+  font-family: var(--mono);
+  font-size: var(--texto-m);
+  color: var(--tinta);
+}
+.precio-final-total strong { color: var(--marca-osc); font-size: var(--texto-l); }
+@media (max-width: 560px) {
+  .precio-final-caja { grid-template-columns: 1fr; }
+}
+
+
+/* ==========================================================================
+ * Alineación de formularios y facturas de compra
+ * ======================================================================== */
+
+/* Los rótulos que ocupan dos líneas empujaban su caja hacia abajo respecto a
+ * las cajas vecinas. Se les reserva el mismo alto y se alinean por la base:
+ * así todos los controles de una fila empiezan exactamente a la misma altura. */
+.row .campo-caja > .etiqueta {
+  display: flex;
+  align-items: flex-end;
+  min-height: calc(1.35em * 2);
+  line-height: 1.35;
+}
+.linea-modal .campo-caja > .etiqueta { min-height: 0; align-items: flex-start; }
+
+/* El desplegable cerrado ocupa siempre el alto de una caja de texto. El texto
+ * largo se recorta con puntos suspensivos; al abrirlo se lee completo. */
+.campo-caja .select,
+.filtro .select {
+  height: 40px;
+  min-height: 40px;
+}
+.campo-caja .select .select-input,
+.filtro .select .select-input {
+  height: 38px;
+  min-height: 38px;
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 38px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* La tabla de líneas de compra: anchos fijos para que los rótulos no se peleen. */
+.libro-lineas-compra { min-width: 900px; }
+.libro-lineas-compra col.col-producto { width: 17%; }
+.libro-lineas-compra col.col-descripcion { width: auto; }
+.libro-lineas-compra col.col-cantidad { width: 76px; }
+.libro-lineas-compra col.col-precio { width: 108px; }
+.libro-lineas-compra col.col-descuento { width: 92px; }
+.libro-lineas-compra col.col-iva { width: 84px; }
+.libro-lineas-compra col.col-inventario { width: 86px; }
+.libro-lineas-compra col.col-opcion { width: 70px; }
+.libro-lineas-compra th { vertical-align: bottom; white-space: normal; }
+.libro-lineas-compra th.col-inventario,
+.libro-lineas-compra td.col-inventario { text-align: center; }
+.libro-lineas-compra td.col-producto,
+.libro-lineas-compra td.col-descripcion {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 0;
+}
+
+/* El bloque de totales de la compra, como un pequeño libro de importes. */
+.resumen-compra-totales { border: 1px solid var(--linea); border-radius: var(--radio-m); overflow: hidden; }
+.resumen-compra-totales .cuadre-fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e4);
+  padding: 10px var(--e4);
+  border-bottom: 1px solid var(--linea);
+  color: var(--tinta-2);
+}
+.resumen-compra-totales .cuadre-fila:last-child { border-bottom: 0; }
+.resumen-compra-totales .cuadre-total {
+  background: var(--fondo);
+  color: var(--tinta);
+  font-weight: 700;
+  font-size: var(--texto-l);
+}

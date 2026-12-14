@@ -21,8 +21,10 @@ from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from factec.catalogos import TipoIdentificacion
+from factec.django.compras import Proveedor
 from factec.django.documentos import (
     Cliente,
     Conductor,
@@ -150,6 +152,18 @@ def productos(request: HttpRequest) -> HttpResponse:
     return render(request, "catalogos/productos.html", contexto)
 
 
+def _volver_permitido(request: HttpRequest, valor: str) -> str:
+    """Solo acepta una vuelta al mismo sitio (evita redirecciones externas)."""
+    valor = (valor or "").strip()
+    if valor and url_has_allowed_host_and_scheme(
+        valor,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return valor
+    return ""
+
+
 @login_required
 @requiere_lectura("productos")
 def producto(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
@@ -173,6 +187,10 @@ def producto(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
 
     solicita_modal = request.GET.get("modal") == "1" or request.POST.get("modal") == "1"
     es_fetch = request.headers.get("x-requested-with") == "fetch"
+    volver_a = _volver_permitido(
+        request, request.POST.get("volver_a") or request.GET.get("volver_a") or ""
+    )
+    destino = volver_a or reverse("catalogos:productos")
 
     if request.method == "POST":
         exigir_escritura(request, "productos")
@@ -232,10 +250,8 @@ def producto(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
                             request, f"«{guardado.descripcion}» está en el catálogo."
                         )
                     if solicita_modal and es_fetch:
-                        return JsonResponse(
-                            {"ok": True, "redirect": reverse("catalogos:productos")}
-                        )
-                    return redirect("catalogos:productos")
+                        return JsonResponse({"ok": True, "redirect": destino})
+                    return redirect(destino)
                 # Las fotos no se pudieron guardar, pero el producto sí: se sigue en
                 # su pantalla, con las fotos marcadas, para corregirlas sin darlo de
                 # alta otra vez. Con una redirección el error se perdía y solo se veía
@@ -274,6 +290,7 @@ def producto(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
         "existencia": existencia,
         "es_nuevo": objeto.pk is None,
         "modal": solicita_modal,
+        "volver_a": volver_a,
         "accion_formulario": (request.path + "?modal=1") if solicita_modal else "",
     }
     if solicita_modal and es_fetch:
@@ -459,6 +476,15 @@ def _json_cliente(
         "email": cliente.email,
         "telefono": cliente.telefono,
     }
+    proveedor = (
+        cliente
+        if isinstance(cliente, Proveedor)
+        else Proveedor.objects.filter(pk=cliente.pk).first()
+    )
+    if proveedor is not None:
+        datos["contacto"] = proveedor.contacto
+        datos["notas"] = proveedor.notas
+        datos["activo"] = proveedor.activo
     respuesta = {
         "encontrado": True,
         "origen": origen,
@@ -681,14 +707,22 @@ def identificar_cliente(request: HttpRequest) -> JsonResponse:
 
 
 @login_required
-@requiere_lectura("clientes")
 def consultar_identificacion(request: HttpRequest) -> JsonResponse:
-    """Datos de un cliente por RUC: primero la base local y, si es nuevo, el SRI.
+    """Datos de un cliente o proveedor por RUC: la base local y, si es nuevo, el SRI.
 
     El catastro público del SRI se consulta **solo** cuando la identificación no
-    está en el catálogo. Así el alta de un cliente nuevo se completa sola, pero
-    el día a día no depende de la red ni castiga al SRI con la misma consulta.
+    está en el catálogo. Así el alta de un cliente o proveedor nuevo se completa
+    sola, pero el día a día no depende de la red ni castiga al SRI con la misma
+    consulta. La pantalla de proveedores usa este mismo servicio con permiso de
+    proveedores, sin obligarla a tener también permiso de clientes.
     """
+    from django.core.exceptions import PermissionDenied
+    from personalize_options.permisos import de_la_peticion
+
+    permisos = de_la_peticion(request)
+    if not (permisos.puede_leer("clientes") or permisos.puede_leer("proveedores")):
+        raise PermissionDenied("No tiene permiso para consultar identificaciones.")
+
     pedido = (request.GET.get("cliente") or "").strip()
     if pedido.isdigit():
         local = Cliente.objects.filter(pk=int(pedido)).first()
@@ -708,13 +742,22 @@ def consultar_identificacion(request: HttpRequest) -> JsonResponse:
             json_dumps_params={"ensure_ascii": False},
         )
 
-    local = Cliente.objects.filter(identificacion=numero).first()
+    local = Proveedor.objects.filter(identificacion=numero).first()
+    if local is None:
+        local = Cliente.objects.filter(identificacion=numero).first()
     if local is not None:
+        es_proveedor = isinstance(local, Proveedor) or Proveedor.objects.filter(
+            pk=local.pk
+        ).exists()
         return _json_cliente(
             local,
             numero,
             "local",
-            "Ya está en el catálogo; se usan sus datos guardados.",
+            (
+                "Ya está en el catálogo de proveedores; se usan sus datos guardados."
+                if es_proveedor
+                else "Ya está en el catálogo; se usan sus datos guardados."
+            ),
             tipo=local.tipo_identificacion,
         )
 

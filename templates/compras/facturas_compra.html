@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% load personalize_options %}
+{% block titulo %}Facturas de compra{% endblock %}
+
+{% block contenido %}
+{% puede_escribir "facturas_compra" as puede_registrar %}
+
+<div class="titulo-fila">
+  <div>
+    <h1 class="titulo">Facturas de compra</h1>
+    <p class="subtitulo">
+      {{ filas|length }} compra{{ filas|length|pluralize }} entre {{ desde|date:"d/m/Y" }} y {{ hasta|date:"d/m/Y" }}
+      · total <span class="cifra">{{ total|floatformat:2 }}</span>
+      · IVA <span class="cifra">{{ valor_iva|floatformat:2 }}</span>
+      {% if pendientes %}· <span class="chip warning soft"><span class="label">{{ pendientes }} sin contabilizar</span></span>{% endif %}
+    </p>
+  </div>
+  <div class="titulo-acciones">
+    <a class="button outline dark" href="{% url 'compras:proveedores' %}">
+      <span class="mif-shop" aria-hidden="true"></span> Proveedores
+    </a>
+    {% if puede_registrar %}
+      <a class="button primary" href="{% url 'compras:factura_compra_nueva' %}">
+        <span class="mif-plus" aria-hidden="true"></span> Nueva factura de compra
+      </a>
+    {% endif %}
+  </div>
+</div>
+
+<form class="filtros" method="get">
+  <div class="row">
+    <div class="cell-12 cell-md-4 cell-lg-4">
+      <div class="filtro">
+        <label class="etiqueta" for="q">Buscar</label>
+        <input type="search" name="q" id="q" value="{{ filtros.q }}"
+               data-role="input" data-clear-button="true" data-prepend="<span class='mif-search'></span>"
+               placeholder="Proveedor, número o concepto">
+      </div>
+    </div>
+    <div class="cell-12 cell-md-3 cell-lg-2">
+      <div class="filtro">
+        <label class="etiqueta" for="desde">Desde</label>
+        <input class="campo-fecha" type="date" name="desde" id="desde" value="{{ desde|date:'Y-m-d' }}">
+      </div>
+    </div>
+    <div class="cell-12 cell-md-3 cell-lg-2">
+      <div class="filtro">
+        <label class="etiqueta" for="hasta">Hasta</label>
+        <input class="campo-fecha" type="date" name="hasta" id="hasta" value="{{ hasta|date:'Y-m-d' }}">
+      </div>
+    </div>
+    <div class="cell-12 cell-md-4 cell-lg-2">
+      <div class="filtro">
+        <label class="etiqueta" for="estado">Estado contable</label>
+        <select name="estado" id="estado" data-role="select">
+          <option value="">Todas</option>
+          <option value="contabilizadas" {% if filtros.estado == "contabilizadas" %}selected{% endif %}>Contabilizadas</option>
+          <option value="pendientes" {% if filtros.estado == "pendientes" %}selected{% endif %}>Sin contabilizar</option>
+        </select>
+      </div>
+    </div>
+    <div class="cell-12 cell-md-4 cell-lg-2">
+      <div class="filtro filtro-boton">
+        <button type="submit" class="button primary"><span class="mif-search"></span> Filtrar</button>
+      </div>
+    </div>
+  </div>
+</form>
+
+{% if filas %}
+  <div class="desliza"><table class="table small libro">
+    <thead>
+      <tr>
+        <th>Fecha</th>
+        <th>Proveedor</th>
+        <th>Comprobante</th>
+        <th class="col-dato">Base</th>
+        <th class="col-dato">IVA</th>
+        <th class="col-dato">Total</th>
+        <th>Contabilidad</th>
+        <th class="col-acciones"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in filas %}
+        <tr>
+          <td class="cifra">{{ c.fecha|date:"d/m/Y" }}</td>
+          <td>{{ c.proveedor.razon_social }}<span class="listado-meta cifra">{{ c.proveedor.identificacion }}</span></td>
+          <td class="cifra">{{ c.get_tipo_comprobante_display }}<span class="listado-meta">{{ c.numero_con_guiones }}</span></td>
+          <td class="col-dato cifra">{{ c.base_iva|floatformat:2 }}</td>
+          <td class="col-dato cifra">{{ c.valor_iva|floatformat:2 }}</td>
+          <td class="col-dato cifra">{{ c.total|floatformat:2 }}</td>
+          <td>
+            {% if c.contabilizada %}
+              <span class="chip success soft"><span class="label">contabilizada</span></span>
+            {% else %}
+              <span class="chip warning soft"><span class="label">pendiente</span></span>
+            {% endif %}
+          </td>
+          <td class="col-acciones">
+            <a class="button small square outline dark" href="{% url 'compras:factura_compra' c.pk %}"
+               title="Ver la factura de compra" aria-label="Ver"><span class="mif-eye"></span></a>
+            {% if puede_registrar and not c.contabilizada %}
+              <a class="button small square outline primary" href="{% url 'compras:factura_compra' c.pk %}"
+                 title="Editar la factura de compra" aria-label="Editar"><span class="mif-pencil"></span></a>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+{% else %}
+  <div class="vacio">
+    <p>No hay facturas de compra en ese rango.</p>
+    <p class="tenue">Registre la factura que le emitió el proveedor: el inventario y la contabilidad se actualizan solos.</p>
+    {% if puede_registrar %}
+      <p><a class="button primary" href="{% url 'compras:factura_compra_nueva' %}"><span class="mif-plus"></span> Registrar la primera</a></p>
+    {% endif %}
+  </div>
+{% endif %}
+
+{% endblock %}

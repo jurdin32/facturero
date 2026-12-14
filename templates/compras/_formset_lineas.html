@@ -1,0 +1,47 @@
+{% comment %}
+Tabla de líneas de la factura de compra. Se lee como un libro y cada fila se
+edita en su ventana; el botón «+» abre la ventana de una línea nueva.
+{% endcomment %}
+<div class="oculto">{{ formset.management_form }}</div>
+{% if formset.non_form_errors %}
+  <p class="aviso aviso-error">{{ formset.non_form_errors.0 }}</p>
+{% endif %}
+<div class="desliza">
+  <table class="table libro libro-lineas libro-lineas-compra" data-formset="detalles"
+         data-total="id_detalles-TOTAL_FORMS" data-plantilla="plantilla-detalles">
+    <colgroup>
+      <col class="col-producto">
+      <col class="col-descripcion">
+      <col class="col-cantidad">
+      <col class="col-precio">
+      <col class="col-descuento">
+      <col class="col-iva">
+      <col class="col-inventario">
+      <col class="col-opcion">
+    </colgroup>
+    <thead>
+      <tr>
+        {% for campo in formset.empty_form.visible_fields %}{% if campo.name != "DELETE" %}
+          <th class="{{ campo.field.widget.attrs.columna|default:campo.name }}">{{ campo.label }}</th>
+        {% endif %}{% endfor %}
+        <th class="col-acciones">Opción</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for fila in formset %}{% include "comprobantes/_fila_formset.html" with fila=fila %}{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<p class="tenue" data-vacio-lineas>Todavía no hay líneas. Añada la primera para registrar la compra.</p>
+
+<div class="fila-anadir">
+  <button type="button" class="button small square outline primary" data-anadir
+          data-para="detalles" title="Añadir línea" aria-label="Añadir línea">
+    <span class="mif-plus" aria-hidden="true"></span>
+  </button>
+</div>
+
+<template id="plantilla-detalles">
+  {% include "comprobantes/_fila_formset.html" with fila=formset.empty_form %}
+</template>

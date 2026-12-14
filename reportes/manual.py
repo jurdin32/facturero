@@ -462,6 +462,10 @@ QUE_HACE: dict[str, str] = {
     "balance_comprobacion": "Sumas y saldos por cuenta; comprueba que la partida doble cuadre.",
     "estados_financieros": "Estado de resultados, situación financiera, flujos y patrimonio.",
     "compras": "Las compras y gastos con comprobante, para el registro y el ATS.",
+    "facturas_compra": (
+        "Las facturas que le emiten los proveedores: líneas, bases, IVA, inventario y asiento."
+    ),
+    "proveedores": "Los proveedores registrados, con su RUC, contacto y estado.",
     "anexos_sri": "ATS, REOC y RDEP del mes, en el formato que pide el SRI.",
     "empleados": "Los empleados y lo que va al RDEP: sueldos, aportes y retenciones.",
     "configuracion_contable": "Qué cuentas usa el sistema para vender, comprar y retener.",

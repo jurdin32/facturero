@@ -133,6 +133,14 @@ class PruebasDelInventario(TestCase):
         self.assertIn("stock-bajo", respuesta.content.decode())
 
 
+    def test_el_boton_de_agregar_producto_abre_el_modal_en_inventario(self) -> None:
+        pagina = self.client.get("/panel_usuario/inventario/").content.decode()
+
+        self.assertIn('id="modal-producto"', pagina)
+        self.assertIn("data-abrir-producto", pagina)
+        self.assertIn("js/catalogos.js", pagina)
+        self.assertIn("volver_a=", pagina)
+
     def test_el_libro_pide_confirmacion_antes_de_anular(self) -> None:
         """Anular devuelve la cantidad: la pantalla lo pregunta con un diálogo."""
         self._mover(TipoMovimiento.ENTRADA.value, "10")

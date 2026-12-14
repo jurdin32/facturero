@@ -105,6 +105,9 @@
     if (window.AsistenteProducto) {
       window.AsistenteProducto.arrancar();
     }
+    if (window.PrecioProducto) {
+      window.PrecioProducto.arrancar();
+    }
     if (window.EditorRico) {
       window.EditorRico.arrancar();
     }
@@ -310,6 +313,10 @@
     function formularioArchivo() {
       var datos = new FormData();
       datos.append("archivo", archivo);
+      var token = modalCarga.querySelector('input[name="csrfmiddlewaretoken"]');
+      if (token && token.value) {
+        datos.append("csrfmiddlewaretoken", token.value);
+      }
       return datos;
     }
 

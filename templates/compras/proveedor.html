@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block titulo %}{% if es_nuevo %}Nuevo proveedor{% else %}{{ proveedor.razon_social }}{% endif %}{% endblock %}
+
+{% block contenido %}
+
+<form method="post" novalidate data-consulta-ruc>{% csrf_token %}
+  <div class="titulo-fila">
+    <div>
+      <h1 class="titulo">{% if es_nuevo %}Nuevo proveedor{% else %}{{ proveedor.razon_social }}{% endif %}</h1>
+      <p class="subtitulo">
+        {% if es_nuevo %}Los datos del proveedor para las facturas de compra.
+        {% else %}<span class="cifra">{{ proveedor.identificacion }}</span>{% endif %}
+        · <a class="enlace" href="{% url 'compras:proveedores' %}">volver a proveedores</a>
+      </p>
+    </div>
+    <div class="titulo-acciones">
+      <button type="submit" class="button success"><span class="mif-checkmark"></span> Guardar</button>
+      <a class="button outline dark" href="{% url 'compras:proveedores' %}">Cancelar</a>
+    </div>
+  </div>
+
+  {% if formulario.non_field_errors %}<p class="aviso aviso-error">{{ formulario.non_field_errors.0 }}</p>{% endif %}
+
+  <div class="columnas">
+    <div class="columna-principal">
+      <section class="bloque">
+        <h2 class="bloque-titulo">Identificación</h2>
+        <div class="row">
+          <div class="cell-12 cell-md-8">
+            <div class="campo-caja">
+              <label class="etiqueta" for="{{ formulario.identificacion.id_for_label }}">{{ formulario.identificacion.label }}</label>
+              {{ formulario.identificacion }}
+              {% if formulario.identificacion.errors %}<p class="error">{{ formulario.identificacion.errors.0 }}</p>{% endif %}
+            </div>
+          </div>
+          <div class="cell-12 cell-md-4">
+            <div class="campo-caja">
+              <label class="etiqueta" for="{{ formulario.tipo_identificacion.id_for_label }}">{{ formulario.tipo_identificacion.label }}</label>
+              {{ formulario.tipo_identificacion }}
+              {% if formulario.tipo_identificacion.errors %}<p class="error">{{ formulario.tipo_identificacion.errors.0 }}</p>{% endif %}
+            </div>
+          </div>
+        </div>
+        <p class="ayuda">13 dígitos para RUC, 10 para cédula. Al escribirlo se consultan los datos del SRI.</p>
+        <div class="row">
+          <div class="cell-12">
+            <div class="campo-caja">
+              <label class="etiqueta" for="{{ formulario.razon_social.id_for_label }}">{{ formulario.razon_social.label }}</label>
+              {{ formulario.razon_social }}
+              {% if formulario.razon_social.errors %}<p class="error">{{ formulario.razon_social.errors.0 }}</p>{% endif %}
+            </div>
+          </div>
+          <div class="cell-12">
+            <div class="campo-caja">
+              <label class="etiqueta" for="{{ formulario.direccion.id_for_label }}">{{ formulario.direccion.label }}</label>
+              {{ formulario.direccion }}
+              {% if formulario.direccion.errors %}<p class="error">{{ formulario.direccion.errors.0 }}</p>{% endif %}
+            </div>
+          </div>
+        </div>
+        <div class="acciones-fila">
+          <button type="button" class="button small outline primary" data-boton-consultar-ruc>
+            <span class="mif-search" aria-hidden="true"></span> Consultar SRI
+          </button>
+          <p class="ayuda" data-aviso-ruc></p>
+        </div>
+      </section>
+
+      <section class="bloque">
+        <h2 class="bloque-titulo">Contacto</h2>
+        <div class="row">
+          <div class="cell-12 cell-md-6">
+            <div class="campo-caja">
+              <label class="etiqueta" for="{{ formulario.contacto.id_for_label }}">{{ formulario.contacto.label }}</label>
+              {{ formulario.contacto }}
+              {% if formulario.contacto.errors %}<p class="error">{{ formulario.contacto.errors.0 }}</p>{% endif %}
+            </div>
+          </div>
+          <div class="cell-12 cell-md-6">
+            <div class="campo-caja">
+              <label class="etiqueta" for="{{ formulario.telefono.id_for_label }}">{{ formulario.telefono.label }}</label>
+              {{ formulario.telefono }}
+              {% if formulario.telefono.errors %}<p class="error">{{ formulario.telefono.errors.0 }}</p>{% endif %}
+            </div>
+          </div>
+          <div class="cell-12 cell-md-6">
+            <div class="campo-caja">
+              <label class="etiqueta" for="{{ formulario.email.id_for_label }}">{{ formulario.email.label }}</label>
+              {{ formulario.email }}
+              {% if formulario.email.errors %}<p class="error">{{ formulario.email.errors.0 }}</p>{% endif %}
+            </div>
+          </div>
+          <div class="cell-12 cell-md-6">
+            <div class="campo-caja">
+              <label class="etiqueta" for="{{ formulario.notas.id_for_label }}">{{ formulario.notas.label }}</label>
+              {{ formulario.notas }}
+              {% if formulario.notas.errors %}<p class="error">{{ formulario.notas.errors.0 }}</p>{% endif %}
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="columna-lateral">
+      <div class="resumen pega">
+        <h2 class="bloque-titulo">Estado</h2>
+        <div class="campo-caja">
+          <label class="etiqueta" for="{{ formulario.activo.id_for_label }}">{{ formulario.activo.label }}</label>
+          <div class="filtro-interruptor">
+            <label class="switch" for="{{ formulario.activo.id_for_label }}">
+              {{ formulario.activo }}
+              <span class="check"></span>
+              <span class="caption-append">Disponible para nuevas compras</span>
+            </label>
+          </div>
+          {% if formulario.activo.errors %}<p class="error">{{ formulario.activo.errors.0 }}</p>{% endif %}
+        </div>
+        <p class="ayuda">Si lo desactiva, no aparece al crear una factura de compra, pero su historial se conserva.</p>
+      </div>
+    </aside>
+  </div>
+</form>
+
+{% endblock %}

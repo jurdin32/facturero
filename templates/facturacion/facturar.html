@@ -46,6 +46,12 @@
       <div class="cliente-caja" hidden id="cliente-caja"
            data-url-identificar="{% url 'catalogos:identificar_cliente' %}"
            data-url-consultar="{% url 'catalogos:consultar_identificacion' %}">
+        <div class="campo-caja cliente-identificacion">
+          <label class="etiqueta" for="cliente-identificacion">Cédula o RUC</label>
+          <input type="text" id="cliente-identificacion" class="cifra" autofocus
+                 autocomplete="off" placeholder="Cédula, RUC o pasaporte">
+          <p class="ayuda" id="cliente-aviso">Escriba 10/13 dígitos y se detecta el tipo solo.</p>
+        </div>
         <div class="campo-caja cliente-tipo-documento">
           <label class="etiqueta" for="cliente-tipo-documento">Tipo de documento</label>
           <select id="cliente-tipo-documento" data-role="select"
@@ -55,12 +61,6 @@
               <option value="{{ valor }}">{{ nombre }}</option>
             {% endfor %}
           </select>
-        </div>
-        <div class="campo-caja cliente-identificacion">
-          <label class="etiqueta" for="cliente-identificacion">Número de documento</label>
-          <input type="text" id="cliente-identificacion" class="cifra"
-                 autocomplete="off" placeholder="Cédula, RUC o pasaporte">
-          <p class="ayuda" id="cliente-aviso">Elija el tipo o escriba 10/13 dígitos para detectarlo.</p>
         </div>
         <div class="cliente-ficha">
           <span class="cliente-nombre" id="cliente-nombre">— sin cliente —</span>
@@ -256,15 +256,9 @@
     <div class="row">
       <div class="cell-12 cell-md-8">
         <div class="campo-caja">
-          <label class="etiqueta" for="nuevo-razon">Razón social</label>
-          <input type="text" id="nuevo-razon" name="razon_social" required
-                 data-role="input" data-prepend="<span class='mif-shop'></span>">
-        </div>
-      </div>
-      <div class="cell-12 cell-md-4">
-        <div class="campo-caja">
           <label class="etiqueta" for="nuevo-identificacion">RUC o cédula</label>
           <input class="cifra" type="text" id="nuevo-identificacion" name="identificacion" required
+                 autofocus
                  data-role="input" data-prepend="<span class='mif-person-card'></span>"
                  data-consultar-ruc="{% url 'catalogos:consultar_identificacion' %}">
         </div>
@@ -280,25 +274,32 @@
           </select>
         </div>
       </div>
-      <div class="cell-12 cell-md-8">
+      <div class="cell-12">
+        <div class="campo-caja">
+          <label class="etiqueta" for="nuevo-razon">Razón social</label>
+          <input type="text" id="nuevo-razon" name="razon_social" required
+                 data-role="input" data-prepend="<span class='mif-shop'></span>">
+        </div>
+      </div>
+      <div class="cell-12 cell-md-6">
         <div class="campo-caja">
           <label class="etiqueta" for="nuevo-email">Correo</label>
           <input type="email" id="nuevo-email" name="email"
                  data-role="input" data-prepend="<span class='mif-email'></span>">
         </div>
       </div>
-      <div class="cell-12 cell-md-8">
-        <div class="campo-caja">
-          <label class="etiqueta" for="nuevo-direccion">Dirección</label>
-          <input type="text" id="nuevo-direccion" name="direccion"
-                 data-role="input" data-prepend="<span class='mif-location'></span>">
-        </div>
-      </div>
-      <div class="cell-12 cell-md-4">
+      <div class="cell-12 cell-md-6">
         <div class="campo-caja">
           <label class="etiqueta" for="nuevo-telefono">Teléfono</label>
           <input type="text" id="nuevo-telefono" name="telefono"
                  data-role="input" data-prepend="<span class='mif-phone'></span>">
+        </div>
+      </div>
+      <div class="cell-12">
+        <div class="campo-caja">
+          <label class="etiqueta" for="nuevo-direccion">Dirección</label>
+          <input type="text" id="nuevo-direccion" name="direccion"
+                 data-role="input" data-prepend="<span class='mif-location'></span>">
         </div>
       </div>
     </div>

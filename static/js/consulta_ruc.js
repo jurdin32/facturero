@@ -25,6 +25,8 @@
     var direccion = alcance.querySelector('[name="direccion"]');
     var email = alcance.querySelector('[name="email"]');
     var telefono = alcance.querySelector('[name="telefono"]');
+    var contacto = alcance.querySelector('[name="contacto"]');
+    var notas = alcance.querySelector('[name="notas"]');
     var tipo = alcance.querySelector('[name="tipo_identificacion"]');
     var turno = 0;
     var temporizador = null;
@@ -110,6 +112,8 @@
           poner(direccion, cliente.direccion);
           poner(email, cliente.email);
           poner(telefono, cliente.telefono);
+          poner(contacto, cliente.contacto);
+          poner(notas, cliente.notas);
           if (cliente.tipo_identificacion) {
             ponerTipo(cliente.tipo_identificacion);
           }

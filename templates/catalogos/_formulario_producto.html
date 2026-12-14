@@ -1,4 +1,4 @@
-<form method="post" enctype="multipart/form-data" id="formulario-producto" novalidate action="{{ accion_formulario|default:'' }}" data-formulario-producto>{% csrf_token %}{% if modal %}<input type="hidden" name="modal" value="1">{% endif %}
+<form method="post" enctype="multipart/form-data" id="formulario-producto" novalidate action="{{ accion_formulario|default:'' }}" data-formulario-producto data-precio-producto>{% csrf_token %}{% if modal %}<input type="hidden" name="modal" value="1">{% endif %}{% if volver_a %}<input type="hidden" name="volver_a" value="{{ volver_a }}">{% endif %}
 
   {% comment %}
   La ficha, como el asistente de configuración del SRI: arriba la barra con el
@@ -125,18 +125,50 @@
         <section class="tarjeta-ficha">
           <h3 class="tarjeta-ficha-titulo">A cómo se factura</h3>
           <div class="row">
+            <div class="cell-6">
+              <div class="campo-caja">
+                <label class="etiqueta" for="{{ formulario.precio_costo.id_for_label }}">{{ formulario.precio_costo.label }}</label>
+                {{ formulario.precio_costo }}
+                {% if formulario.precio_costo.errors %}<p class="error">{{ formulario.precio_costo.errors.0 }}</p>{% endif %}
+                <p class="ayuda">Lo que cuesta el producto, sin impuestos.</p>
+              </div>
+            </div>
+            <div class="cell-6">
+              <div class="campo-caja">
+                <label class="etiqueta" for="{{ formulario.porcentaje_ganancia.id_for_label }}" data-porcentaje-ganancia>{{ formulario.porcentaje_ganancia.label }}</label>
+                {{ formulario.porcentaje_ganancia }}
+                {% if formulario.porcentaje_ganancia.errors %}<p class="error">{{ formulario.porcentaje_ganancia.errors.0 }}</p>{% endif %}
+                <p class="ayuda">Se suma al costo para calcular el precio de venta.</p>
+              </div>
+            </div>
             <div class="cell-5">
               <div class="campo-caja">
-                <label class="etiqueta" for="{{ formulario.precio_unitario.id_for_label }}">Precio sin IVA</label>
+                <label class="etiqueta" for="{{ formulario.precio_unitario.id_for_label }}">Precio de venta sin IVA</label>
                 {{ formulario.precio_unitario }}
                 {% if formulario.precio_unitario.errors %}<p class="error">{{ formulario.precio_unitario.errors.0 }}</p>{% endif %}
+                <p class="ayuda">Costo + porcentaje de ganancia.</p>
               </div>
             </div>
             <div class="cell-7">
               <div class="campo-caja">
                 <label class="etiqueta" for="{{ formulario.codigo_porcentaje_iva.id_for_label }}">IVA que aplica</label>
                 {{ formulario.codigo_porcentaje_iva }}
+                {% if formulario.codigo_porcentaje_iva.errors %}<p class="error">{{ formulario.codigo_porcentaje_iva.errors.0 }}</p>{% endif %}
               </div>
+            </div>
+          </div>
+          <div class="precio-final-caja" data-precio-final aria-live="polite">
+            <div class="precio-final-dato">
+              <span class="precio-final-etiqueta">Ganancia por unidad</span>
+              <strong data-precio-ganancia>—</strong>
+            </div>
+            <div class="precio-final-dato">
+              <span class="precio-final-etiqueta">Precio final sin IVA</span>
+              <strong data-precio-sin-iva>—</strong>
+            </div>
+            <div class="precio-final-dato precio-final-total">
+              <span class="precio-final-etiqueta">Valor final con IVA</span>
+              <strong data-precio-con-iva>—</strong>
             </div>
           </div>
           <div class="campo-caja">

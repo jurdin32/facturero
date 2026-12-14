@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% load static personalize_options %}
+{% block titulo %}{% if es_nueva %}Nueva factura de compra{% else %}Compra {{ factura.numero_con_guiones }}{% endif %}{% endblock %}
+
+{% block contenido %}
+{% puede_escribir "facturas_compra" as puede_registrar %}
+
+<form method="post" id="formulario-compra" novalidate>{% csrf_token %}
+  <div class="titulo-fila">
+    <div>
+      <h1 class="titulo">{% if es_nueva %}Registrar factura de compra{% else %}{{ factura.proveedor.razon_social }}{% endif %}</h1>
+      <p class="subtitulo">
+        {% if es_nueva %}La factura que le emitió el proveedor. Al guardar se integra con inventario y contabilidad.
+        {% else %}{{ factura.get_tipo_comprobante_display }} {{ factura.numero_con_guiones }} · {{ factura.fecha|date:"d/m/Y" }}{% endif %}
+        · <a class="enlace" href="{% url 'compras:facturas_compra' %}">volver a facturas de compra</a>
+      </p>
+    </div>
+    <div class="titulo-acciones">
+      {% if factura.pk and factura.contabilizada %}
+        <span class="chip success soft"><span class="label"><span class="mif-checkmark"></span> contabilizada</span></span>
+        <a class="button outline dark" href="{% url 'compras:facturas_compra' %}">Volver</a>
+      {% elif puede_registrar %}
+        <button type="submit" class="button success">
+          <span class="mif-checkmark" aria-hidden="true"></span> Guardar y registrar
+        </button>
+        <a class="button outline dark" href="{% url 'compras:facturas_compra' %}">Cancelar</a>
+      {% else %}
+        <a class="button outline dark" href="{% url 'compras:facturas_compra' %}">Volver</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if formulario.non_field_errors %}<p class="aviso aviso-error">{{ formulario.non_field_errors.0 }}</p>{% endif %}
+  {% if factura.pk and factura.contabilizada %}
+    <p class="aviso aviso-info">
+      Esta compra ya tiene asiento contable. Para corregir valores, anule primero el asiento en
+      <a class="enlace" href="{% url 'contabilidad:asientos' %}">Contabilidad</a>.
+    </p>
+  {% endif %}
+
+  <section class="bloque">
+    <h2 class="bloque-titulo">Comprobante del proveedor</h2>
+    <div class="row">
+      <div class="cell-12 cell-md-6">
+        <div class="campo-caja">
+          <label class="etiqueta" for="{{ formulario.proveedor.id_for_label }}">{{ formulario.proveedor.label }}</label>
+          {{ formulario.proveedor }}
+          {% if formulario.proveedor.errors %}<p class="error">{{ formulario.proveedor.errors.0 }}</p>{% endif %}
+          <p class="ayuda">
+            {% if proveedores_activos %}Solo se ofrecen los proveedores activos.
+            {% else %}Todavía no hay proveedores activos.{% endif %}
+            <a class="enlace" href="{% url 'compras:proveedor_nuevo' %}" target="_blank" rel="noopener">Registrar proveedor</a>
+          </p>
+        </div>
+      </div>
+      <div class="cell-12 cell-md-3">
+        <div class="campo-caja">
+          <label class="etiqueta" for="{{ formulario.fecha.id_for_label }}">{{ formulario.fecha.label }}</label>
+          {{ formulario.fecha }}
+          {% if formulario.fecha.errors %}<p class="error">{{ formulario.fecha.errors.0 }}</p>{% endif %}
+        </div>
+      </div>
+      <div class="cell-12 cell-md-3">
+        <div class="campo-caja">
+          <label class="etiqueta" for="{{ formulario.tipo_comprobante.id_for_label }}">{{ formulario.tipo_comprobante.label }}</label>
+          {{ formulario.tipo_comprobante }}
+          {% if formulario.tipo_comprobante.errors %}<p class="error">{{ formulario.tipo_comprobante.errors.0 }}</p>{% endif %}
+        </div>
+      </div>
+      <div class="cell-12 cell-md-4">
+        <div class="campo-caja">
+          <label class="etiqueta" for="{{ formulario.numero.id_for_label }}">{{ formulario.numero.label }}</label>
+          {{ formulario.numero }}
+          {% if formulario.numero.errors %}<p class="error">{{ formulario.numero.errors.0 }}</p>{% endif %}
+          <p class="ayuda">15 dígitos, sin guiones.</p>
+        </div>
+      </div>
+      <div class="cell-12 cell-md-4">
+        <div class="campo-caja">
+          <label class="etiqueta" for="{{ formulario.autorizacion.id_for_label }}">{{ formulario.autorizacion.label }}</label>
+          {{ formulario.autorizacion }}
+          {% if formulario.autorizacion.errors %}<p class="error">{{ formulario.autorizacion.errors.0 }}</p>{% endif %}
+        </div>
+      </div>
+      <div class="cell-12 cell-md-4">
+        <div class="campo-caja">
+          <label class="etiqueta" for="{{ formulario.cod_sustento.id_for_label }}">{{ formulario.cod_sustento.label }}</label>
+          {{ formulario.cod_sustento }}
+          {% if formulario.cod_sustento.errors %}<p class="error">{{ formulario.cod_sustento.errors.0 }}</p>{% endif %}
+          <p class="ayuda">01 da crédito tributario de IVA.</p>
+        </div>
+      </div>
+      <div class="cell-12 cell-md-8">
+        <div class="campo-caja">
+          <label class="etiqueta" for="{{ formulario.concepto.id_for_label }}">{{ formulario.concepto.label }}</label>
+          {{ formulario.concepto }}
+          {% if formulario.concepto.errors %}<p class="error">{{ formulario.concepto.errors.0 }}</p>{% endif %}
+        </div>
+      </div>
+      <div class="cell-12 cell-md-4">
+        <div class="campo-caja">
+          <label class="etiqueta" for="{{ formulario.propina.id_for_label }}">{{ formulario.propina.label }}</label>
+          {{ formulario.propina }}
+          {% if formulario.propina.errors %}<p class="error">{{ formulario.propina.errors.0 }}</p>{% endif %}
+        </div>
+      </div>
+      <div class="cell-12 cell-md-6">
+        <div class="campo-caja">
+          <label class="etiqueta" for="{{ formulario.forma_pago.id_for_label }}">{{ formulario.forma_pago.label }}</label>
+          {{ formulario.forma_pago }}
+          {% if formulario.forma_pago.errors %}<p class="error">{{ formulario.forma_pago.errors.0 }}</p>{% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloque">
+    <h2 class="bloque-titulo">Detalle de lo comprado</h2>
+    {% include "compras/_formset_lineas.html" %}
+  </section>
+
+  <div class="row">
+    <div class="cell-12 cell-md-6">
+      <section class="bloque">
+        <h2 class="bloque-titulo">Totales</h2>
+        <div class="resumen-compra-totales">
+          <div class="cuadre-fila">
+            <span>Base imponible</span>
+            <span class="cifra" data-total-base>{{ factura.base_iva|floatformat:2 }}</span>
+          </div>
+          <div class="cuadre-fila">
+            <span>IVA</span>
+            <span class="cifra" data-total-iva>{{ factura.valor_iva|floatformat:2 }}</span>
+          </div>
+          <div class="cuadre-fila cuadre-total">
+            <span>Total</span>
+            <span class="cifra" data-total-compra>{{ factura.total|floatformat:2 }}</span>
+          </div>
+        </div>
+        <p class="ayuda">Se calcula con las líneas: cantidad × costo − descuento + IVA + propina.</p>
+      </section>
+    </div>
+    <div class="cell-12 cell-md-6">
+      <section class="bloque">
+        <h2 class="bloque-titulo">Integración automática</h2>
+        <ul class="lista-ayuda">
+          <li><strong>Inventario:</strong> los bienes del catálogo entran con su costo; los servicios no mueven existencias.</li>
+          <li><strong>Contabilidad:</strong> se crea la compra y su asiento si la configuración contable está lista.</li>
+          <li>Se consulta en <a class="enlace" href="{% url 'contabilidad:compras' %}">Compras</a> y en <a class="enlace" href="{% url 'inventario:inventario' %}">Inventario</a>.</li>
+        </ul>
+        {% if compra_contable %}
+          <p class="ayuda">
+            Compra contable <span class="cifra">#{{ compra_contable.pk }}</span>.
+            {% if compra_contable.asiento_id %}
+              Asiento <a class="enlace" href="{% url 'contabilidad:asiento_detalle' compra_contable.asiento_id %}">{{ compra_contable.asiento.numero }}</a>.
+            {% else %}
+              Pendiente de asiento.
+            {% endif %}
+          </p>
+        {% endif %}
+        {% if movimientos_inventario %}
+          <ul class="lista-ayuda">
+            {% for m in movimientos_inventario %}
+              <li>{{ m.producto.descripcion }}: <span class="cifra">{{ m.cantidad|floatformat:"-3" }}</span> a <span class="cifra">{{ m.costo_unitario|floatformat:2 }}</span></li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+</form>
+
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/comprobantes.js' %}?v={{ sello_estatico }}"></script>
+  <script src="{% static 'js/compras.js' %}?v={{ sello_estatico }}"></script>
+{% endblock %}
