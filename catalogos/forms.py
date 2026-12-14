@@ -78,7 +78,7 @@ class FormularioProducto(forms.ModelForm):
         widgets = {
             "tipo": forms.Select(attrs=desplegable(icono="cube")),
             "codigo_principal": forms.TextInput(
-                attrs=caja(icono="tag", placeholder="DSW, PROD-01…", autofocus=True)
+                attrs=caja(icono="tag", placeholder="Se genera automático")
             ),
             "descripcion": forms.TextInput(
                 attrs=caja(placeholder="Qué es, como sale en la factura")
@@ -98,6 +98,7 @@ class FormularioProducto(forms.ModelForm):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
+        self.fields["codigo_principal"].required = False
         self.fields["precio_unitario"] = CampoImporte(
             required=False, min_value=Decimal("0"), decimal_places=6,
             label="Precio de venta sin IVA",
@@ -137,6 +138,8 @@ class FormularioProducto(forms.ModelForm):
 
     def clean(self) -> dict:
         datos = super().clean()
+        if self.instance.pk and not datos.get("codigo_principal"):
+            datos["codigo_principal"] = self.instance.codigo_principal
         if not datos.get("unidad_medida"):
             tipo = datos.get("tipo") or TipoProducto.PRODUCTO.value
             datos["unidad_medida"] = UNIDAD_POR_TIPO.get(tipo, "UNIDAD")

@@ -71,6 +71,37 @@ class PruebasDelCatalogo(TestCase):
         self.assertEqual(existencia.cantidad, Decimal("12"))
         self.assertEqual(existencia.ubicacion, "bodega")
 
+    def test_el_codigo_principal_se_genera_automaticamente_por_tipo(self) -> None:
+        datos_base = {
+            "unidad_medida": "UNIDAD",
+            "precio_unitario": "10",
+            "codigo_porcentaje_iva": "4",
+            "activo": "on",
+        }
+        self.client.post(
+            "/panel_usuario/catalogos/productos/nuevo/",
+            {**datos_base, "tipo": "producto", "descripcion": "BIEN UNO", "codigo_principal": ""},
+        )
+        self.client.post(
+            "/panel_usuario/catalogos/productos/nuevo/",
+            {**datos_base, "tipo": "servicio", "descripcion": "SERVICIO UNO", "codigo_principal": ""},
+        )
+        self.client.post(
+            "/panel_usuario/catalogos/productos/nuevo/",
+            {**datos_base, "tipo": "producto", "descripcion": "BIEN DOS", "codigo_principal": ""},
+        )
+
+        self.assertEqual(
+            list(Producto.objects.order_by("pk").values_list("codigo_principal", flat=True)),
+            ["P-001", "S-001", "P-002"],
+        )
+
+    def test_el_formulario_de_producto_ya_no_muestra_el_codigo(self) -> None:
+        pagina = self.client.get("/panel_usuario/catalogos/productos/nuevo/").content.decode()
+
+        self.assertNotIn('name="codigo_principal"', pagina)
+        self.assertNotIn("Automático: P-001 para productos", pagina)
+
     def test_la_lista_dice_cuantas_veces_se_ha_facturado_cada_producto(self) -> None:
         producto = Producto.objects.create(
             tipo="producto", codigo_principal="CAJA-12", descripcion="CAJA DE DOCE",
@@ -596,7 +627,7 @@ class PruebasDeLaCargaMasiva(TestCase):
         self.assertEqual(titulos, [columna.titulo for columna in COLUMNAS])
         self.assertEqual(
             [columna.titulo for columna in COLUMNAS_OBLIGATORIAS],
-            ["Tipo", "Código principal", "Descripción", "Precio sin IVA", "IVA"],
+            ["Tipo", "Descripción", "Precio sin IVA", "IVA"],
         )
         for indice, columna in enumerate(COLUMNAS, 1):
             relleno = hoja.cell(1, indice).fill
@@ -610,12 +641,12 @@ class PruebasDeLaCargaMasiva(TestCase):
         self.assertIn("Instrucciones", libro.sheetnames)
         self.assertIn("Ejemplo", libro.sheetnames)
 
-    def test_la_vista_previa_senala_faltantes_y_repetidos_sin_guardar(self):
+    def test_la_vista_previa_senala_faltantes_sin_guardar(self):
         archivo = self._archivo(
             [
                 self._fila_valida(),
-                self._fila_valida(codigo_principal="SIN-DESC", descripcion=""),
-                self._fila_valida(descripcion="REPETIDO"),
+                self._fila_valida(descripcion=""),
+                self._fila_valida(codigo_porcentaje_iva=""),
             ]
         )
 
@@ -633,7 +664,7 @@ class PruebasDeLaCargaMasiva(TestCase):
         self.assertEqual(datos["resumen"]["con_errores"], 2)
         self.assertEqual(Producto.objects.count(), 0)
         self.assertTrue(any("Descripción" in e for e in datos["filas"][1]["errores"]))
-        self.assertTrue(any("repetido" in e.lower() for e in datos["filas"][2]["errores"]))
+        self.assertTrue(any("IVA" in e for e in datos["filas"][2]["errores"]))
 
     def test_importar_guarda_producto_tienda_inventario_y_descripcion(self):
         Categoria.objects.create(nombre="Ropa")
@@ -695,8 +726,8 @@ class PruebasDeLaCargaMasiva(TestCase):
 
     def test_importar_acepta_csv_con_columnas_obligatorias(self):
         contenido = (
-            "Tipo;Código principal;Descripción;Precio sin IVA;IVA\n"
-            "Servicio;HORA;HORA DE CONSULTA;25,00;IVA 15%\n"
+            "Tipo;Descripción;Precio sin IVA;IVA\n"
+            "Servicio;HORA DE CONSULTA;25,00;IVA 15%\n"
         ).encode("utf-8")
         archivo = SimpleUploadedFile("productos.csv", contenido, content_type="text/csv")
 
@@ -708,9 +739,30 @@ class PruebasDeLaCargaMasiva(TestCase):
 
         self.assertEqual(respuesta.status_code, 200)
         self.assertEqual(respuesta.json()["importados"], 1)
-        producto = Producto.objects.get(codigo_principal="HORA")
+        producto = Producto.objects.get(codigo_principal="S-001")
         self.assertEqual(producto.tipo, "servicio")
         self.assertEqual(producto.precio_unitario, Decimal("25"))
+
+    def test_importar_genera_el_codigo_automaticamente(self) -> None:
+        contenido = (
+            "Tipo;Descripción;Precio sin IVA;IVA\n"
+            "Producto (bien);BIEN UNO;10,00;IVA 15%\n"
+            "Servicio;SERVICIO UNO;25,00;IVA 15%\n"
+        ).encode("utf-8")
+        archivo = SimpleUploadedFile("productos.csv", contenido, content_type="text/csv")
+
+        respuesta = self.client.post(
+            "/panel_usuario/catalogos/productos/carga-masiva/importar/",
+            {"archivo": archivo},
+            HTTP_X_REQUESTED_WITH="fetch",
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.json()["importados"], 2)
+        self.assertEqual(
+            list(Producto.objects.order_by("pk").values_list("codigo_principal", flat=True)),
+            ["P-001", "S-001"],
+        )
 
     def test_importar_descarga_las_fotos_indicadas(self):
         class RespuestaFoto:
@@ -762,8 +814,9 @@ class PruebasDeLaCargaMasiva(TestCase):
         self.assertEqual(respuesta.status_code, 200)
         datos = respuesta.json()
         self.assertFalse(datos["ok"])
-        self.assertIn("Código principal", datos["error"])
+        self.assertNotIn("Código principal", datos["error"])
         self.assertIn("Precio sin IVA", datos["error"])
+        self.assertIn("IVA", datos["error"])
 
 
 class PruebasDelModalDeProducto(TestCase):

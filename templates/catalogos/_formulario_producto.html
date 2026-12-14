@@ -48,21 +48,14 @@
         <section class="tarjeta-ficha">
           <h3 class="tarjeta-ficha-titulo">Lo que es</h3>
           <div class="row">
-            <div class="cell-5">
+            <div class="cell-6">
               <div class="campo-caja">
                 <label class="etiqueta" for="{{ formulario.tipo.id_for_label }}">{{ formulario.tipo.label }}</label>
                 {{ formulario.tipo }}
                 <p class="ayuda">Un bien lleva inventario; un servicio no se agota.</p>
               </div>
             </div>
-            <div class="cell-4">
-              <div class="campo-caja">
-                <label class="etiqueta" for="{{ formulario.codigo_principal.id_for_label }}">{{ formulario.codigo_principal.label }}</label>
-                {{ formulario.codigo_principal }}
-                {% if formulario.codigo_principal.errors %}<p class="error">{{ formulario.codigo_principal.errors.0 }}</p>{% endif %}
-              </div>
-            </div>
-            <div class="cell-3">
+            <div class="cell-6">
               <div class="campo-caja">
                 <label class="etiqueta" for="{{ formulario.unidad_medida.id_for_label }}">{{ formulario.unidad_medida.label }}</label>
                 {{ formulario.unidad_medida }}

@@ -340,7 +340,7 @@
       var tabla = crear("table", "table small carga-tabla");
       var cabecera = crear("thead");
       var filaCabecera = crear("tr");
-      ["Fila", "Estado", "Código", "Descripción", "Errores", "Fotos"].forEach(
+      ["Fila", "Estado", "Descripción", "Errores", "Fotos"].forEach(
         function (texto) {
           filaCabecera.appendChild(crear("th", "", texto));
         }
@@ -370,7 +370,6 @@
         );
         tdEstado.appendChild(chip);
         tr.appendChild(tdEstado);
-        tr.appendChild(crear("td", "cifra", fila.codigo || "—"));
         tr.appendChild(crear("td", "", fila.descripcion || "—"));
         var tdErrores = crear("td");
         if (fila.errores && fila.errores.length) {

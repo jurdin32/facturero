@@ -81,11 +81,6 @@ COLUMNAS: tuple[ColumnaCarga, ...] = (
         "Producto (bien)",
     ),
     ColumnaCarga(
-        "codigo_principal", "Código principal", True, 22,
-        "Código único del producto o servicio (máximo 25 caracteres).",
-        "P-001",
-    ),
-    ColumnaCarga(
         "descripcion", "Descripción", True, 34,
         "Texto que sale en la factura.",
         "Camiseta de algodón",
@@ -707,7 +702,6 @@ def _analizar_fila(
     valores: list[Any],
     indices: dict[str, int],
     tienda: Any,
-    codigos_vistos: set[str],
 ) -> dict[str, Any]:
     crudos = {columna.clave: _valor(valores, indices, columna.clave) for columna in COLUMNAS}
     errores: list[str] = []
@@ -729,7 +723,6 @@ def _analizar_fila(
             errores.append(str(error))
             return None
 
-    codigo = _texto(crudos["codigo_principal"])
     descripcion = _texto(crudos["descripcion"])
     tipo = probar(_tipo, crudos["tipo"]) if not _vacio(crudos["tipo"]) else None
     iva = None
@@ -741,14 +734,6 @@ def _analizar_fila(
             errores.append(
                 "«IVA» debe ser una tarifa de la lista (IVA 15%, Exento de IVA…)."
             )
-
-    if codigo:
-        if codigo in codigos_vistos:
-            errores.append(f"El código «{codigo}» está repetido en el archivo.")
-        else:
-            codigos_vistos.add(codigo)
-            if Producto.objects.filter(codigo_principal=codigo).exists():
-                errores.append(f"Ya existe un producto con el código «{codigo}».")
 
     def texto_numero(clave: str, nombre: str) -> str:
         return probar(_numero_texto, crudos[clave], nombre) or ""
@@ -785,7 +770,6 @@ def _analizar_fila(
 
     datos_producto = {
         "tipo": tipo or "",
-        "codigo_principal": codigo,
         "descripcion": descripcion,
         "unidad_medida": _texto(crudos["unidad_medida"]),
         "precio_costo": precio_costo,
@@ -833,7 +817,6 @@ def _analizar_fila(
 
     return {
         "numero": numero,
-        "codigo": codigo,
         "descripcion": descripcion,
         "valido": not errores,
         "errores": errores,
@@ -852,16 +835,14 @@ def _analizar(
     except ErrorCarga as error:
         return None, str(error)
     resultados: list[dict[str, Any]] = []
-    codigos_vistos: set[str] = set()
     for numero, valores in filas:
-        resultados.append(_analizar_fila(numero, valores, indices, tienda, codigos_vistos))
+        resultados.append(_analizar_fila(numero, valores, indices, tienda))
     return resultados, None
 
 
 def _publica(fila: dict[str, Any], estado: Optional[str] = None) -> dict[str, Any]:
     datos = {
         "numero": fila["numero"],
-        "codigo": fila["codigo"],
         "descripcion": fila["descripcion"],
         "valido": fila["valido"],
         "errores": fila["errores"],
