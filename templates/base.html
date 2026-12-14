@@ -92,7 +92,7 @@
 
     <main class="contenido">
 
-      {% if sin_emisor and request.user.is_authenticated %}
+      {% if sin_emisor and request.user.is_authenticated and not ocultar_aviso_emisor %}
         <div class="banda">
           <div class="aviso aviso-warning">
             Todavía no hay configuración del emisor. Sin ella no se puede firmar nada:

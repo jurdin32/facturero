@@ -137,6 +137,7 @@ def tablero(request: HttpRequest) -> HttpResponse:
         "ordenes": consultas.ORDENES,
         "bajo_minimo": consultas.bajo_minimo(tienda=tienda),
         "aviso_emisor": puede_emitir(conf.configuracion_activa()),
+        "ocultar_aviso_emisor": True,
     }
     return render(request, "facturacion/tablero.html", contexto)
 

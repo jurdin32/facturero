@@ -16,16 +16,21 @@
   </div>
 </div>
 
-{% if aviso_emisor and not sin_emisor %}
-  <div class="aviso aviso-warning mb-4">{{ aviso_emisor }}</div>
-{% endif %}
-
 {% if not caja_abierta %}
   <div class="aviso aviso-info mb-4">
     Todavía no ha abierto su caja del turno. Sin caja no se puede facturar, porque cada
     venta queda en el arqueo del día:
     <a href="{% url 'caja:tablero' %}">abrir la caja</a>.
   </div>
+{% endif %}
+
+{% if sin_emisor %}
+  <div class="aviso aviso-warning mb-4">
+    Todavía no hay configuración del emisor. Sin ella no se puede firmar nada:
+    <a href="{% url 'configuracion:sri' %}">configúrela con su certificado .p12</a>.
+  </div>
+{% elif aviso_emisor %}
+  <div class="aviso aviso-warning mb-4">{{ aviso_emisor }}</div>
 {% endif %}
 
 <section class="tablero">
