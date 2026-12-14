@@ -41,8 +41,7 @@
           <span class="emisor-nombre">{{ emisor.razon_social }}</span>
           <span class="emisor-datos">RUC {{ emisor.ruc }} · {{ emisor.estab }}-{{ emisor.pto_emi }}</span>
         {% else %}
-          <span class="emisor-nombre">Facturación electrónica</span>
-          <span class="emisor-datos">sin configuración de emisor</span>
+          <span class="emisor-nombre">{{ apariencia.nombre }}</span>
         {% endif %}
       </div>
   

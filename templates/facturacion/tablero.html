@@ -13,16 +13,10 @@
     <a class="button primary" href="{% url 'facturacion:facturar' %}">
       <span class="mif-plus" aria-hidden="true"></span> Nueva factura
     </a>
-    <a class="button info outline" href="{% url 'catalogos:productos' %}">
-      <span class="mif-cube" aria-hidden="true"></span> Catálogo
-    </a>
-    <a class="button success outline" href="{% url 'inventario:inventario' %}">
-      <span class="mif-archive" aria-hidden="true"></span> Inventario
-    </a>
   </div>
 </div>
 
-{% if aviso_emisor %}
+{% if aviso_emisor and not sin_emisor %}
   <div class="aviso aviso-warning mb-4">{{ aviso_emisor }}</div>
 {% endif %}
 
