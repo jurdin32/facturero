@@ -1,0 +1,16 @@
+{% if reputacion_tienda and reputacion_tienda.visible %}
+<section class="reputacion-tienda" aria-label="Reputación de la tienda">
+  <div class="reputacion-tienda-nota">
+    <span class="reputacion-estrellas" aria-hidden="true">
+      {% for i in "12345" %}{% if forloop.counter <= reputacion_tienda.estrellas %}★{% else %}☆{% endif %}{% endfor %}
+    </span>
+    <strong class="reputacion-promedio">{{ reputacion_tienda.promedio|floatformat:1 }}</strong>
+    <span class="reputacion-nivel">{{ reputacion_tienda.nivel }}</span>
+    <span class="reputacion-total">{{ reputacion_tienda.total_resenas }} reseña{{ reputacion_tienda.total_resenas|pluralize }} de clientes</span>
+  </div>
+  <div class="reputacion-tienda-barra" role="img" aria-label="Puntaje de reputación: {{ reputacion_tienda.puntaje }} de 100">
+    <span style="width: {{ reputacion_tienda.puntaje }}%"></span>
+  </div>
+  <span class="reputacion-puntaje">{{ reputacion_tienda.puntaje }} / 100</span>
+</section>
+{% endif %}

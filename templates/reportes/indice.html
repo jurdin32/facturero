@@ -3,29 +3,41 @@
 
 {% block contenido %}
 
-{% comment %}
-El índice de los reportes. Cada tarjeta lleva al reporte con el período que se
-haya elegido arriba, y los botones de PDF y Excel abren la misma dirección con
-otro formato: así el período no se pierde al cambiar de salida.
-{% endcomment %}
-
-<div class="titulo-fila">
-  <div>
+<div class="reportes-hero">
+  <div class="reportes-hero-texto">
+    <p class="migas">Análisis · {{ filtro.etiqueta }}</p>
     <h1 class="titulo">Reportes y estadísticas</h1>
     <p class="subtitulo">
-      {{ cuantos }} reporte{{ cuantos|pluralize }} de las ventas, los comprobantes
-      electrónicos, las compras, la contabilidad y el inventario. Todos se ven en
-      pantalla y se descargan en PDF y en Excel.
+      {{ cuantos_totales }} reporte{{ cuantos_totales|pluralize }} de ventas, comprobantes,
+      compras, contabilidad e inventario. Todos se ven en pantalla y se descargan en PDF y Excel.
     </p>
+    <div class="reportes-hero-datos">
+      <span class="reporte-hero-dato"><strong>{{ cuantos_totales }}</strong> reportes</span>
+      <span class="reporte-hero-dato"><strong>{{ cuantos_grupos }}</strong> categorías</span>
+      <span class="reporte-hero-dato"><strong>3</strong> salidas: pantalla, PDF y Excel</span>
+    </div>
+  </div>
+  <div class="reportes-hero-acciones">
+    <a class="button primary small" href="#grupos">
+      <span class="mif-charts"></span> Explorar reportes
+    </a>
   </div>
 </div>
 
-<form class="filtros" method="get" action="{% url 'reportes:indice' %}">
+<form class="filtros filtros-reporte" method="get" action="{% url 'reportes:indice' %}">
   <div class="row">
     <div class="cell-12 cell-md-4 cell-lg-3">
       <div class="filtro">
+        <label class="etiqueta" for="q">Buscar reporte</label>
+        <input type="search" class="campo" name="q" id="q" value="{{ q }}"
+               placeholder="Ventas, IVA, inventario…" data-role="input"
+               data-prepend="<span class='mif-search'></span>" data-clear-button="true">
+      </div>
+    </div>
+    <div class="cell-12 cell-md-3 cell-lg-2">
+      <div class="filtro">
         <label class="etiqueta" for="periodo">Período</label>
-        <select class="select" name="periodo" id="periodo">
+        <select class="select" name="periodo" id="periodo" data-role="select" data-prepend="<span class='mif-calendar'></span>">
           {% for clave, nombre in periodos %}
             <option value="{{ clave }}"{% if clave == filtro.clave %} selected{% endif %}>{{ nombre }}</option>
           {% endfor %}
@@ -44,76 +56,81 @@ otro formato: así el período no se pierde al cambiar de salida.
         <input type="date" class="campo" name="hasta" id="hasta" value="{{ filtro.hasta|date:'Y-m-d' }}">
       </div>
     </div>
-    <div class="cell-12 cell-md-2 cell-lg-3">
+    <div class="cell-12 cell-md-2 cell-lg-2">
       <div class="filtro filtro-boton">
         <button type="submit" class="button primary"><span class="mif-search"></span> Aplicar</button>
+        {% if q or grupo_elegido %}<a class="enlace" href="{% url 'reportes:indice' %}?{{ filtro.consulta }}">Limpiar</a>{% endif %}
       </div>
     </div>
   </div>
-  <p class="ayuda">
-    Las fechas de «Desde» y «Hasta» se usan cuando el período es «Rango de fechas».
-    El período elegido se conserva al abrir cualquier reporte.
-  </p>
+  <p class="ayuda">El período elegido se conserva al abrir cualquier reporte y en sus salidas a PDF y Excel.</p>
 </form>
 
+{% if grupos_nav %}
+  <nav class="reportes-nav" aria-label="Categorías de reportes">
+    <a class="reporte-nav-chip{% if not grupo_elegido %} activo{% endif %}" href="{% url 'reportes:indice' %}?{{ filtro.consulta }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">
+      Todos <span>{{ cuantos_totales }}</span>
+    </a>
+    {% for grupo, reportes in grupos_nav %}
+      <a class="reporte-nav-chip{% if grupo_elegido == grupo %} activo{% endif %}"
+         href="{% url 'reportes:indice' %}?{{ filtro.consulta }}&amp;grupo={{ grupo|urlencode }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">
+        {{ grupo }} <span>{{ reportes|length }}</span>
+      </a>
+    {% endfor %}
+  </nav>
+{% endif %}
+
+<div id="grupos">
 {% for grupo, reportes in grupos %}
-  <section class="bloque reportes-grupo">
-    <h2 class="bloque-titulo">{{ grupo }}</h2>
+  <section class="bloque reportes-grupo" id="grupo-{{ grupo|slugify }}">
+    <div class="reporte-grupo-cabecera">
+      <div>
+        <h2 class="bloque-titulo">{{ grupo }}</h2>
+        <p class="ayuda">{{ reportes|length }} reporte{{ reportes|length|pluralize }} en esta categoría</p>
+      </div>
+    </div>
     <div class="row">
       {% for reporte in reportes %}
         <div class="cell-12 cell-md-6 cell-lg-4">
-          <article class="reporte-tarjeta">
-            <h3 class="reporte-tarjeta-titulo">
-              <span class="mif-{{ reporte.icono|default:'charts' }}" aria-hidden="true"></span>
-              {{ reporte.nombre }}
-            </h3>
-            <p class="reporte-tarjeta-texto">{{ reporte.descripcion }}</p>
-            {% if reporte.base %}
-              <p class="reporte-tarjeta-base">{{ reporte.base }}</p>
-            {% endif %}
-            <div class="reporte-tarjeta-acciones">
-              <a class="button primary small" href="{% url 'reportes:reporte' reporte.clave %}?{{ filtro.consulta }}">
-                <span class="mif-charts"></span> Ver
-              </a>
-              <a class="button small" href="{% url 'reportes:reporte' reporte.clave %}?{{ filtro.consulta }}&amp;formato=pdf" target="_blank" rel="noopener">
-                <span class="mif-description"></span> PDF
-              </a>
-              <a class="button small" href="{% url 'reportes:reporte' reporte.clave %}?{{ filtro.consulta }}&amp;formato=xlsx">
-                <span class="mif-download"></span> Excel
-              </a>
-            </div>
-          </article>
+          {% include "reportes/_tarjeta.html" with reporte=reporte grupo=grupo %}
         </div>
       {% endfor %}
     </div>
   </section>
 {% empty %}
   <div class="bloque">
-    <p class="ayuda">No tiene permiso para ningún reporte. Pídaselos al administrador.</p>
+    <div class="vacio">
+      <p>No hay reportes con esos filtros.</p>
+      <p class="tenue">
+        {% if q %}Pruebe con otra búsqueda o vea todos los reportes.
+        {% else %}No tiene permiso para ningún reporte. Pídaselos al administrador.{% endif %}
+      </p>
+      {% if q %}<p><a class="button small primary" href="{% url 'reportes:indice' %}?{{ filtro.consulta }}">Ver todos los reportes</a></p>{% endif %}
+    </div>
   </div>
 {% endfor %}
+</div>
 
 <div class="bloque bloque-suave">
   <h2 class="bloque-titulo">Cómo se leen estos reportes</h2>
-  <ul class="lista-ayuda">
-    <li>
-      Los reportes de ventas y compras toman solo los <strong>comprobantes autorizados</strong>
-      por el SRI: un borrador o uno devuelto no es venta ni ingreso.
-    </li>
-    <li>
-      Las <strong>notas de crédito restan</strong> y las de débito suman, para que el neto
-      del período sea el que corresponde.
-    </li>
-    <li>
-      Las cifras van con punto de miles y coma decimal (1.234,56) y sin símbolo de moneda
-      salvo en los resúmenes; el sistema no declara moneda distinta del dólar de los
-      Estados Unidos, que es la de curso legal en el Ecuador.
-    </li>
-    <li>
-      Todos los reportes llevan el <strong>logo del emisor</strong> o, si todavía no se ha
-      cargado, el de <strong>Factiz</strong>.
-    </li>
-  </ul>
+  <div class="reporte-ayuda-grid">
+    <div class="reporte-ayuda-item">
+      <span class="mif-checkmark-circle"></span>
+      <div><strong>Solo comprobantes autorizados</strong><p>Los reportes de ventas y compras toman solo los comprobantes autorizados por el SRI: un borrador o uno devuelto no es venta ni ingreso.</p></div>
+    </div>
+    <div class="reporte-ayuda-item">
+      <span class="mif-minus"></span>
+      <div><strong>Notas de crédito y débito</strong><p>Las notas de crédito restan y las de débito suman para que el neto del período sea el que corresponde.</p></div>
+    </div>
+    <div class="reporte-ayuda-item">
+      <span class="mif-calculator"></span>
+      <div><strong>Formato ecuatoriano</strong><p>Las cifras van con punto de miles y coma decimal (1.234,56), sin símbolo de moneda salvo en los resúmenes.</p></div>
+    </div>
+    <div class="reporte-ayuda-item">
+      <span class="mif-description"></span>
+      <div><strong>Impreso con su marca</strong><p>Todos los reportes llevan el logo del emisor o, si todavía no se ha cargado, el de Factiz.</p></div>
+    </div>
+  </div>
 </div>
 
 {% endblock %}

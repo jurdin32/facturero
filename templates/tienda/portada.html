@@ -1,4 +1,5 @@
 {% extends "tienda/base.html" %}
+{% load tiendas %}
 
 {% block titulo %}Tienda{% endblock %}
 
@@ -12,7 +13,7 @@
         Elija lo que necesita, déjenos su pedido y le emitimos la factura.
         Sin cuenta y sin vueltas.
       </p>
-      <a class="boton grande" href="{% url 'tienda:ofertas' %}">Ver las ofertas</a>
+      <a class="boton grande" href="{% url_tienda 'ofertas' %}">Ver las ofertas</a>
     </div>
     <div class="banner-foto">
       {% if diapositivas %}
@@ -24,7 +25,7 @@
           {% for producto in diapositivas %}
             {% with foto=producto.imagen_principal %}
               <a class="slide{% if forloop.first %} activa{% endif %}"
-                 href="{% url 'tienda:producto' producto.slug %}"
+                 href="{% url_tienda 'producto' producto.slug %}"
                  data-slide{% if forloop.first %} aria-current="true"{% endif %}>
                 <img src="{{ foto.imagen.url }}" alt="{{ foto.alt|default:producto.nombre }}"
                      {% if not forloop.first %}loading="lazy"{% endif %}>
@@ -58,13 +59,15 @@
   </div>
 </section>
 
+{% include "tienda/fragmentos/reputacion.html" %}
+
 {% if total %}
   {% if ofertas %}
     <section class="seccion">
       <div class="lienzo">
         <div class="seccion-cabecera">
           <h2>Ofertas</h2>
-          <a class="enlace" href="{% url 'tienda:ofertas' %}">Ver todas</a>
+          <a class="enlace" href="{% url_tienda 'ofertas' %}">Ver todas</a>
         </div>
         <div class="rejilla">
           {% for producto in ofertas %}
@@ -96,7 +99,7 @@
         <div class="seccion-cabecera"><h2>Categorías</h2></div>
         <div class="categorias-tarjetas">
           {% for categoria in categorias %}
-            <a class="categoria-tarjeta" href="{% url 'tienda:categoria' categoria.slug %}">
+            <a class="categoria-tarjeta" href="{% url_tienda 'categoria' categoria.slug %}">
               {{ categoria.nombre }}
               <small>Ver los productos</small>
             </a>

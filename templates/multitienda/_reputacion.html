@@ -1,0 +1,32 @@
+{% comment %}La reputación de una tienda en el panel de administración.{% endcomment %}
+{% if reputacion %}
+<section class="bloque reputacion-admin">
+  <div class="bloque-cabecera">
+    <h2 class="bloque-titulo">Reputación de {{ tienda.nombre }}</h2>
+    <span class="chip small {% if reputacion.nivel == 'Excelente' or reputacion.nivel == 'Muy buena' %}success soft{% elif reputacion.nivel == 'Regular' or reputacion.nivel == 'Baja' %}warning soft{% else %}soft{% endif %}">
+      <span class="label">{{ reputacion.nivel }}</span>
+    </span>
+  </div>
+  <div class="reputacion-admin-fila">
+    <div class="reputacion-admin-cifra">
+      <span class="reputacion-admin-numero">{{ reputacion.promedio|floatformat:1 }}</span>
+      <span class="reputacion-estrellas" aria-hidden="true">{% for i in "12345" %}{% if forloop.counter <= reputacion.estrellas %}★{% else %}☆{% endif %}{% endfor %}</span>
+      <span class="ayuda">{{ reputacion.total_resenas }} reseña{{ reputacion.total_resenas|pluralize }} aprobada{{ reputacion.total_resenas|pluralize }}</span>
+    </div>
+    <div class="reputacion-admin-barras">
+      {% for fila in reputacion.distribucion %}
+        <div class="reputacion-fila">
+          <span>{{ fila.estrellas }} ★</span>
+          <span class="reputacion-barra"><i style="width: {{ fila.porcentaje }}%"></i></span>
+          <span class="cifra">{{ fila.cuantas }}</span>
+        </div>
+      {% endfor %}
+    </div>
+    <div class="reputacion-admin-puntaje">
+      <span class="ayuda">Puntaje de reputación</span>
+      <strong class="cifra">{{ reputacion.puntaje }} / 100</strong>
+      <span class="ayuda">{{ reputacion.descripcion }}</span>
+    </div>
+  </div>
+</section>
+{% endif %}

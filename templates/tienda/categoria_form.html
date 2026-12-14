@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load tiendas %}
 {% block titulo %}{% if es_nueva %}Nueva categoría{% else %}{{ categoria.nombre }}{% endif %}{% endblock %}
 
 {% block contenido %}

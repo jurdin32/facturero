@@ -9,6 +9,7 @@ la aplicación, sin pasar por el admin.
 from __future__ import annotations
 
 import re
+from typing import Any
 
 from django import forms
 
@@ -96,9 +97,19 @@ class FormularioCategoria(forms.ModelForm):
             ),
         }
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, tienda: Any = None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
+        self.tienda = tienda
+        if tienda is not None and not self.instance.tienda_id:
+            self.instance.tienda = tienda
         padres = Categoria.objects.all()
+        if tienda is not None:
+            from django.db.models import Q
+
+            if getattr(tienda, "es_principal", False):
+                padres = padres.filter(Q(tienda=tienda) | Q(tienda__isnull=True))
+            else:
+                padres = padres.filter(tienda=tienda)
         if self.instance.pk:
             # Una categoría no puede colgar de sí misma; de sus hijas, lo dice clean().
             padres = padres.exclude(pk=self.instance.pk)

@@ -166,8 +166,11 @@ class FormularioTienda(forms.ModelForm):
             "oferta_hasta": forms.DateInput(format="%Y-%m-%d", attrs=fecha()),
         }
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, tienda: Any = None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
+        self.tienda = tienda
+        if tienda is not None and not self.instance.tienda_id:
+            self.instance.tienda = tienda
         for nombre, etiqueta, decimales in (
             ("precio_web", "Precio en la web", 6),
             ("precio_oferta", "Precio de oferta", 6),
@@ -184,7 +187,15 @@ class FormularioTienda(forms.ModelForm):
         # El orden tiene valor por omisión: no hace falta escribirlo para publicar.
         self.fields["orden"].required = False
         categorias = self.fields["categoria"]
-        categorias.queryset = Categoria.objects.all()
+        consulta = Categoria.objects.all()
+        if tienda is not None:
+            from django.db.models import Q
+
+            if getattr(tienda, "es_principal", False):
+                consulta = consulta.filter(Q(tienda=tienda) | Q(tienda__isnull=True))
+            else:
+                consulta = consulta.filter(tienda=tienda)
+        categorias.queryset = consulta
         categorias.label_from_instance = lambda categoria: categoria.ruta
 
     def clean_orden(self) -> int:

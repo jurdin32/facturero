@@ -18,6 +18,7 @@ from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import render
 from personalize_options.decoradores import requiere_lectura
 from personalize_options.permisos import de_la_peticion
+from personalize_options import ajustes
 
 from conta_ec.django.models import Cuenta
 from factec.django import conf
@@ -58,9 +59,41 @@ def _clave_de_permiso(clave: str) -> str:
 @login_required
 @requiere_lectura("reportes")
 def indice(request: HttpRequest) -> HttpResponse:
-    """Todos los reportes, por apartado, con lo que trae cada uno."""
+    """Todos los reportes, por apartado, con búsqueda y filtros."""
     permisos = de_la_peticion(request)
+    texto = (request.GET.get("q") or "").strip()
+    grupo_elegido = (request.GET.get("grupo") or "").strip()
     grupos = [
+        (
+            grupo,
+            [
+                reporte
+                for reporte in reportes
+                if permisos.puede_leer(_clave_de_permiso(reporte.clave))
+            ],
+        )
+        for grupo, reportes in catalogo.por_grupo()
+    ]
+    if texto:
+        buscado = texto.casefold()
+        grupos = [
+            (
+                grupo,
+                [
+                    reporte
+                    for reporte in reportes
+                    if buscado in reporte.nombre.casefold()
+                    or buscado in reporte.descripcion.casefold()
+                    or buscado in reporte.base.casefold()
+                    or buscado in grupo.casefold()
+                ],
+            )
+            for grupo, reportes in grupos
+        ]
+    if grupo_elegido:
+        grupos = [(grupo, reportes) for grupo, reportes in grupos if grupo == grupo_elegido]
+    visibles = [(grupo, reportes) for grupo, reportes in grupos if reportes]
+    todos = [
         (grupo, [reporte for reporte in reportes if permisos.puede_leer(_clave_de_permiso(reporte.clave))])
         for grupo, reportes in catalogo.por_grupo()
     ]
@@ -69,10 +102,15 @@ def indice(request: HttpRequest) -> HttpResponse:
         "reportes/indice.html",
         {
             **marco(request),
-            "grupos": [(grupo, reportes) for grupo, reportes in grupos if reportes],
-            "cuantos": sum(len(reportes) for _grupo, reportes in grupos),
+            "grupos": visibles,
+            "grupos_nav": [(grupo, reportes) for grupo, reportes in todos if reportes],
+            "cuantos": sum(len(reportes) for _grupo, reportes in visibles),
+            "cuantos_totales": sum(len(reportes) for _grupo, reportes in todos),
+            "cuantos_grupos": len([g for g, r in todos if r]),
             "periodos": PERIODOS,
             "filtro": resolver(request.GET),
+            "q": texto,
+            "grupo_elegido": grupo_elegido,
         },
     )
 
@@ -111,6 +149,30 @@ def reporte(request: HttpRequest, clave: str) -> HttpResponse:
     if formato in ("pdf", "xlsx"):
         return _archivo(tabla, ficha, formato, descargar=bool(request.GET.get("descargar")))
 
+    permisos = de_la_peticion(request)
+    relacionados = [
+        reporte
+        for reporte in catalogo.REPORTES
+        if reporte.grupo == definicion.grupo
+        and reporte.clave != definicion.clave
+        and permisos.puede_leer(_clave_de_permiso(reporte.clave))
+    ]
+    atajos = ("hoy", "semana", "mes", "trimestre", "anio")
+    nombres = dict(PERIODOS)
+    enlaces_periodo = []
+    for clave in atajos:
+        parametros = {"periodo": clave}
+        if cuenta is not None:
+            parametros["cuenta"] = cuenta.pk
+        enlaces_periodo.append(
+            {
+                "clave": clave,
+                "nombre": nombres.get(clave, clave),
+                "activo": filtro.clave == clave,
+                "consulta": "&".join(f"{k}={v}" for k, v in parametros.items()),
+            }
+        )
+
     return render(
         request,
         "reportes/reporte.html",
@@ -122,8 +184,13 @@ def reporte(request: HttpRequest, clave: str) -> HttpResponse:
             "totales": tabla.renglon_de_totales(),
             "filtro": filtro,
             "periodos": PERIODOS,
+            "enlaces_periodo": enlaces_periodo,
+            "relacionados": relacionados,
             "cuentas": Cuenta.objects.order_by("codigo") if definicion.pide_cuenta else [],
+            "cuenta_actual": cuenta.pk if cuenta else None,
             "ficha": ficha,
+            "mostrar_resumen": ajustes.booleano("reportes_mostrar_resumen", True),
+            "mostrar_grafico": ajustes.booleano("reportes_mostrar_grafico", True),
         },
     )
 

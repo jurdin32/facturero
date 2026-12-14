@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block titulo %}Mi tienda{% endblock %}
+{% block contenido %}
+<div class="titulo-fila">
+  <div>
+    <p class="migas">Administración de tienda</p>
+    <h1 class="titulo">{{ tienda.nombre }}</h1>
+    <p class="subtitulo">Su tienda pública: <a class="enlace" href="{{ tienda.url_publica }}" target="_blank" rel="noopener">{{ request.get_host }}{{ tienda.url_publica }}</a></p>
+  </div>
+  <div class="titulo-acciones">
+    <a class="button primary small" href="{% url 'multitienda:usuario_tienda_nuevo' %}"><span class="mif-plus"></span> Nuevo usuario</a>
+    <a class="button small" href="{% url 'multitienda:usuarios_tienda' %}"><span class="mif-person"></span> Usuarios</a>
+    <a class="button small outline" href="{% url 'multitienda:movimientos_tienda' %}"><span class="mif-money"></span> Movimientos</a>
+  </div>
+</div>
+
+{% include "multitienda/_filtro_periodo.html" with accion=request.path %}
+
+<div class="reporte-metricas">
+  <div class="metrica"><span class="metrica-etiqueta">Ventas del período</span><span class="metrica-valor">$ {{ resumen.ventas|floatformat:2 }}</span></div>
+  <div class="metrica"><span class="metrica-etiqueta">Neto</span><span class="metrica-valor">$ {{ resumen.neto|floatformat:2 }}</span></div>
+  <div class="metrica"><span class="metrica-etiqueta">Ganancia de la plataforma</span><span class="metrica-valor">$ {{ resumen.ganancia|floatformat:2 }}</span></div>
+  <div class="metrica"><span class="metrica-etiqueta">Usuarios activos</span><span class="metrica-valor">{{ usuarios_cantidad }}</span></div>
+</div>
+
+{% include "multitienda/_reputacion.html" with tienda=tienda reputacion=reputacion %}
+
+<section class="bloque">
+  <div class="bloque-cabecera">
+    <h2 class="bloque-titulo">Últimos movimientos</h2>
+    <a class="enlace" href="{% url 'multitienda:movimientos_tienda' %}">Ver todos</a>
+  </div>
+  {% if movimientos %}
+    <div class="desliza"><table class="table small libro">
+      <thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th class="col-derecha">Monto</th></tr></thead>
+      <tbody>{% for m in movimientos %}
+        <tr><td class="cifra">{{ m.fecha|date:"d/m/Y" }}</td><td>{{ m.get_tipo_display }}</td><td>{{ m.descripcion|default:"—" }}</td><td class="col-derecha cifra">$ {{ m.monto|floatformat:2 }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+  {% else %}
+    <p class="vacio">Todavía no hay movimientos en este período.</p>
+  {% endif %}
+</section>
+{% endblock %}

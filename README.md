@@ -5,6 +5,10 @@ tienda en línea y reportes. Cada comprobante se firma, se envía y se consulta 
 Servicio de Rentas Internas; lo que el SRI devuelve se enseña tal cual, con su motivo,
 en la ficha del comprobante.
 
+El funcionamiento completo, por procesos y con diagramas, está en
+[`static/docs/sistema.html`](static/docs/sistema.html); la contabilidad, pieza por pieza, en
+[`static/docs/contabilidad.html`](static/docs/contabilidad.html).
+
 Está hecho con **Django 6** y se apoya en dos paquetes de la casa:
 
 | Paquete | Para qué |
@@ -45,16 +49,35 @@ Está hecho con **Django 6** y se apoya en dos paquetes de la casa:
   para cobrar los faltantes.
 - **Contabilidad**: plan de cuentas, asientos, libro diario y mayor, balance de
   comprobación, estado de resultados, estado de situación financiera, flujos y
-  patrimonio, y los anexos del SRI (ATS, REOC y RDEP).
+  patrimonio, y los anexos del SRI (ATS, REOC y RDEP). Está explicada pieza por
+  pieza, con diagramas, en [`static/docs/contabilidad.html`](static/docs/contabilidad.html).
 - **Reportes y estadísticas**: 17 reportes de ventas, comprobantes, compras,
-  contabilidad e inventario, con filtros de período (día, semana, mes, trimestre, año,
-  rango y todo el historial) y salidas en **pantalla, PDF y Excel**, siempre con el logo
-  del emisor o, si no hay, el de Factiz. Incluye ventas por usuario.
+  contabilidad e inventario, con búsqueda en el índice, filtros de categoría y de período
+  (día, semana, mes, trimestre, año, rango y todo el historial), atajos de período,
+  reportes relacionados y salidas en **pantalla, PDF y Excel**, siempre con el logo del
+  emisor o, si no hay, el de Factiz. Incluye ventas por usuario. El período inicial, el
+  resumen y el gráfico se configuran en los ajustes.
+- **Multitienda**: cada tienda tiene su dirección en el dominio
+  (`dominio.com/compuventas`), su catálogo y sus pedidos, su usuario **administrador**
+  y su porcentaje de ganancia. El administrador de la tienda crea y corrige sus propios
+  usuarios desde «Mi tienda → Usuarios», sin tocar cuentas de otras tiendas.
+- **Control monetario**: un panel para el dueño de la plataforma con todos los
+  movimientos de dinero, las ventas de cada tienda y la **ganancia por venta
+  concretada**. El porcentaje se fija por tienda o de forma general y queda guardado en
+  cada venta el porcentaje vigente; los pedidos confirmados y las facturas autorizadas
+  generan su movimiento una sola vez.
+- **Reputación de la tienda**: se calcula con las reseñas aprobadas de sus productos
+  (promedio, distribución por estrellas, puntaje de 0 a 100 y nivel). Se enseña en la
+  vitrina pública cuando hay el mínimo de reseñas configurado y en el panel de cada
+  tienda.
+- **Interfaz parametrizada**: color de marca, color del lateral, redondeo, ancho,
+  densidad y nombre de la aplicación se cambian desde «Ajustes de la aplicación» y se
+  aplican con variables CSS, sin tocar código ni reiniciar. Cada tienda puede tener
+  además su color de acento en la vitrina.
 - **Manual del sistema** dentro de la aplicación, con las capturas de cada pantalla.
 - **Usuarios, roles y permisos**: se crean desde la aplicación (no hace falta el admin),
   con permisos agrupados por **categorías**; los botones que escriben se esconden a quien
   solo puede leer.
-
 ## Puesta en marcha
 
 Hace falta **Python 3.12 o superior** y una base de datos (viene con SQLite).
@@ -66,7 +89,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
 # Los tres paquetes de la casa, desde sus repositorios:
-pip install "factec @ git+https://github.com/jurdin32/factec.git@v1.12.4" \
+pip install "factec @ git+https://github.com/jurdin32/factec.git@v1.12.5" \
             "personalize_options @ git+https://github.com/jurdin32/personalize_options.git@v1.2.3" \
             "conta_ec @ git+https://github.com/jurdin32/conta_ec.git@v1.0.2"
 
@@ -124,6 +147,23 @@ sirven en local y en el servidor. La clave que cifra la contraseña del certific
 es un ajuste de sólo lectura (`sri_clave_cifrado`), que se guarda pero no se enseña
 ni se edita.
 
+## Multitienda y control monetario
+
+Cada tienda vive en `dominio.com/<dirección>/` (por ejemplo, `dominio.com/compuventas/`)
+y la tienda principal sigue saliendo en la raíz. Se crean desde
+**Sistema → Control monetario → Tiendas**, con su usuario administrador y su porcentaje
+de ganancia:
+
+- el administrador de la tienda entra por **Mi tienda** y crea sus usuarios en
+  «Usuarios de mi tienda»; las cuentas quedan vinculadas únicamente a esa tienda;
+- **Control monetario** es del dueño de la plataforma (superusuario o permiso
+  `control_monetario`): muestra ventas, egresos, ganancia por tienda y el histórico de
+  movimientos, y permite cargar ingresos, egresos y ajustes manuales;
+- la ganancia se calcula al registrar cada venta con el porcentaje de la tienda o, si
+  no tiene uno propio, con el porcentaje general editable desde el mismo panel;
+- la reputación de cada tienda sale de sus reseñas aprobadas y se controla con los
+  ajustes `reputacion_mostrar_en_vitrina` y `reputacion_minimo_resenas`.
+
 ## Permisos
 
 Los roles viven en la base y se administran desde la aplicación. El modo se cambia
@@ -145,7 +185,7 @@ En las plantillas, los controles de escritura se esconden así:
 python manage.py test
 ```
 
-Son **470 pruebas**: los comprobantes de punta a punta, la caja y su acta, la
+Son **522 pruebas**: los comprobantes de punta a punta, la caja y su acta, la
 supervisión de los cuadres y los vales, la contabilidad del paquete `conta_ec`,
 los reportes en sus tres salidas, los períodos, los permisos y el menú, la tienda
 con sus pedidos, preguntas, reseñas y el texto enriquecido.
@@ -165,6 +205,10 @@ en pantalla se escribe una sola vez.
 - `facturero.settings_prod` **no está en el repositorio**: vive en el servidor, con
   `DEBUG=False`, su `SECRET_KEY`, `ALLOWED_HOSTS`, los orígenes de confianza, las
   cookies seguras y PostgreSQL. Hay una copia en `~/respaldos/` de la máquina.
+- La web se sirve con **Apache y mod_wsgi** sobre el entorno virtual del proyecto:
+  un `wsgi.py` pequeño, fuera del repositorio, apunta a `facturero.settings_prod`, y
+  Apache sirve `/static/` (lo que deja `collectstatic`) y `/media/`. Con PostgreSQL
+  hace falta el driver `psycopg`, que viene en `requirements.txt`.
 - WeasyPrint necesita las bibliotecas **Pango** del sistema: en macOS
   `brew install pango`, en Debian/Ubuntu `apt install libpango-1.0-0 libpangoft2-1.0-0`.
 - El certificado del emisor y la contraseña se guardan cifrados en la base; el archivo

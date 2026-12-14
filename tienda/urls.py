@@ -1,8 +1,8 @@
-"""Las direcciones de la tienda pública: la que ve cualquiera.
+"""Las direcciones de la tienda pública.
 
-Van en la raíz del dominio, sin sesión: portada, categorías, ficha, carrito y el
-acuse del pedido. Lo de gestionar la tienda —categorías, pedidos, preguntas y
-reseñas— está en ``tienda/urls_gestion.py``, detrás de ``/wadmin/``.
+La tienda principal vive en la raíz (``/``, ``/p/<slug>/``…). Cada tienda tiene
+además su propia dirección en el dominio: ``/compuventas/``, ``/compuventas/p/…``.
+Las dos puertas usan las mismas vistas y conservan el prefijo en todos los enlaces.
 """
 
 from __future__ import annotations
@@ -28,4 +28,42 @@ urlpatterns = [
     path("carrito/linea/", views.linea_carrito, name="linea_carrito"),
     path("confirmar/", views.confirmar, name="confirmar"),
     path("gracias/<uuid:referencia>/", views.gracias, name="gracias"),
+]
+
+# La misma vitrina bajo la dirección propia de cada tienda: /<slug>/...
+urlpatterns += [
+    path("<slug:tienda_slug>/", views.portada, name="portada_tienda"),
+    path("<slug:tienda_slug>/c/<slug:slug>/", views.categoria, name="categoria_tienda"),
+    path("<slug:tienda_slug>/p/<slug:slug>/", views.producto, name="producto_tienda"),
+    path(
+        "<slug:tienda_slug>/p/<slug:slug>/preguntar/",
+        views.preguntar,
+        name="preguntar_tienda",
+    ),
+    path(
+        "<slug:tienda_slug>/p/<slug:slug>/resenar/",
+        views.resenar,
+        name="resenar_tienda",
+    ),
+    path("<slug:tienda_slug>/seguimiento/", views.seguimiento, name="seguimiento_tienda"),
+    path("<slug:tienda_slug>/buscar/", views.buscar, name="buscar_tienda"),
+    path("<slug:tienda_slug>/ofertas/", views.ofertas, name="ofertas_tienda"),
+    path("<slug:tienda_slug>/carrito/", views.carrito, name="carrito_tienda"),
+    path("<slug:tienda_slug>/carrito/agregar/", views.agregar, name="agregar_tienda"),
+    path(
+        "<slug:tienda_slug>/carrito/actualizar/",
+        views.actualizar_carrito,
+        name="actualizar_carrito_tienda",
+    ),
+    path(
+        "<slug:tienda_slug>/carrito/linea/",
+        views.linea_carrito,
+        name="linea_carrito_tienda",
+    ),
+    path("<slug:tienda_slug>/confirmar/", views.confirmar, name="confirmar_tienda"),
+    path(
+        "<slug:tienda_slug>/gracias/<uuid:referencia>/",
+        views.gracias,
+        name="gracias_tienda",
+    ),
 ]

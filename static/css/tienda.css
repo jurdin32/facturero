@@ -1284,3 +1284,52 @@ h1, h2, h3 { line-height: 1.22; margin: 0 0 .5rem; letter-spacing: -.01em; }
 @media (max-width: 860px) {
   .resumen-opiniones { grid-template-columns: 1fr; }
 }
+
+/* Reputación de la tienda y color propio de cada tienda. */
+:root { --marca: var(--tienda-acento, #1570ef); --marca-osc: var(--tienda-acento, #175cd3); }
+
+.reputacion-tienda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1rem;
+  width: var(--lienzo);
+  margin: 1rem auto 0;
+  padding: .8rem 1rem;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  background: var(--blanco);
+  box-shadow: var(--sombra);
+}
+.reputacion-tienda-nota { display: flex; flex-wrap: wrap; align-items: baseline; gap: .45rem; }
+.reputacion-estrellas { color: #d97706; letter-spacing: .04em; font-size: 1.05em; }
+.reputacion-promedio { font-size: 1.1rem; color: var(--marca-osc); }
+.reputacion-nivel { font-weight: 700; color: var(--tinta); }
+.reputacion-total { color: var(--tinta-3); font-size: .9rem; }
+.reputacion-tienda-barra {
+  flex: 1 1 180px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--linea);
+  overflow: hidden;
+}
+.reputacion-tienda-barra span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--marca), var(--marca-osc)); }
+.reputacion-puntaje { font-family: inherit; font-weight: 700; color: var(--tinta-2); font-size: .9rem; }
+.vendedor-reputacion { margin: .35rem 0; color: var(--tinta-2); font-size: .9rem; }
+
+.reputacion-admin-fila {
+  display: grid;
+  grid-template-columns: minmax(140px, .8fr) minmax(220px, 1.4fr) minmax(160px, 1fr);
+  gap: var(--e4, 16px);
+  align-items: start;
+  margin-top: var(--e3, 12px);
+}
+.reputacion-admin-cifra, .reputacion-admin-puntaje { display: flex; flex-direction: column; gap: 4px; }
+.reputacion-admin-numero { font-size: 2rem; font-weight: 700; color: var(--tinta); line-height: 1.1; }
+.reputacion-admin-barras { display: flex; flex-direction: column; gap: 5px; }
+.reputacion-fila { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) 2rem; align-items: center; gap: 8px; color: var(--tinta-3); font-size: var(--texto-s, 13px); }
+.reputacion-barra { height: 7px; border-radius: 999px; background: var(--linea, #e4e6ea); overflow: hidden; }
+.reputacion-barra i { display: block; height: 100%; background: var(--marca); border-radius: inherit; }
+@media (max-width: 760px) {
+  .reputacion-admin-fila { grid-template-columns: 1fr; }
+}

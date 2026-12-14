@@ -1,0 +1,53 @@
+{% comment %}
+El filtro de período compartido por el índice y por cada reporte. Conserva la
+búsqueda y la cuenta que se estén mirando.
+{% endcomment %}
+<form class="filtros filtros-reporte" method="get" action="{{ accion }}">
+  {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+  {% if grupo_elegido %}<input type="hidden" name="grupo" value="{{ grupo_elegido }}">{% endif %}
+  <div class="row">
+    <div class="cell-12 cell-md-4 cell-lg-3">
+      <div class="filtro">
+        <label class="etiqueta" for="periodo">Período</label>
+        <select class="select" name="periodo" id="periodo" data-role="select" data-prepend="<span class='mif-calendar'></span>">
+          {% for clave, nombre in periodos %}
+            <option value="{{ clave }}"{% if clave == filtro.clave %} selected{% endif %}>{{ nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="cell-12 cell-md-3 cell-lg-2">
+      <div class="filtro">
+        <label class="etiqueta" for="desde">Desde</label>
+        <input type="date" class="campo" name="desde" id="desde" value="{{ filtro.desde|date:'Y-m-d' }}">
+      </div>
+    </div>
+    <div class="cell-12 cell-md-3 cell-lg-2">
+      <div class="filtro">
+        <label class="etiqueta" for="hasta">Hasta</label>
+        <input type="date" class="campo" name="hasta" id="hasta" value="{{ filtro.hasta|date:'Y-m-d' }}">
+      </div>
+    </div>
+    {% if cuentas %}
+      <div class="cell-12 cell-md-4 cell-lg-3">
+        <div class="filtro">
+          <label class="etiqueta" for="cuenta">Cuenta</label>
+          <select class="select" name="cuenta" id="cuenta" data-role="select" data-prepend="<span class='mif-books'></span>">
+            {% if not cuenta_actual %}<option value="">Todas las cuentas</option>{% endif %}
+            {% for cuenta in cuentas %}
+              <option value="{{ cuenta.pk }}"{% if cuenta_actual == cuenta.pk %} selected{% endif %}>{{ cuenta.codigo }} · {{ cuenta.nombre }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+    {% endif %}
+    <div class="cell-12 cell-md-2 cell-lg-2">
+      <div class="filtro filtro-boton">
+        <button type="submit" class="button primary"><span class="mif-search"></span> Aplicar</button>
+      </div>
+    </div>
+  </div>
+  <p class="ayuda">
+    Las fechas «Desde» y «Hasta» se usan cuando el período es «Rango de fechas». El período se conserva al abrir cada reporte.
+  </p>
+</form>

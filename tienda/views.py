@@ -8,7 +8,7 @@ ahí se revisa cada pedido y se arma la factura para emitirla en «Facturar».
 from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -19,6 +19,7 @@ from django.utils.formats import number_format
 from django.db.models import Count, Q, Sum
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 from factec.django import conf
 from factec.django.models import EstadoComprobante
@@ -29,6 +30,7 @@ from personalize_options.decoradores import (
 )
 
 from facturero.marco import marco
+from multitienda.models import Tienda
 
 from .carrito import Carrito, LineaDelCarrito
 from .forms import (
@@ -77,6 +79,52 @@ __all__ = [
 DE_LA_TRASTIENDA = ("categorias", "pedidos", "preguntas", "resenas")
 
 
+def _tienda(request: HttpRequest, tienda_slug: Optional[str] = None) -> Optional[Tienda]:
+    """La tienda de la página: la del prefijo ``/<slug>/`` o la principal en la raíz."""
+    if tienda_slug:
+        tienda = get_object_or_404(Tienda, slug=tienda_slug, activa=True)
+    else:
+        tienda = Tienda.principal()
+    request.tienda_actual = tienda
+    request.prefijo_tienda = bool(tienda_slug)
+    request.tienda_slug_actual = tienda.slug if tienda is not None else ""
+    return tienda
+
+
+def _en_tienda(consulta: Any, tienda: Optional[Tienda], campo: str = "tienda") -> Any:
+    """Filtra por la tienda; la principal conserva lo que quedó sin tienda de antes."""
+    if tienda is None:
+        return consulta
+    if tienda.es_principal:
+        return consulta.filter(Q(**{campo: tienda}) | Q(**{f"{campo}__isnull": True}))
+    return consulta.filter(**{campo: tienda})
+
+
+def _url(request: HttpRequest, nombre: str, **kwargs: Any) -> str:
+    """La dirección de una pantalla pública, conservando el prefijo de la tienda."""
+    if getattr(request, "prefijo_tienda", False):
+        tienda = getattr(request, "tienda_actual", None)
+        if tienda is not None:
+            return reverse(f"tienda:{nombre}_tienda", kwargs={"tienda_slug": tienda.slug, **kwargs})
+    return reverse(f"tienda:{nombre}", kwargs=kwargs)
+
+
+def _espacio_de_trabajo(request: HttpRequest) -> Tuple[Optional[Tienda], bool]:
+    """La tienda en la que trabaja el usuario y si puede mirar todas.
+
+    El dueño de la plataforma ve todas las tiendas salvo que elija una; el usuario
+    de una tienda solo ve la suya.
+    """
+    from multitienda.servicios import puede_controlar, tienda_de_usuario
+
+    if puede_controlar(request.user):
+        elegida = request.GET.get("tienda") or request.POST.get("tienda")
+        if elegida and str(elegida).isdigit():
+            return Tienda.objects.filter(pk=int(elegida)).first(), False
+        return None, True
+    return tienda_de_usuario(request.user), False
+
+
 def enlace_viejo(request: HttpRequest, resto: str = "") -> HttpResponse:
     """Las direcciones de antes —``/tienda/...``— llevan a donde están ahora.
 
@@ -95,10 +143,11 @@ def enlace_viejo(request: HttpRequest, resto: str = "") -> HttpResponse:
     return redirect(destino, permanent=True)
 
 
-def portada(request: HttpRequest) -> HttpResponse:
+def portada(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResponse:
     """Lo que se ve al entrar: las ofertas, los destacados y las categorías."""
+    tienda = _tienda(request, tienda_slug)
     publicados = list(
-        ProductoTienda.objects.publicadas()
+        _en_tienda(ProductoTienda.objects.publicadas(), tienda)
         .select_related("categoria")
         .prefetch_related("imagenes")
     )
@@ -109,7 +158,7 @@ def portada(request: HttpRequest) -> HttpResponse:
         destacados = publicados[:8]
 
     vendidos = (
-        ProductoTienda.objects.publicadas()
+        _en_tienda(ProductoTienda.objects.publicadas(), tienda)
         .annotate(ventas=Sum("lineas_de_pedido__cantidad"))
         .filter(ventas__gt=0)
         .select_related("categoria")
@@ -133,35 +182,47 @@ def portada(request: HttpRequest) -> HttpResponse:
             break
 
     contexto = {
-        **_publico(),
-        "categorias": Categoria.objects.filter(activa=True, padre__isnull=True),
+        **_publico(tienda),
+        "categorias": _en_tienda(
+            Categoria.objects.filter(activa=True, padre__isnull=True), tienda
+        ),
         "ofertas": ofertas,
         "destacados": destacados,
         "vendidos": list(vendidos),
         "diapositivas": diapositivas,
         "son_destacados": son_destacados,
-        "vistos": _ultimos_vistos(request),
+        "vistos": _ultimos_vistos(request, tienda),
         "total": len(publicados),
     }
     return render(request, "tienda/portada.html", contexto)
 
 
-def categoria(request: HttpRequest, slug: str) -> HttpResponse:
+def categoria(request: HttpRequest, slug: str, tienda_slug: Optional[str] = None) -> HttpResponse:
     """Lo publicado en una categoría o en cualquiera de sus subcategorías."""
-    la_categoria = get_object_or_404(Categoria, slug=slug, activa=True)
+    tienda = _tienda(request, tienda_slug)
+    la_categoria = get_object_or_404(
+        _en_tienda(Categoria.objects.all(), tienda), slug=slug, activa=True
+    )
     productos = (
-        ProductoTienda.objects.en_categoria(la_categoria)
+        _en_tienda(ProductoTienda.objects.en_categoria(la_categoria), tienda)
         .select_related("categoria")
         .prefetch_related("imagenes")
     )
-    return _listado(request, productos, titulo=la_categoria.nombre, categoria=la_categoria)
+    return _listado(
+        request,
+        productos,
+        titulo=la_categoria.nombre,
+        categoria=la_categoria,
+        tienda=tienda,
+    )
 
 
-def buscar(request: HttpRequest) -> HttpResponse:
+def buscar(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResponse:
     """Los resultados de la barra de búsqueda."""
+    tienda = _tienda(request, tienda_slug)
     texto = (request.GET.get("q") or "").strip()
     productos = (
-        ProductoTienda.objects.publicadas()
+        _en_tienda(ProductoTienda.objects.publicadas(), tienda)
         .select_related("categoria")
         .prefetch_related("imagenes")
     )
@@ -177,30 +238,32 @@ def buscar(request: HttpRequest) -> HttpResponse:
     else:
         productos = productos.none()
     titulo = f"Resultados para «{texto}»" if texto else "Buscar en la tienda"
-    return _listado(request, productos, titulo=titulo, q=texto)
+    return _listado(request, productos, titulo=titulo, q=texto, tienda=tienda)
 
 
-def ofertas(request: HttpRequest) -> HttpResponse:
+def ofertas(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResponse:
     """Lo que tiene una oferta vigente."""
+    tienda = _tienda(request, tienda_slug)
     publicados = (
-        ProductoTienda.objects.publicadas()
+        _en_tienda(ProductoTienda.objects.publicadas(), tienda)
         .select_related("categoria")
         .prefetch_related("imagenes")
     )
     con_oferta = [producto for producto in publicados if producto.oferta_vigente]
-    return _listado(request, con_oferta, titulo="Ofertas")
+    return _listado(request, con_oferta, titulo="Ofertas", tienda=tienda)
 
 
-def producto(request: HttpRequest, slug: str) -> HttpResponse:
+def producto(request: HttpRequest, slug: str, tienda_slug: Optional[str] = None) -> HttpResponse:
     """La ficha de un producto publicado."""
+    tienda = _tienda(request, tienda_slug)
     el_producto = get_object_or_404(
-        ProductoTienda.objects.publicadas()
+        _en_tienda(ProductoTienda.objects.publicadas(), tienda)
         .select_related("categoria")
         .prefetch_related("imagenes"),
         slug=slug,
     )
     relacionados = (
-        ProductoTienda.objects.en_categoria(el_producto.categoria)
+        _en_tienda(ProductoTienda.objects.en_categoria(el_producto.categoria), tienda)
         .exclude(pk=el_producto.pk)
         .prefetch_related("imagenes")[:5]
         if el_producto.categoria_id
@@ -227,9 +290,9 @@ def producto(request: HttpRequest, slug: str) -> HttpResponse:
         for nota in range(5, 0, -1)
     ]
     preguntas = list(el_producto.preguntas.filter(publicada=True).exclude(respuesta=""))
-    _recordar_visto(request, el_producto)
+    _recordar_visto(request, el_producto, tienda)
     contexto = {
-        **_publico(),
+        **_publico(tienda),
         "producto": el_producto,
         "relacionados": relacionados,
         "resenas": resenas,
@@ -246,20 +309,29 @@ def producto(request: HttpRequest, slug: str) -> HttpResponse:
 VISTOS = 8
 
 
-def _recordar_visto(request: HttpRequest, el_producto: ProductoTienda) -> None:
+def _clave_vistos(tienda: Optional[Tienda]) -> str:
+    if tienda is not None and not tienda.es_principal:
+        return f"vistos_tienda_{tienda.slug}"
+    return "vistos_tienda"
+
+
+def _recordar_visto(
+    request: HttpRequest, el_producto: ProductoTienda, tienda: Optional[Tienda] = None
+) -> None:
     """Deja el producto al principio de lo último que se miró, sin repetirlo."""
-    vistos = [clave for clave in request.session.get("vistos_tienda", []) if clave != el_producto.pk]
-    request.session["vistos_tienda"] = [el_producto.pk, *vistos][:VISTOS]
+    clave_vistos = _clave_vistos(tienda)
+    vistos = [clave for clave in request.session.get(clave_vistos, []) if clave != el_producto.pk]
+    request.session[clave_vistos] = [el_producto.pk, *vistos][:VISTOS]
 
 
-def _ultimos_vistos(request: HttpRequest) -> List[ProductoTienda]:
+def _ultimos_vistos(request: HttpRequest, tienda: Optional[Tienda] = None) -> List[ProductoTienda]:
     """Los productos que se miraron, en ese orden, de los que siguen publicados."""
-    claves = request.session.get("vistos_tienda", [])
+    claves = request.session.get(_clave_vistos(tienda), [])
     if not claves:
         return []
     encontrados = {
         producto.pk: producto
-        for producto in ProductoTienda.objects.publicadas()
+        for producto in _en_tienda(ProductoTienda.objects.publicadas(), tienda)
         .filter(pk__in=claves)
         .select_related("categoria")
         .prefetch_related("imagenes")
@@ -274,6 +346,7 @@ def _listado(
     titulo: str,
     categoria: Optional[Categoria] = None,
     q: str = "",
+    tienda: Optional[Tienda] = None,
 ) -> HttpResponse:
     """Pinta un listado con sus filtros, su orden y su paginación.
 
@@ -312,7 +385,7 @@ def _listado(
     parametros.pop("page", None)
 
     contexto = {
-        **_publico(),
+        **_publico(tienda),
         "titulo": titulo,
         "categoria": categoria,
         "productos": pagina.object_list,
@@ -347,26 +420,29 @@ def _precio_de(valor: Optional[str]) -> Optional[Decimal]:
         return None
 
 
-def carrito(request: HttpRequest) -> HttpResponse:
+def carrito(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResponse:
     """Lo que lleva y cuánto suma."""
+    tienda = _tienda(request, tienda_slug)
     el_carrito = Carrito(request)
-    contexto = {**_publico(), **_contexto_del_carrito(el_carrito)}
+    contexto = {**_publico(tienda), **_contexto_del_carrito(el_carrito)}
     return render(request, "tienda/carrito.html", contexto)
 
 
 @require_POST
-def agregar(request: HttpRequest) -> HttpResponse:
+def agregar(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResponse:
     """Suma un producto al carrito.
 
     Vuelve a la ficha si se pidió desde ella (``seguir``), y si no, al carrito: así
     añadir varias cosas no obliga a salir de la ficha.
     """
+    tienda = _tienda(request, tienda_slug)
     el_producto = get_object_or_404(
-        ProductoTienda.objects.publicadas(), pk=request.POST.get("producto") or 0
+        _en_tienda(ProductoTienda.objects.publicadas(), tienda),
+        pk=request.POST.get("producto") or 0,
     )
     if not el_producto.con_stock:
         messages.error(request, f"«{el_producto.nombre}» está agotado.")
-        return redirect("tienda:producto", slug=el_producto.slug)
+        return redirect(_url(request, "producto", slug=el_producto.slug))
 
     cantidad = _cantidad(request.POST.get("cantidad"))
     if cantidad <= 0:
@@ -374,49 +450,51 @@ def agregar(request: HttpRequest) -> HttpResponse:
     else:
         Carrito(request).agregar(el_producto, cantidad)
         if request.POST.get("comprar"):
-            return redirect("tienda:confirmar")
+            return redirect(_url(request, "confirmar"))
         messages.success(request, f"«{el_producto.nombre}» está en el carrito.")
 
     if request.POST.get("seguir"):
-        return redirect("tienda:producto", slug=el_producto.slug)
-    return redirect("tienda:carrito")
+        return redirect(_url(request, "producto", slug=el_producto.slug))
+    return redirect(_url(request, "carrito"))
 
 
 @require_POST
-def actualizar_carrito(request: HttpRequest) -> HttpResponse:
+def actualizar_carrito(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResponse:
     """Cambia las cantidades o saca una línea del carrito.
 
     Es la versión sin JavaScript: el carrito de verdad cambia la cantidad en el
     acto, contra :func:`linea_carrito`.
     """
+    tienda = _tienda(request, tienda_slug)
     el_carrito = Carrito(request)
     quitar = request.POST.get("quitar")
     if quitar:
         el_carrito.quitar(quitar)
         messages.info(request, "Se quitó del carrito.")
-        return redirect("tienda:carrito")
+        return redirect(_url(request, "carrito"))
 
-    productos = ProductoTienda.objects.filter(
-        pk__in=_identificadores(request.POST)
+    productos = _en_tienda(
+        ProductoTienda.objects.filter(pk__in=_identificadores(request.POST)), tienda
     ).in_bulk()
     for identificador, el_producto in productos.items():
         el_carrito.fijar(
             el_producto, _cantidad(request.POST.get(f"cantidad_{identificador}"))
         )
-    return redirect("tienda:carrito")
+    return redirect(_url(request, "carrito"))
 
 
 @require_POST
-def linea_carrito(request: HttpRequest) -> JsonResponse:
+def linea_carrito(request: HttpRequest, tienda_slug: Optional[str] = None) -> JsonResponse:
     """Deja una línea en la cantidad pedida y devuelve los totales.
 
     Lo llama el carrito mientras se escribe, para que el importe cambie sin pulsar
     nada. Con cantidad cero (o menos) la línea sale del carrito. Los importes van ya
     formateados, para que el número se vea igual que el que pinta la plantilla.
     """
+    tienda = _tienda(request, tienda_slug)
     el_carrito = Carrito(request)
     try:
-        el_producto = ProductoTienda.objects.publicadas().get(
+        el_producto = _en_tienda(ProductoTienda.objects.publicadas(), tienda).get(
             pk=int(request.POST.get("producto") or 0)
         )
     except (ProductoTienda.DoesNotExist, TypeError, ValueError):
@@ -453,46 +531,59 @@ def linea_carrito(request: HttpRequest) -> JsonResponse:
     )
 
 
-def confirmar(request: HttpRequest) -> HttpResponse:
+def confirmar(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResponse:
     """Los datos de quien compra y el pedido definitivo."""
+    tienda = _tienda(request, tienda_slug)
     el_carrito = Carrito(request)
     lineas = el_carrito.lineas()
     if not lineas:
         messages.info(request, "El carrito está vacío: elija algo primero.")
-        return redirect("tienda:portada")
+        return redirect(_url(request, "portada"))
 
     if request.method == "POST":
         formulario = FormularioPedido(request.POST)
         if formulario.is_valid():
             try:
-                pedido = crear_pedido(el_carrito, formulario.cleaned_data)
+                pedido = crear_pedido(
+                    el_carrito,
+                    formulario.cleaned_data,
+                    tienda=tienda,
+                    usuario=request.user if request.user.is_authenticated else None,
+                )
             except ValidationError as error:
                 messages.error(request, error.messages[0])
             else:
-                return redirect("tienda:gracias", referencia=pedido.referencia)
+                return redirect(_url(request, "gracias", referencia=pedido.referencia))
     else:
         formulario = FormularioPedido()
 
     contexto = {
-        **_publico(),
+        **_publico(tienda),
         **_contexto_del_carrito(el_carrito, lineas),
         "formulario": formulario,
     }
     return render(request, "tienda/confirmar.html", contexto)
 
 
-def gracias(request: HttpRequest, referencia: Any) -> HttpResponse:
+def gracias(request: HttpRequest, referencia: Any, tienda_slug: Optional[str] = None) -> HttpResponse:
     """El acuse del pedido, por su referencia (no por el número de la fila)."""
+    tienda = _tienda(request, tienda_slug)
     pedido = get_object_or_404(
-        Pedido.objects.select_related("cliente").prefetch_related("lineas"), referencia=referencia
+        _en_tienda(
+            Pedido.objects.select_related("cliente").prefetch_related("lineas"), tienda
+        ),
+        referencia=referencia,
     )
-    return render(request, "tienda/gracias.html", {**_publico(), "pedido": pedido})
+    return render(request, "tienda/gracias.html", {**_publico(tienda), "pedido": pedido})
 
 
 @require_POST
-def preguntar(request: HttpRequest, slug: str) -> HttpResponse:
+def preguntar(request: HttpRequest, slug: str, tienda_slug: Optional[str] = None) -> HttpResponse:
     """Deja la pregunta de un comprador en la ficha del producto."""
-    el_producto = get_object_or_404(ProductoTienda.objects.publicadas(), slug=slug)
+    tienda = _tienda(request, tienda_slug)
+    el_producto = get_object_or_404(
+        _en_tienda(ProductoTienda.objects.publicadas(), tienda), slug=slug
+    )
     formulario = FormularioPregunta(request.POST)
     if formulario.is_valid():
         pregunta = formulario.save(commit=False)
@@ -503,13 +594,16 @@ def preguntar(request: HttpRequest, slug: str) -> HttpResponse:
         )
     else:
         messages.error(request, "Revise la pregunta: falta algo o no se pudo enviar.")
-    return redirect("tienda:producto", slug=slug)
+    return redirect(_url(request, "producto", slug=slug))
 
 
 @require_POST
-def resenar(request: HttpRequest, slug: str) -> HttpResponse:
+def resenar(request: HttpRequest, slug: str, tienda_slug: Optional[str] = None) -> HttpResponse:
     """Deja una reseña; se publica cuando se aprueba."""
-    el_producto = get_object_or_404(ProductoTienda.objects.publicadas(), slug=slug)
+    tienda = _tienda(request, tienda_slug)
+    el_producto = get_object_or_404(
+        _en_tienda(ProductoTienda.objects.publicadas(), tienda), slug=slug
+    )
     formulario = FormularioResena(request.POST)
     if formulario.is_valid():
         resena = formulario.save(commit=False)
@@ -520,19 +614,20 @@ def resenar(request: HttpRequest, slug: str) -> HttpResponse:
         )
     else:
         messages.error(request, "Revise la reseña: falta la calificación o el nombre.")
-    return redirect("tienda:producto", slug=slug)
+    return redirect(_url(request, "producto", slug=slug))
 
 
-def seguimiento(request: HttpRequest) -> HttpResponse:
+def seguimiento(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResponse:
     """El estado de un pedido, con su número y el correo o la identificación."""
+    tienda = _tienda(request, tienda_slug)
     numero = (request.GET.get("numero") or "").strip()
     contacto = (request.GET.get("contacto") or "").strip()
     pedido = None
     buscado = bool(numero or contacto)
     if buscado:
-        pedido = _pedido_buscado(numero, contacto)
+        pedido = _pedido_buscado(numero, contacto, tienda)
     contexto = {
-        **_publico(),
+        **_publico(tienda),
         "pedido": pedido,
         "buscado": buscado,
         "numero": numero,
@@ -541,7 +636,9 @@ def seguimiento(request: HttpRequest) -> HttpResponse:
     return render(request, "tienda/seguimiento.html", contexto)
 
 
-def _pedido_buscado(numero: str, contacto: str) -> Optional[Pedido]:
+def _pedido_buscado(
+    numero: str, contacto: str, tienda: Optional[Tienda] = None
+) -> Optional[Pedido]:
     """El pedido que coincide con el número y el correo o la identificación."""
     if not numero or not contacto:
         return None
@@ -549,7 +646,7 @@ def _pedido_buscado(numero: str, contacto: str) -> Optional[Pedido]:
     if not limpio.isdigit():
         return None
     return (
-        Pedido.objects.select_related("factura")
+        _en_tienda(Pedido.objects.select_related("factura"), tienda)
         .prefetch_related("lineas")
         .filter(pk=int(limpio))
         .filter(Q(email__iexact=contacto) | Q(identificacion=contacto))
@@ -564,8 +661,9 @@ def _pedido_buscado(numero: str, contacto: str) -> Optional[Pedido]:
 @requiere_lectura("categorias_tienda")
 def categorias(request: HttpRequest) -> HttpResponse:
     """El árbol de categorías, con lo que hay publicado en cada una."""
+    tienda, _todas = _espacio_de_trabajo(request)
     lista = (
-        Categoria.objects.select_related("padre")
+        _en_tienda(Categoria.objects.select_related("padre"), tienda)
         .annotate(cuantos=Count("productos"))
         .order_by("orden", "nombre")
     )
@@ -574,6 +672,7 @@ def categorias(request: HttpRequest) -> HttpResponse:
         "categorias": lista,
         "cuantas": lista.count(),
         "activas": lista.filter(activa=True).count(),
+        "tienda_trabajo": tienda,
     }
     return render(request, "tienda/categorias.html", contexto)
 
@@ -582,23 +681,29 @@ def categorias(request: HttpRequest) -> HttpResponse:
 @requiere_lectura("categorias_tienda")
 def categoria_form(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
     """Crear o corregir una categoría."""
-    objeto = get_object_or_404(Categoria, pk=pk) if pk else Categoria()
+    tienda, _todas = _espacio_de_trabajo(request)
+    objeto = (
+        get_object_or_404(_en_tienda(Categoria.objects.all(), tienda), pk=pk)
+        if pk
+        else Categoria(tienda=tienda)
+    )
     if request.method == "POST":
         exigir_escritura(request, "categorias_tienda")
-        formulario = FormularioCategoria(request.POST, instance=objeto)
+        formulario = FormularioCategoria(request.POST, instance=objeto, tienda=tienda)
         if formulario.is_valid():
             guardada = formulario.save()
             messages.success(request, f"«{guardada.nombre}» quedó guardada.")
             return redirect("gestion_tienda:categorias")
         messages.error(request, "Revise lo que está marcado en rojo.")
     else:
-        formulario = FormularioCategoria(instance=objeto)
+        formulario = FormularioCategoria(instance=objeto, tienda=tienda)
 
     contexto = {
         **marco(request),
         "formulario": formulario,
         "categoria": objeto,
         "es_nueva": pk is None,
+        "tienda_trabajo": tienda,
     }
     return render(request, "tienda/categoria_form.html", contexto)
 
@@ -610,7 +715,8 @@ def categoria_form(request: HttpRequest, pk: Optional[int] = None) -> HttpRespon
 @requiere_lectura("pedidos")
 def pedidos(request: HttpRequest) -> HttpResponse:
     """Los pedidos de la tienda, con lo que falta por facturar delante."""
-    lista = Pedido.objects.select_related("cliente", "factura")
+    tienda, _todas = _espacio_de_trabajo(request)
+    lista = _en_tienda(Pedido.objects.select_related("cliente", "factura"), tienda)
     estado = request.GET.get("estado") or ""
     texto = (request.GET.get("q") or "").strip()
 
@@ -637,7 +743,10 @@ def pedidos(request: HttpRequest) -> HttpResponse:
         "estado": estado,
         "q": texto,
         "cuantos": lista.count(),
-        "sin_facturar": Pedido.objects.filter(anulado=False, factura__isnull=True).count(),
+        "sin_facturar": _en_tienda(
+            Pedido.objects.filter(anulado=False, factura__isnull=True), tienda
+        ).count(),
+        "tienda_trabajo": tienda,
     }
     return render(request, "tienda/pedidos.html", contexto)
 
@@ -646,9 +755,13 @@ def pedidos(request: HttpRequest) -> HttpResponse:
 @requiere_lectura("pedidos")
 def pedido(request: HttpRequest, pk: int) -> HttpResponse:
     """Un pedido, con lo que se pidió y lo que se cobra."""
+    tienda, _todas = _espacio_de_trabajo(request)
     el_pedido = get_object_or_404(
-        Pedido.objects.select_related("cliente", "factura").prefetch_related(
-            "lineas__producto"
+        _en_tienda(
+            Pedido.objects.select_related("cliente", "factura").prefetch_related(
+                "lineas__producto"
+            ),
+            tienda,
         ),
         pk=pk,
     )
@@ -665,7 +778,8 @@ def pedido(request: HttpRequest, pk: int) -> HttpResponse:
 def facturar(request: HttpRequest, pk: int) -> HttpResponse:
     """Arma la factura del pedido y la abre para revisarla y emitirla."""
     exigir_escritura(request, "pedidos")
-    el_pedido = get_object_or_404(Pedido, pk=pk)
+    tienda, _todas = _espacio_de_trabajo(request)
+    el_pedido = get_object_or_404(_en_tienda(Pedido.objects.all(), tienda), pk=pk)
     if el_pedido.factura_id:
         messages.info(request, "Ese pedido ya tiene factura.")
         return redirect("gestion_tienda:pedido", pk=pk)
@@ -686,12 +800,19 @@ def facturar(request: HttpRequest, pk: int) -> HttpResponse:
 def anular(request: HttpRequest, pk: int) -> HttpResponse:
     """Deja el pedido sin efecto; el pedido no se borra."""
     exigir_escritura(request, "pedidos")
-    el_pedido = get_object_or_404(Pedido, pk=pk)
+    tienda, _todas = _espacio_de_trabajo(request)
+    el_pedido = get_object_or_404(_en_tienda(Pedido.objects.all(), tienda), pk=pk)
     if el_pedido.factura_id:
         messages.error(request, "No se anula un pedido que ya tiene factura.")
     else:
         el_pedido.anulado = True
         el_pedido.save(update_fields=["anulado"])
+        try:
+            from multitienda.servicios import registrar_anulacion_de_pedido
+
+            registrar_anulacion_de_pedido(el_pedido, request.user)
+        except Exception:  # noqa: BLE001
+            pass
         messages.success(request, "El pedido quedó anulado.")
     return redirect("gestion_tienda:pedido", pk=pk)
 
@@ -699,14 +820,33 @@ def anular(request: HttpRequest, pk: int) -> HttpResponse:
 # ------------------------------------------------------------------ ayudas
 
 
-def _publico() -> Dict[str, Any]:
+def _publico(tienda: Optional[Tienda] = None) -> Dict[str, Any]:
     """Lo que lleva la cabecera y el pie de la tienda en todas sus pantallas."""
     emisor = conf.configuracion_activa()
+    reputacion = None
+    if tienda is not None:
+        try:
+            from multitienda.servicios import reputacion_de_tienda
+
+            reputacion = reputacion_de_tienda(tienda)
+        except Exception:  # noqa: BLE001 - la reputación nunca tumba la vitrina
+            reputacion = None
+    if tienda is not None and not tienda.es_principal:
+        nombre_tienda = tienda.nombre
+    elif emisor is not None and getattr(emisor, "nombre_comercial", ""):
+        nombre_tienda = emisor.nombre_comercial
+    elif tienda is not None:
+        nombre_tienda = tienda.nombre
+    else:
+        nombre_tienda = "Tienda en línea"
     return {
         "emisor": emisor,
         "logo_empresa": _logo_de_la_empresa(emisor),
-        "categorias_del_menu": Categoria.objects.filter(
-            activa=True, padre__isnull=True
+        "tienda_actual": tienda,
+        "nombre_tienda": nombre_tienda,
+        "reputacion_tienda": reputacion,
+        "categorias_del_menu": _en_tienda(
+            Categoria.objects.filter(activa=True, padre__isnull=True), tienda
         ).prefetch_related("hijas"),
     }
 
@@ -773,7 +913,12 @@ def _identificadores(datos: Any) -> List[int]:
 @requiere_lectura("preguntas_tienda")
 def preguntas(request: HttpRequest) -> HttpResponse:
     """Las preguntas de la tienda, con lo que falta por responder delante."""
-    lista = Pregunta.objects.select_related("producto", "respondida_por")
+    tienda, _todas = _espacio_de_trabajo(request)
+    lista = _en_tienda(
+        Pregunta.objects.select_related("producto", "respondida_por"),
+        tienda,
+        campo="producto__tienda",
+    )
     estado = request.GET.get("estado") or "sin_responder"
     if estado == "sin_responder":
         lista = lista.filter(respuesta="")
@@ -798,7 +943,10 @@ def preguntas(request: HttpRequest) -> HttpResponse:
 def responder_pregunta(request: HttpRequest, pk: int) -> HttpResponse:
     """Contesta una pregunta; la respuesta sale en la ficha del producto."""
     exigir_escritura(request, "preguntas_tienda")
-    pregunta = get_object_or_404(Pregunta, pk=pk)
+    tienda, _todas = _espacio_de_trabajo(request)
+    pregunta = get_object_or_404(
+        _en_tienda(Pregunta.objects.all(), tienda, campo="producto__tienda"), pk=pk
+    )
     texto = (request.POST.get("respuesta") or "").strip()
     if not texto:
         messages.error(request, "Escriba la respuesta.")
@@ -814,7 +962,10 @@ def responder_pregunta(request: HttpRequest, pk: int) -> HttpResponse:
 def publicar_pregunta(request: HttpRequest, pk: int) -> HttpResponse:
     """Muestra u oculta la pregunta sin borrarla."""
     exigir_escritura(request, "preguntas_tienda")
-    pregunta = get_object_or_404(Pregunta, pk=pk)
+    tienda, _todas = _espacio_de_trabajo(request)
+    pregunta = get_object_or_404(
+        _en_tienda(Pregunta.objects.all(), tienda, campo="producto__tienda"), pk=pk
+    )
     pregunta.publicada = not pregunta.publicada
     pregunta.save(update_fields=["publicada"])
     messages.success(
@@ -828,7 +979,12 @@ def publicar_pregunta(request: HttpRequest, pk: int) -> HttpResponse:
 @requiere_lectura("resenas_tienda")
 def resenas(request: HttpRequest) -> HttpResponse:
     """Las reseñas, para aprobarlas o dejarlas fuera."""
-    lista = Resena.objects.select_related("producto")
+    tienda, _todas = _espacio_de_trabajo(request)
+    lista = _en_tienda(
+        Resena.objects.select_related("producto"),
+        tienda,
+        campo="producto__tienda",
+    )
     estado = request.GET.get("estado") or "pendientes"
     if estado == "pendientes":
         lista = lista.filter(aprobada=False)
@@ -851,7 +1007,10 @@ def resenas(request: HttpRequest) -> HttpResponse:
 def moderar_resena(request: HttpRequest, pk: int) -> HttpResponse:
     """Aprueba o retira una reseña de la ficha."""
     exigir_escritura(request, "resenas_tienda")
-    resena = get_object_or_404(Resena, pk=pk)
+    tienda, _todas = _espacio_de_trabajo(request)
+    resena = get_object_or_404(
+        _en_tienda(Resena.objects.all(), tienda, campo="producto__tienda"), pk=pk
+    )
     resena.aprobada = request.POST.get("accion") == "aprobar"
     resena.save(update_fields=["aprobada"])
     messages.success(

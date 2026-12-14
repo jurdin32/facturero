@@ -1,0 +1,1742 @@
+<!DOCTYPE html>
+<html lang="es-ec">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cómo funciona el sistema · Facturero</title>
+<meta name="description" content="Los procesos del sistema, explicados de principio a fin: configuración, catálogos, inventario, caja, facturación, comprobantes, tienda, contabilidad y reportes.">
+<style>
+@font-face{
+  font-family:"Manrope";
+  src:url("../fonts/manrope-latin.woff2") format("woff2");
+  font-weight:200 800;font-style:normal;font-display:swap;
+}
+
+:root{
+  --tinta:#101828;
+  --tinta-2:#475467;
+  --tinta-3:#667085;
+  --tinta-4:#98a2b3;
+  --linea:#eaecf0;
+  --linea-2:#d0d5dd;
+  --fondo:#f9fafb;
+  --hoja:#fff;
+  --marca:#1570ef;
+  --marca-osc:#175cd3;
+  --marca-tinte:#eff8ff;
+  --marca-borde:#b2ddff;
+  --verde:#067647;
+  --verde-tinte:#ecfdf3;
+  --verde-borde:#a6f4c5;
+  --ambar:#b54708;
+  --ambar-tinte:#fffaeb;
+  --ambar-borde:#fedf89;
+  --rojo:#b42318;
+  --rojo-tinte:#fef3f2;
+  --rojo-borde:#fecdca;
+  --radio:12px;
+  --sans:"Manrope",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{
+  margin:0;background:var(--fondo);color:var(--tinta);
+  font-family:var(--sans);font-size:15px;line-height:1.62;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* ---------------------------------------------------------------- portada */
+.portada{
+  background:linear-gradient(160deg,#0e1a2b 0%,#12263f 45%,#173a63 100%);
+  color:#fff;padding:56px 24px 48px;
+}
+.portada-int{
+  max-width:1240px;margin:0 auto;display:grid;gap:28px;
+  grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:end;
+}
+.ceja{
+  display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;
+  letter-spacing:.09em;text-transform:uppercase;color:#a9c7ea;margin:0 0 14px;
+}
+.ceja::before{content:"";width:26px;height:1px;background:#4f83c0;display:block}
+h1{font-size:clamp(28px,4.2vw,44px);line-height:1.12;margin:0 0 16px;letter-spacing:-.02em;font-weight:800}
+.entrada{font-size:17px;color:#c9d8ea;margin:0;max-width:52ch}
+.entrada strong{color:#fff;font-weight:700}
+.portada-datos{display:grid;gap:10px;font-size:13.5px;color:#a9c7ea}
+.portada-datos div{display:flex;gap:10px;align-items:baseline;border-top:1px solid rgba(255,255,255,.14);padding-top:9px}
+.portada-datos b{color:#fff;font-weight:700;min-width:92px;display:inline-block}
+
+/* ------------------------------------------------------------- disposición */
+.disposicion{
+  max-width:1240px;margin:0 auto;padding:32px 24px 72px;
+  display:grid;grid-template-columns:250px minmax(0,1fr);gap:36px;align-items:start;
+}
+.indice{
+  position:sticky;top:24px;background:var(--hoja);border:1px solid var(--linea);
+  border-radius:var(--radio);padding:16px 18px;font-size:13.5px;
+  max-height:calc(100vh - 48px);overflow:auto;
+}
+.indice h2{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--tinta-3);margin:0 0 10px;font-weight:800}
+.indice ol{list-style:none;margin:0;padding:0;display:grid;gap:2px;counter-reset:idx}
+.indice a{
+  display:flex;gap:9px;text-decoration:none;color:var(--tinta-2);
+  padding:5px 7px;border-radius:6px;line-height:1.35;
+}
+.indice a:hover{background:var(--marca-tinte);color:var(--marca-osc)}
+.indice a::before{
+  counter-increment:idx;content:counter(idx);font-size:11px;font-weight:800;
+  color:var(--tinta-4);min-width:14px;text-align:right;padding-top:2px;
+}
+
+/* --------------------------------------------------------------- secciones */
+main{min-width:0;display:grid;gap:26px}
+section{
+  background:var(--hoja);border:1px solid var(--linea);border-radius:var(--radio);
+  padding:28px 30px 30px;scroll-margin-top:20px;min-width:0;
+}
+section > h2{
+  display:flex;gap:12px;align-items:baseline;margin:0 0 6px;
+  font-size:22px;letter-spacing:-.015em;font-weight:800;line-height:1.25;
+}
+section > h2 .n{
+  font-size:12px;font-weight:800;color:var(--marca-osc);background:var(--marca-tinte);
+  border:1px solid var(--marca-borde);border-radius:999px;padding:2px 9px;
+  letter-spacing:.02em;flex:none;transform:translateY(-1px);
+}
+section > h3{font-size:16.5px;margin:26px 0 8px;font-weight:800;letter-spacing:-.01em}
+section > h4{font-size:14.5px;margin:18px 0 6px;font-weight:800}
+p{margin:0 0 12px;color:var(--tinta-2)}
+p.entrada-sec{font-size:16px;color:var(--tinta-2);margin-bottom:18px}
+strong{color:var(--tinta);font-weight:700}
+a{color:var(--marca-osc)}
+ul,ol{margin:0 0 14px;padding-left:22px;color:var(--tinta-2)}
+li{margin:0 0 6px}
+li::marker{color:var(--tinta-4)}
+code{
+  font-family:var(--mono);font-size:.88em;background:#f2f4f7;border:1px solid var(--linea);
+  border-radius:4px;padding:1px 5px;color:#344054;overflow-wrap:anywhere;
+}
+
+/* ------------------------------------------------------------------- avisos */
+.aviso{
+  border:1px solid var(--linea);border-left:3px solid var(--tinta-4);
+  border-radius:8px;padding:13px 16px;margin:16px 0;font-size:14px;color:var(--tinta-2);
+  background:#fcfcfd;
+}
+.aviso b{color:var(--tinta)}
+.aviso--marca{border-left-color:var(--marca);background:var(--marca-tinte);border-color:var(--marca-borde)}
+.aviso--verde{border-left-color:var(--verde);background:var(--verde-tinte);border-color:var(--verde-borde)}
+.aviso--ambar{border-left-color:var(--ambar);background:var(--ambar-tinte);border-color:var(--ambar-borde)}
+.aviso--rojo{border-left-color:var(--rojo);background:var(--rojo-tinte);border-color:var(--rojo-borde)}
+.aviso p:last-child{margin-bottom:0}
+.aviso .titulo{display:block;font-weight:800;color:var(--tinta);margin-bottom:2px}
+
+/* ------------------------------------------------------------------ figuras */
+figure{margin:20px 0 22px}
+.figura{
+  background:#fbfcfe;border:1px solid var(--linea);border-radius:10px;
+  padding:14px 14px 10px;overflow:hidden;min-width:0;
+}
+.figura svg{display:block;width:100%;height:auto;max-width:100%}
+figcaption{
+  font-size:12.5px;color:var(--tinta-3);margin-top:9px;padding:0 2px;line-height:1.5;
+}
+figcaption b{color:var(--tinta-2);font-weight:700}
+.leyenda{
+  display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--tinta-3);
+  padding:10px 2px 2px;border-top:1px solid var(--linea);margin-top:10px;
+}
+.leyenda span{display:inline-flex;align-items:center;gap:6px}
+.punto{width:11px;height:11px;border-radius:3px;display:inline-block;border:1px solid var(--linea-2);background:#fff}
+.punto--marca{background:var(--marca-tinte);border-color:var(--marca-borde)}
+.punto--verde{background:var(--verde-tinte);border-color:var(--verde-borde)}
+.punto--ambar{background:var(--ambar-tinte);border-color:var(--ambar-borde)}
+.punto--rojo{background:var(--rojo-tinte);border-color:var(--rojo-borde)}
+
+/* texto dentro de los SVG */
+svg text{font-family:var(--sans)}
+.caja{fill:#fff;stroke:var(--linea-2);stroke-width:1.5}
+.caja--marca{fill:var(--marca-tinte);stroke:var(--marca-borde)}
+.caja--verde{fill:var(--verde-tinte);stroke:var(--verde-borde)}
+.caja--ambar{fill:var(--ambar-tinte);stroke:var(--ambar-borde)}
+.caja--rojo{fill:var(--rojo-tinte);stroke:var(--rojo-borde)}
+.conector{stroke:#98a2b3;stroke-width:1.5;fill:none}
+.conector--fina{stroke:#c3cad4;stroke-width:1.2;fill:none}
+.conector--punteada{stroke-dasharray:5 4}
+.svg-t{font-size:14px;font-weight:700;fill:var(--tinta)}
+.svg-s{font-size:11.5px;fill:var(--tinta-2)}
+.svg-et{font-size:10.5px;fill:var(--tinta-3)}
+.svg-num{font-size:11px;font-weight:800;fill:#fff}
+
+/* ------------------------------------------------------------------- tablas */
+.tabla-caja{overflow:auto;margin:16px 0 20px;border:1px solid var(--linea);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:520px}
+th,td{text-align:left;padding:9px 13px;border-bottom:1px solid var(--linea);vertical-align:top}
+thead th{
+  background:#f9fafb;font-size:11px;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--tinta-3);font-weight:800;white-space:nowrap;
+}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#fcfcfd}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.cod{font-family:var(--mono);font-size:12.5px;color:var(--tinta-3);white-space:nowrap}
+tfoot td{font-weight:800;background:#f9fafb;border-top:1.5px solid var(--linea-2)}
+.tabla-caja table{min-width:560px}
+
+/* ---------------------------------------------------------------- etiquetas */
+.et{
+  display:inline-block;font-size:11px;font-weight:800;letter-spacing:.03em;
+  padding:1px 8px;border-radius:999px;border:1px solid var(--linea-2);
+  background:#f9fafb;color:var(--tinta-3);white-space:nowrap;
+}
+.et--marca{background:var(--marca-tinte);border-color:var(--marca-borde);color:var(--marca-osc)}
+.et--verde{background:var(--verde-tinte);border-color:var(--verde-borde);color:var(--verde)}
+.et--ambar{background:var(--ambar-tinte);border-color:var(--ambar-borde);color:var(--ambar)}
+.et--rojo{background:var(--rojo-tinte);border-color:var(--rojo-borde);color:var(--rojo)}
+
+/* ---------------------------------------------------------------- asientos */
+/* Una partida: cabecera y dos columnas, debe y haber. */
+.asientos{display:grid;gap:16px;margin:18px 0 22px}
+.asientos--dos{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.asiento{border:1px solid var(--linea-2);border-radius:10px;overflow:hidden;background:#fff}
+.asiento header{
+  display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;
+  background:#f9fafb;border-bottom:1px solid var(--linea);padding:9px 14px;
+}
+.asiento header b{font-size:13px;font-weight:800}
+.asiento header span{font-size:11.5px;color:var(--tinta-3)}
+.asiento .cuerpo{display:grid;grid-template-columns:1fr 1fr}
+.asiento .lado{padding:10px 14px}
+.asiento .lado + .lado{border-left:1px solid var(--linea)}
+.asiento .lado h5{
+  margin:0 0 6px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--tinta-4);font-weight:800;
+}
+.asiento .lado.debe h5{color:var(--marca-osc)}
+.asiento .lado.haber h5{color:var(--verde)}
+.asiento ul{list-style:none;margin:0;padding:0;font-size:12.8px}
+.asiento li{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:3px 0;color:var(--tinta-2)}
+.asiento li .c{font-family:var(--mono);font-size:11.5px;color:var(--tinta-4);margin-right:7px;white-space:nowrap}
+/* En las tarjetas que van de dos en dos, el debe y el haber se apilan: con
+ * media pantalla cada uno, el detalle se parte en columnas ilegibles. */
+.asientos--dos .asiento .cuerpo{grid-template-columns:1fr}
+.asientos--dos .asiento .lado + .lado{border-left:0;border-top:1px solid var(--linea)}
+.asiento li .v{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--tinta)}
+.asiento footer{
+  border-top:1px solid var(--linea);padding:7px 14px;font-size:11.5px;
+  color:var(--tinta-3);display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;
+}
+.asiento footer .ok{color:var(--verde);font-weight:700}
+
+/* --------------------------------------------------------------- pie de pág. */
+footer.pie{
+  max-width:1240px;margin:0 auto;padding:0 24px 56px;color:var(--tinta-3);font-size:12.5px;
+}
+footer.pie p{margin:0 0 4px}
+
+/* ------------------------------------------------------------------ pantalla */
+@media (max-width:1020px){
+  .disposicion{grid-template-columns:minmax(0,1fr);gap:22px}
+  .indice{position:static;max-height:none}
+  .portada-int{grid-template-columns:1fr;gap:22px}
+}
+@media (max-width:640px){
+  section{padding:22px 18px 24px}
+  .asiento .cuerpo{grid-template-columns:1fr}
+  .asiento .lado + .lado{border-left:0;border-top:1px solid var(--linea)}
+  /* Los diagramas se leen mejor con un ancho mínimo y desplazamiento que
+   * encogidos hasta ser ilegibles. */
+  .figura{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .figura svg{min-width:620px}
+  figcaption{font-size:12px}
+}
+
+/* ------------------------------------------------------------------ impresión */
+@media print{
+  body{background:#fff;font-size:11pt}
+  .indice{display:none}
+  .portada{background:#fff;color:#101828;border-bottom:2px solid #101828;padding:0 0 18px}
+  .entrada,.portada-datos{color:#475467}
+  .portada-datos b,.entrada strong{color:#101828}
+  .disposicion{display:block;padding:0}
+  section{border:0;padding:0;margin:0 0 18pt;break-inside:avoid}
+  figure,.aviso,.asiento,.tabla-caja{break-inside:avoid}
+  .figura{background:#fff}
+  a{color:#101828;text-decoration:none}
+}
+/* --- piezas propias de esta página --------------------------------------- */
+.pasos{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:14px;margin:18px 0 22px}
+.paso{
+  border:1px solid var(--linea-2);border-radius:10px;padding:15px 15px 14px;background:#fff;
+  position:relative;
+}
+.paso .num{
+  width:24px;height:24px;border-radius:999px;background:var(--marca-tinte);
+  border:1px solid var(--marca-borde);color:var(--marca-osc);
+  font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;
+  margin-bottom:8px;
+}
+.paso h4{margin:0 0 4px;font-size:14px;font-weight:800;line-height:1.3}
+.paso p{margin:0;font-size:13px;line-height:1.5;color:var(--tinta-2)}
+.rejilla{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px;margin:16px 0 20px}
+.tarjeta{
+  border:1px solid var(--linea);border-radius:10px;padding:16px 16px 14px;background:#fcfcfd;
+}
+.tarjeta h4{margin:0 0 6px;font-size:14.5px;font-weight:800;display:flex;gap:8px;align-items:baseline}
+.tarjeta h4 .et{transform:translateY(-1px)}
+.tarjeta p{font-size:13.5px;margin:0 0 8px}
+.tarjeta p:last-child{margin-bottom:0}
+.tarjeta ul{font-size:13px;margin:0;padding-left:18px}
+</style>
+</head>
+<body>
+
+<header class="portada">
+  <div class="portada-int">
+    <div>
+      <p class="ceja">Facturero · Manual de procesos</p>
+      <h1>Cómo funciona el sistema</h1>
+      <p class="entrada">
+        Los procesos, de principio a fin: cómo se prepara el emisor, cómo se abren los catálogos,
+        cómo se mueve el inventario y la caja, cómo se emite un comprobante, cómo se atiende la
+        tienda, cómo se cierra el mes y de dónde salen los reportes. <strong>Qué hace el sistema y
+        en qué orden</strong>, sin entrar en cómo está hecho por dentro.
+      </p>
+    </div>
+    <div class="portada-datos">
+      <div><b>Áreas</b><span>11 · facturar, comprobantes, catálogos, inventario, caja…</span></div>
+      <div><b>Aplicación</b><span>/wadmin/</span></div>
+      <div><b>Tienda</b><span>en la raíz del dominio, pública</span></div>
+      <div><b>SRI</b><span>cada comprobante se firma, se envía y se autoriza</span></div>
+    </div>
+  </div>
+</header>
+
+<div class="disposicion">
+
+  <nav class="indice" aria-label="Índice de la página">
+    <h2>Índice</h2>
+    <ol>
+      <li><a href="#mapa">El mapa del sistema</a></li>
+      <li><a href="#configuracion">Preparar el emisor</a></li>
+      <li><a href="#seguridad">Roles, usuarios y permisos</a></li>
+      <li><a href="#catalogos">Los catálogos</a></li>
+      <li><a href="#inventario">El inventario</a></li>
+      <li><a href="#caja">La caja del turno</a></li>
+      <li><a href="#supervision">La supervisión de la caja</a></li>
+      <li><a href="#facturar">Facturar y emitir</a></li>
+      <li><a href="#comprobantes">Los demás comprobantes</a></li>
+      <li><a href="#tienda">La tienda en línea</a></li>
+      <li><a href="#reportes">Los reportes</a></li>
+      <li><a href="#manual">El manual dentro del sistema</a></li>
+      <li><a href="#reglas">Las reglas que hace cumplir</a></li>
+      <li><a href="#ciclos">El día, el mes y el año</a></li>
+      <li><a href="#limites">Lo que el sistema no hace</a></li>
+      <li><a href="#pantallas">Mapa de pantallas</a></li>
+    </ol>
+  </nav>
+
+  <main>
+
+  <!-- ============================================================ 1 -->
+  <section id="mapa">
+    <h2><span class="n">01</span> El mapa del sistema</h2>
+    <p class="entrada-sec">
+      Todo cuelga de tres momentos: <strong>preparar</strong> (quién factura y con qué datos),
+      <strong>operar el día</strong> (caja, ventas y comprobantes) e <strong>informar y controlar</strong>
+      (contabilidad, reportes y anexos). La tienda es el canal público y entra por el mismo camino que
+      una venta de mostrador.
+    </p>
+
+    <figure>
+      <div class="figura">
+        <svg viewBox="0 0 1100 470" role="img" aria-label="Mapa del sistema en tres momentos: preparar, operar e informar, con la tienda como canal público">
+          <defs>
+            <marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#98a2b3"/>
+            </marker>
+          </defs>
+
+          <!-- panel 1 -->
+          <rect x="10" y="10" width="340" height="336" rx="12" fill="#fbfcfe" stroke="#eaecf0" stroke-width="1.5"/>
+          <text class="svg-et" x="28" y="34">1 · PREPARAR</text>
+
+          <rect class="caja caja--marca" x="30" y="48" width="300" height="62" rx="9"/>
+          <text class="svg-t" x="44" y="72">Configuración del emisor</text>
+          <text class="svg-s" x="44" y="90">quién factura, ambiente, serie y firma</text>
+
+          <rect class="caja" x="30" y="120" width="300" height="62" rx="9"/>
+          <text class="svg-t" x="44" y="144">Roles y usuarios</text>
+          <text class="svg-s" x="44" y="162">qué puede ver y hacer cada persona</text>
+
+          <rect class="caja" x="30" y="192" width="300" height="62" rx="9"/>
+          <text class="svg-t" x="44" y="216">Catálogos</text>
+          <text class="svg-s" x="44" y="234">clientes, productos, conductores, vehículos</text>
+
+          <rect class="caja" x="30" y="264" width="300" height="62" rx="9"/>
+          <text class="svg-t" x="44" y="288">Inventario</text>
+          <text class="svg-s" x="44" y="306">existencias, mínimos y libro de movimientos</text>
+
+          <!-- panel 2 -->
+          <rect x="380" y="10" width="340" height="336" rx="12" fill="#fbfcfe" stroke="#eaecf0" stroke-width="1.5"/>
+          <text class="svg-et" x="398" y="34">2 · OPERAR EL DÍA</text>
+
+          <rect class="caja caja--verde" x="400" y="48" width="300" height="62" rx="9"/>
+          <text class="svg-t" x="414" y="72">Caja del turno</text>
+          <text class="svg-s" x="414" y="90">abrir, cobrar, pagar y cerrar</text>
+
+          <rect class="caja caja--marca" x="400" y="120" width="300" height="62" rx="9"/>
+          <text class="svg-t" x="414" y="144">Facturar y comprobantes</text>
+          <text class="svg-s" x="414" y="162">la hoja de factura y los demás documentos</text>
+
+          <rect class="caja caja--ambar" x="400" y="192" width="300" height="62" rx="9"/>
+          <text class="svg-t" x="414" y="216">El SRI</text>
+          <text class="svg-s" x="414" y="234">firma, envío y autorización de cada comprobante</text>
+
+          <rect class="caja" x="400" y="264" width="300" height="62" rx="9"/>
+          <text class="svg-t" x="414" y="288">Supervisión de la caja</text>
+          <text class="svg-s" x="414" y="306">revisar cuadres y cobrar faltantes</text>
+
+          <!-- panel 3 -->
+          <rect x="750" y="10" width="340" height="336" rx="12" fill="#fbfcfe" stroke="#eaecf0" stroke-width="1.5"/>
+          <text class="svg-et" x="768" y="34">3 · INFORMAR Y CONTROLAR</text>
+
+          <rect class="caja caja--verde" x="770" y="48" width="300" height="62" rx="9"/>
+          <text class="svg-t" x="784" y="72">Contabilidad</text>
+          <text class="svg-s" x="784" y="90">asientos, libros, cierre y anexos</text>
+
+          <rect class="caja caja--verde" x="770" y="120" width="300" height="62" rx="9"/>
+          <text class="svg-t" x="784" y="144">Reportes y estadísticas</text>
+          <text class="svg-s" x="784" y="162">17 reportes en pantalla, PDF y Excel</text>
+
+          <rect class="caja caja--verde" x="770" y="192" width="300" height="62" rx="9"/>
+          <text class="svg-t" x="784" y="216">Estados financieros y anexos</text>
+          <text class="svg-s" x="784" y="234">resultados, situación, ATS, REOC y RDEP</text>
+
+          <rect class="caja" x="770" y="264" width="300" height="62" rx="9"/>
+          <text class="svg-t" x="784" y="288">Tablero</text>
+          <text class="svg-s" x="784" y="306">lo del día, lo que pide atención y lo que falta</text>
+
+          <!-- flechas entre paneles -->
+          <line class="conector" x1="352" y1="178" x2="377" y2="178" marker-end="url(#m1)"/>
+          <line class="conector" x1="722" y1="178" x2="747" y2="178" marker-end="url(#m1)"/>
+
+          <!-- canal público -->
+          <rect x="10" y="366" width="1080" height="92" rx="12" fill="#fff" stroke="#eaecf0" stroke-width="1.5"/>
+          <text class="svg-et" x="28" y="390">CANAL PÚBLICO</text>
+          <rect class="caja" x="30" y="400" width="290" height="44" rx="8"/>
+          <text class="svg-s" x="44" y="427">Tienda: catálogo, ficha, carrito y seguimiento</text>
+          <rect class="caja" x="350" y="400" width="240" height="44" rx="8"/>
+          <text class="svg-s" x="364" y="427">Pedido del comprador</text>
+          <rect class="caja" x="620" y="400" width="330" height="44" rx="8"/>
+          <text class="svg-s" x="634" y="427">Se revisa y se pasa a factura en la aplicación</text>
+          <line class="conector" x1="322" y1="422" x2="347" y2="422" marker-end="url(#m1)"/>
+          <line class="conector" x1="592" y1="422" x2="617" y2="422" marker-end="url(#m1)"/>
+          <line class="conector conector--punteada" x1="550" y1="400" x2="550" y2="350" marker-end="url(#m1)"/>
+          <text class="svg-et" x="558" y="372">se factura en el mismo camino</text>
+        </svg>
+      </div>
+      <figcaption>
+        <b>Figura 1.</b> El sistema en tres momentos. Lo de la izquierda tiene que estar listo antes;
+        lo del centro es el trabajo diario; lo de la derecha es lo que queda para revisar, declarar y
+        archivar. La tienda no es un sistema aparte: deja pedidos que se facturan igual que una venta.
+      </figcaption>
+    </figure>
+
+    <h3>La puerta de entrada: el tablero</h3>
+    <p>
+      Al entrar a la aplicación lo primero que aparece es el <strong>tablero</strong>: las ventas de
+      los últimos días, los contadores de lo que está pasando (comprobantes, caja, pendientes), lo más
+      vendido y los productos que quedaron bajo el mínimo. Es también donde se ve si falta algo para
+      poder emitir: el emisor sin configurar, la caja sin abrir o comprobantes que el SRI todavía no
+      autoriza.
+    </p>
+    <p>
+      Quien no tiene permiso para ver el tablero entra directamente a la primera pantalla que sí puede
+      usar, así que nadie queda mirando una puerta cerrada.
+    </p>
+
+    <div class="aviso aviso--marca">
+      <span class="titulo">La idea que ordena todo</span>
+      <p>
+        Cada cosa se hace <strong>una sola vez y en un solo sitio</strong>: el producto se crea en el
+        catálogo y se publica desde ahí; el pago en efectivo se registra en la caja; el comprobante
+        autorizado deja su asiento contable; y los reportes leen lo que ya se registró, no se
+        escriben a mano.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============================================================ 2 -->
+  <section id="configuracion">
+    <h2><span class="n">02</span> Preparar el emisor</h2>
+    <p class="entrada-sec">
+      Antes de la primera factura hay que decirle al sistema quién emite, en qué ambiente del SRI,
+      con qué numeración y con qué certificado se firma. Se hace en un asistente de cuatro pasos,
+      dentro de la aplicación.
+    </p>
+
+    <figure>
+      <div class="figura">
+        <svg viewBox="0 0 1000 210" role="img" aria-label="Los cuatro pasos de la configuración del emisor">
+          <defs>
+            <marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#98a2b3"/>
+            </marker>
+          </defs>
+
+          <rect class="caja caja--marca" x="15" y="34" width="225" height="92" rx="10"/>
+          <circle cx="37" cy="56" r="12" fill="#1570ef"/><text class="svg-num" x="37" y="60" text-anchor="middle">1</text>
+          <text class="svg-t" x="58" y="61">Emisor</text>
+          <text class="svg-s" x="31" y="84">RUC, razón social y</text>
+          <text class="svg-s" x="31" y="102">direcciones que declaró</text>
+          <text class="svg-s" x="31" y="118">en el SRI</text>
+
+          <rect class="caja caja--marca" x="262" y="34" width="225" height="92" rx="10"/>
+          <circle cx="284" cy="56" r="12" fill="#1570ef"/><text class="svg-num" x="284" y="60" text-anchor="middle">2</text>
+          <text class="svg-t" x="305" y="61">SRI y secuenciales</text>
+          <text class="svg-s" x="278" y="84">pruebas o producción,</text>
+          <text class="svg-s" x="278" y="102">establecimiento y punto</text>
+          <text class="svg-s" x="278" y="118">de emisión de cada serie</text>
+
+          <rect class="caja caja--marca" x="509" y="34" width="225" height="92" rx="10"/>
+          <circle cx="531" cy="56" r="12" fill="#1570ef"/><text class="svg-num" x="531" y="60" text-anchor="middle">3</text>
+          <text class="svg-t" x="552" y="61">Certificado</text>
+          <text class="svg-s" x="525" y="84">el archivo de firma y su</text>
+          <text class="svg-s" x="525" y="102">contraseña, que se guarda</text>
+          <text class="svg-s" x="525" y="118">cifrada</text>
+
+          <rect class="caja caja--verde" x="756" y="34" width="229" height="92" rx="10"/>
+          <circle cx="778" cy="56" r="12" fill="#067647"/><text class="svg-num" x="778" y="60" text-anchor="middle">4</text>
+          <text class="svg-t" x="799" y="61">Comprobar</text>
+          <text class="svg-s" x="772" y="84">que todo esté listo y</text>
+          <text class="svg-s" x="772" y="102">que el SRI responda</text>
+          <text class="svg-s" x="772" y="118">antes de facturar</text>
+
+          <line class="conector" x1="242" y1="80" x2="259" y2="80" marker-end="url(#m2)"/>
+          <line class="conector" x1="489" y1="80" x2="506" y2="80" marker-end="url(#m2)"/>
+          <line class="conector" x1="736" y1="80" x2="753" y2="80" marker-end="url(#m2)"/>
+
+          <text class="svg-s" x="15" y="164">Se puede volver a cualquier paso: lo que falta queda señalado y la barra de avance dice cuánto está hecho.</text>
+          <text class="svg-s" x="15" y="186">El paso 4 revisa el emisor, los secuenciales, el certificado y la respuesta del SRI.</text>
+        </svg>
+      </div>
+      <figcaption>
+        <b>Figura 2.</b> La configuración del emisor, en cuatro pasos. Sin estos datos el sistema
+        avisa y no deja emitir: no hay forma de firmar ni de numerar un comprobante.
+      </figcaption>
+    </figure>
+
+    <h3>Qué se define en cada paso</h3>
+    <div class="rejilla">
+      <div class="tarjeta">
+        <h4>1 · Emisor</h4>
+        <p>Los datos fiscales de la empresa: RUC, razón social, nombre comercial, direcciones y las
+        condiciones que declaró (obligado a llevar contabilidad, agente de retención, régimen).</p>
+      </div>
+      <div class="tarjeta">
+        <h4>2 · SRI y secuenciales</h4>
+        <p>El ambiente —pruebas o producción— y la numeración de cada tipo de comprobante por
+        establecimiento y punto de emisión. De aquí sale el número de cada documento.</p>
+      </div>
+      <div class="tarjeta">
+        <h4>3 · Certificado</h4>
+        <p>El archivo de firma electrónica y su contraseña. El sistema comprueba que la contraseña
+        abre el archivo antes de guardarla cifrada; si no abre, no la acepta.</p>
+      </div>
+      <div class="tarjeta">
+        <h4>4 · Comprobar</h4>
+        <p>Una revisión de todo lo anterior y una prueba contra el SRI. Si algo falla, dice qué y
+        dónde corregirlo; no deja la emisión a medias.</p>
+      </div>
+    </div>
+
+    <p>
+      Se pueden tener <strong>varias configuraciones</strong> (por ejemplo, pruebas y producción) y
+      activar la que se va a usar. La activa manda en el encabezado de todas las pantallas: el nombre
+      de la empresa, su RUC y el ambiente se ven siempre arriba.
+    </p>
+
+    <div class="aviso">
+      <span class="titulo">También el logo</span>
+      <p>
+        El logo que se sube en esta configuración es el que aparece en la aplicación, en la tienda y
+        en todos los papeles que se imprimen —reportes, RIDE, acta de caja y vales—. Si no hay logo
+        propio, se usa el de Factiz.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============================================================ 3 -->
+  <section id="seguridad">
+    <h2><span class="n">03</span> Roles, usuarios y permisos</h2>
+    <p class="entrada-sec">
+      Cada pantalla es una <strong>opción</strong>. Las opciones se agrupan en <strong>roles</strong>,
+      y cada persona lleva uno o varios roles. Así se decide quién ve y quién escribe, sin tocar
+      código y sin repartir contraseñas de administrador.
+    </p>
+
+    <figure>
+      <div class="figura">
+        <svg viewBox="0 0 1000 300" role="img" aria-label="Cómo se arma un permiso: las pantallas se agrupan en roles y los roles se asignan a los usuarios">
+          <defs>
+            <marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#98a2b3"/>
+            </marker>
+          </defs>
+
+          <rect class="caja" x="16" y="30" width="250" height="230" rx="10"/>
+          <text class="svg-t" x="32" y="58">Pantallas (opciones)</text>
+          <text class="svg-s" x="32" y="84">Tablero</text>
+          <text class="svg-s" x="32" y="108">Facturar</text>
+          <text class="svg-s" x="32" y="132">Caja del turno</text>
+          <text class="svg-s" x="32" y="156">Comprobantes</text>
+          <text class="svg-s" x="32" y="180">Contabilidad</text>
+          <text class="svg-s" x="32" y="204">Reportes (uno por uno)</text>
+          <text class="svg-s" x="32" y="228">Seguridad, configuración…</text>
+          <text class="svg-et" x="32" y="250">se agrupan por apartados del menú</text>
+
+          <rect class="caja caja--marca" x="372" y="30" width="250" height="230" rx="10"/>
+          <text class="svg-t" x="388" y="58">Rol</text>
+          <text class="svg-s" x="388" y="82">«Cajero», «Contador», «Bodega»…</text>
+          <text class="svg-s" x="388" y="112">Cada opción, marcada o no</text>
+          <text class="svg-s" x="388" y="136">y con dos niveles:</text>
+          <text class="svg-t" x="388" y="164">leer · escribir</text>
+          <text class="svg-s" x="388" y="190">Quien solo lee ve la pantalla</text>
+          <text class="svg-s" x="388" y="208">sin los botones que cambian cosas.</text>
+          <text class="svg-et" x="388" y="238">un rol se puede apagar sin borrarlo</text>
+
+          <rect class="caja caja--verde" x="730" y="30" width="250" height="230" rx="10"/>
+          <text class="svg-t" x="746" y="58">Usuario</text>
+          <text class="svg-s" x="746" y="82">una persona, con su clave</text>
+          <text class="svg-s" x="746" y="112">Lleva uno o varios roles:</text>
+          <text class="svg-s" x="746" y="136">lo que puede es la suma de todos.</text>
+          <text class="svg-s" x="746" y="170">La pantalla de usuarios enseña,</text>
+          <text class="svg-s" x="746" y="188">opción por opción, qué puede hoy.</text>
+          <text class="svg-et" x="746" y="230">se crean aquí, sin pasar por el admin</text>
+
+          <line class="conector" x1="268" y1="145" x2="369" y2="145" marker-end="url(#m3)"/>
+          <line class="conector" x1="624" y1="145" x2="727" y2="145" marker-end="url(#m3)"/>
+        </svg>
+      </div>
+      <figcaption>
+        <b>Figura 3.</b> De la pantalla al permiso: las opciones se marcan en el rol y el rol se le
+        asigna a la persona. Lo que no está permitido no se ve, ni siquiera en el menú.
+      </figcaption>
+    </figure>
+
+    <h3>Cómo se arma un rol</h3>
+    <ol>
+      <li><strong>Se crea el rol</strong> con su nombre (por ejemplo, «Cajero»).</li>
+      <li><strong>Se marcan sus opciones</strong>, apartado por apartado, en una lista que sigue el
+      mismo orden del menú.</li>
+      <li><strong>Se revisa el resumen</strong>: qué ve y qué escribe esa persona. El asistente
+      muestra lo que falta antes de guardar.</li>
+      <li><strong>Se asigna a las personas</strong> desde la pantalla de usuarios.</li>
+    </ol>
+
+    <h3>Dos decisiones que cambian el comportamiento</h3>
+    <div class="rejilla">
+      <div class="tarjeta">
+        <h4>Modo de los permisos</h4>
+        <p><strong>Abierto</strong>: deja pasar a quien no tiene rol, para montar la seguridad al
+        principio. <strong>Cerrado</strong> (como viene): solo se entra a lo que los roles permiten.</p>
+      </div>
+      <div class="tarjeta">
+        <h4>Superusuarios</h4>
+        <p>Se decide si los superusuarios pueden todo sin necesidad de rol. Con esto apagado, ni
+        siquiera el superusuario ve lo que su rol no marca.</p>
+      </div>
+      <div class="tarjeta">
+        <h4>Bloqueo de la pantalla</h4>
+        <p>Tras un rato sin usar la aplicación —15 minutos de serie— la pantalla se bloquea y pide
+        la clave otra vez. La sesión no se cierra: se desbloquea con la misma cuenta. Hay un botón
+        para bloquearla cuando uno se va, y el tiempo se puede cambiar o desactivar.</p>
+      </div>
+      <div class="tarjeta">
+        <h4>Las opciones se administran</h4>
+        <p>Se pueden crear opciones nuevas, cambiar su nombre, su icono, el apartado en el que van y
+        el orden del menú. Lo que se crea desde la aplicación aparece solo en el menú y se puede
+        marcar en los roles.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ 4 -->
+  <section id="catalogos">
+    <h2><span class="n">04</span> Los catálogos</h2>
+    <p class="entrada-sec">
+      Son la memoria del negocio: quién compra, qué se vende y quién transporta. Se llenan una vez y
+      se usan en la facturación, en la tienda y en los reportes.
+    </p>
+
+    <div class="rejilla">
+      <div class="tarjeta">
+        <h4>Clientes</h4>
+        <p>RUC, cédula, pasaporte o consumidor final, con su razón social, dirección y contactos.
+        La ficha muestra lo que se le ha facturado.</p>
+        <ul>
+          <li>Se dan de alta desde el catálogo o <strong>desde la misma pantalla de facturar</strong>.</li>
+          <li>Se buscan por nombre o por identificación.</li>
+        </ul>
+      </div>
+      <div class="tarjeta">
+        <h4>Productos y servicios</h4>
+        <p>Código, descripción, precio, tarifa de IVA y unidad. Los bienes llevan existencia; los
+        servicios, no.</p>
+        <ul>
+          <li>El mismo producto se puede <strong>publicar en la tienda</strong> sin darlo de alta dos veces.</li>
+          <li>Se busca por código o por descripción mientras se factura.</li>
+        </ul>
+      </div>
+      <div class="tarjeta">
+        <h4>Conductores y vehículos</h4>
+        <p>Los datos de quien transporta y del vehículo, para las guías de remisión: identificación,
+        licencia, placa y características.</p>
+        <ul>
+          <li>Se eligen al hacer una guía; no se escriben de nuevo cada vez.</li>
+          <li>Un conductor o vehículo en uso no se puede retirar sin avisar.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>Dar de alta un cliente nuevo</h3>
+    <figure>
+      <div class="figura">
+        <svg viewBox="0 0 1000 290" role="img" aria-label="Proceso de alta de un cliente: se escribe la identificación, se busca en el catálogo y, si no está, se consulta al SRI">
+          <defs>
+            <marker id="m4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#98a2b3"/>
+            </marker>
+          </defs>
+
+          <rect class="caja caja--marca" x="16" y="100" width="176" height="70" rx="9"/>
+          <text class="svg-t" x="30" y="128">Se escribe la</text>
+          <text class="svg-t" x="30" y="146">identificación</text>
+          <text class="svg-et" x="30" y="163">cédula o RUC</text>
+
+          <rect class="caja" x="222" y="100" width="176" height="70" rx="9"/>
+          <text class="svg-s" x="236" y="124">¿Ya está en el</text>
+          <text class="svg-t" x="236" y="144">catálogo?</text>
+          <text class="svg-et" x="236" y="161">se busca ahí primero</text>
+
+          <rect class="caja" x="428" y="100" width="176" height="70" rx="9"/>
+          <text class="svg-s" x="442" y="124">Si no está:</text>
+          <text class="svg-t" x="442" y="144">se pregunta al SRI</text>
+          <text class="svg-et" x="442" y="161">con el RUC</text>
+
+          <rect class="caja" x="634" y="100" width="176" height="70" rx="9"/>
+          <text class="svg-t" x="648" y="128">Se completan</text>
+          <text class="svg-t" x="648" y="146">los datos</text>
+          <text class="svg-et" x="648" y="163">y se corrigen si hace falta</text>
+
+          <rect class="caja caja--verde" x="840" y="100" width="144" height="70" rx="9"/>
+          <text class="svg-t" x="854" y="128">Queda</text>
+          <text class="svg-t" x="854" y="146">guardado</text>
+          <text class="svg-et" x="854" y="163">para la venta</text>
+
+          <line class="conector" x1="192" y1="135" x2="219" y2="135" marker-end="url(#m4)"/>
+          <line class="conector" x1="398" y1="135" x2="425" y2="135" marker-end="url(#m4)"/>
+          <line class="conector" x1="604" y1="135" x2="631" y2="135" marker-end="url(#m4)"/>
+          <line class="conector" x1="810" y1="135" x2="837" y2="135" marker-end="url(#m4)"/>
+
+          <text class="svg-s" x="222" y="200">Si ya está en el catálogo,</text>
+          <text class="svg-s" x="222" y="218">se usan sus datos guardados.</text>
+
+          <text class="svg-s" x="428" y="200">Si el SRI no lo encuentra,</text>
+          <text class="svg-s" x="428" y="218">los datos se escriben a mano.</text>
+
+          <text class="svg-s" x="634" y="200">Se revisan y se corrigen</text>
+          <text class="svg-s" x="634" y="218">antes de guardar.</text>
+        </svg>
+      </div>
+      <figcaption>
+        <b>Figura 4.</b> El alta se completa sola para un cliente nuevo, pero el día a día no depende
+        de consultar al SRI: primero se usa lo que ya está guardado. Una cédula se consulta con su
+        RUC de persona natural.
+      </figcaption>
+    </figure>
+
+    <p>
+      Desde la ficha del cliente se puede facturar directamente: la pantalla de facturar abre con ese
+      cliente ya elegido. Y si el cliente es nuevo y se está facturando, se puede crear en el momento
+      sin perder lo escrito.
+    </p>
+  </section>
+
+  <!-- ============================================================ 5 -->
+  <section id="inventario">
+    <h2><span class="n">05</span> El inventario</h2>
+    <p class="entrada-sec">
+      De cada bien se sabe <strong>cuánto hay</strong> y <strong>cuál es el mínimo</strong>; de cada
+      movimiento queda el motivo, la fecha y quién lo hizo. El inventario se mueve solo al facturar
+      y al recibir una devolución, y a mano cuando entra mercadería, se merma o se corrige.
+    </p>
+
+    <figure>
+      <div class="figura">
+        <svg viewBox="0 0 1000 350" role="img" aria-label="Qué mueve la existencia de un producto y qué produce el libro de movimientos">
+          <defs>
+            <marker id="m5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#98a2b3"/>
+            </marker>
+          </defs>
+
+          <rect class="caja" x="20" y="26" width="250" height="58" rx="9"/>
+          <text class="svg-t" x="34" y="50">Entrada</text>
+          <text class="svg-s" x="34" y="68">compra o reposición de mercadería</text>
+
+          <rect class="caja" x="20" y="100" width="250" height="58" rx="9"/>
+          <text class="svg-t" x="34" y="124">Ajuste</text>
+          <text class="svg-s" x="34" y="142">corrige lo que dice el libro</text>
+
+          <rect class="caja caja--verde" x="20" y="174" width="250" height="58" rx="9"/>
+          <text class="svg-t" x="34" y="198">Devolución</text>
+          <text class="svg-s" x="34" y="216">vuelve lo de una nota de crédito</text>
+
+          <rect class="caja caja--marca" x="20" y="248" width="250" height="58" rx="9"/>
+          <text class="svg-t" x="34" y="272">Salida por factura</text>
+          <text class="svg-s" x="34" y="290">sola, al autorizarse la venta</text>
+
+          <rect class="caja caja--marca" x="380" y="120" width="240" height="92" rx="10"/>
+          <text class="svg-t" x="394" y="150">Existencia</text>
+          <text class="svg-s" x="394" y="170">cuánto hay hoy</text>
+          <text class="svg-s" x="394" y="188">y cuál es el mínimo</text>
+
+          <rect class="caja" x="710" y="56" width="270" height="108" rx="10"/>
+          <text class="svg-t" x="724" y="82">El kardex</text>
+          <text class="svg-s" x="724" y="104">el libro de cada producto:</text>
+          <text class="svg-s" x="724" y="122">entradas, salidas y saldo,</text>
+          <text class="svg-s" x="724" y="140">movimiento a movimiento</text>
+
+          <rect class="caja caja--ambar" x="710" y="188" width="270" height="98" rx="10"/>
+          <text class="svg-t" x="724" y="216">Avisos</text>
+          <text class="svg-s" x="724" y="236">bajo el mínimo: hay que reponer</text>
+          <text class="svg-s" x="724" y="254">en negativo: casi siempre falta una</text>
+          <text class="svg-s" x="724" y="272">entrada por cargar</text>
+
+          <polyline class="conector" points="270,55 340,55 340,140 377,140" marker-end="url(#m5)"/>
+          <polyline class="conector" points="270,129 322,129 322,158 377,158" marker-end="url(#m5)"/>
+          <polyline class="conector" points="270,203 312,203 312,176 377,176" marker-end="url(#m5)"/>
+          <polyline class="conector" points="270,277 300,277 300,194 377,194" marker-end="url(#m5)"/>
+
+          <polyline class="conector" points="620,140 665,140 665,110 707,110" marker-end="url(#m5)"/>
+          <polyline class="conector" points="620,192 665,192 665,237 707,237" marker-end="url(#m5)"/>
+        </svg>
+      </div>
+      <figcaption>
+        <b>Figura 5.</b> Cuatro maneras de mover la existencia y un solo libro que lo cuenta todo.
+        La salida por factura y la devolución van con el mismo interruptor: si el inventario no se
+        descuenta al facturar, tampoco se devuelve al acreditar.
+      </figcaption>
+    </figure>
+
+    <h3>El libro manda</h3>
+    <p>
+      La existencia de un producto no se escribe a mano: es la suma de su libro. Cada movimiento
+      —entrada, salida, ajuste o devolución— dice cuánto, por qué, cuándo y quién lo registró, y se
+      puede anular si se hizo por error. Así siempre se puede responder «¿por qué hay esta cantidad?».
+    </p>
+
+    <h3>Qué se mueve solo</h3>
+    <ul>
+      <li><strong>La venta:</strong> al autorizarse una factura, los bienes que lleva salen del inventario. Los servicios y las líneas escritas a mano no mueven existencia.</li>
+      <li><strong>La devolución:</strong> cuando se autoriza una nota de crédito, lo que se devuelve vuelve al almacén y queda anotado con la nota.</li>
+      <li><strong>El resto, a mano:</strong> la entrada de una compra, la merma, el uso interno o el ajuste del conteo se registran desde el libro del producto, con su motivo.</li>
+    </ul>
+
+    <div class="aviso aviso--ambar">
+      <span class="titulo">No se factura más de lo que hay</span>
+      <p>
+        Si se piden 8 unidades de un bien y hay 5, la factura no se emite: el aviso dice cuánto se
+        pide y cuánto hay, sumando todas las líneas del mismo producto. Un almacén puede quedar en
+        negativo por un ajuste, pero eso se avisa para revisarlo.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============================================================ 6 -->
+  <section id="caja">
+    <h2><span class="n">06</span> La caja del turno</h2>
+    <p class="entrada-sec">
+      Cada persona abre su caja al empezar y la cierra al terminar. Mientras está abierta, todo el
+      efectivo que entra o sale queda anotado; al cerrar se cuenta lo que hay y se compara con lo que
+      debería haber. <strong>Sin caja abierta no se factura.</strong>
+    </p>
+
+    <figure>
+      <div class="figura">
+        <svg viewBox="0 0 1060 300" role="img" aria-label="El turno de caja: abrir, movimientos, cerrar y contar, acta y revisión">
+          <defs>
+            <marker id="m6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#98a2b3"/>
+            </marker>
+          </defs>
+
+          <rect class="caja caja--marca" x="14" y="96" width="180" height="76" rx="9"/>
+          <circle cx="34" cy="116" r="11" fill="#1570ef"/><text class="svg-num" x="34" y="120" text-anchor="middle">1</text>
+          <text class="svg-t" x="30" y="142">Abrir</text>
+          <text class="svg-s" x="30" y="160">con el saldo inicial</text>
+
+          <rect class="caja" x="220" y="96" width="190" height="76" rx="9"/>
+          <circle cx="240" cy="116" r="11" fill="#1570ef"/><text class="svg-num" x="240" y="120" text-anchor="middle">2</text>
+          <text class="svg-t" x="236" y="142">Movimientos</text>
+          <text class="svg-s" x="236" y="160">ingresos y egresos del turno</text>
+
+          <rect class="caja" x="436" y="96" width="200" height="76" rx="9"/>
+          <circle cx="456" cy="116" r="11" fill="#1570ef"/><text class="svg-num" x="456" y="120" text-anchor="middle">3</text>
+          <text class="svg-t" x="452" y="142">Cerrar y contar</text>
+          <text class="svg-s" x="452" y="160">billetes y monedas, uno por uno</text>
+
+          <rect class="caja caja--verde" x="662" y="96" width="180" height="76" rx="9"/>
+          <circle cx="682" cy="116" r="11" fill="#067647"/><text class="svg-num" x="682" y="120" text-anchor="middle">4</text>
+          <text class="svg-t" x="678" y="142">Acta</text>
+          <text class="svg-s" x="678" y="160">el papel del cierre, en PDF</text>
+
+          <rect class="caja caja--ambar" x="868" y="96" width="178" height="76" rx="9"/>
+          <circle cx="888" cy="116" r="11" fill="#b54708"/><text class="svg-num" x="888" y="120" text-anchor="middle">5</text>
+          <text class="svg-t" x="884" y="142">Revisión</text>
+          <text class="svg-s" x="884" y="160">aprobar u observar el cuadre</text>
+
+          <line class="conector" x1="194" y1="134" x2="217" y2="134" marker-end="url(#m6)"/>
+          <line class="conector" x1="410" y1="134" x2="433" y2="134" marker-end="url(#m6)"/>
+          <line class="conector" x1="636" y1="134" x2="659" y2="134" marker-end="url(#m6)"/>
+          <line class="conector" x1="842" y1="134" x2="865" y2="134" marker-end="url(#m6)"/>
+
+          <rect class="caja" x="220" y="212" width="416" height="64" rx="9"/>
+          <text class="svg-s" x="234" y="236">Cada venta cobrada en efectivo se suma sola al turno;</text>
+          <text class="svg-s" x="234" y="254">un reintento del SRI no la cuenta dos veces.</text>
+
+          <rect class="caja caja--ambar" x="662" y="212" width="384" height="64" rx="9"/>
+          <text class="svg-s" x="676" y="236">Si al contar falta o sobra, la diferencia queda registrada</text>
+          <text class="svg-s" x="676" y="254">y el faltante se cobra con un vale de caja.</text>
+
+          <line class="conector conector--punteada" x1="315" y1="172" x2="315" y2="209" marker-end="url(#m6)"/>
+          <line class="conector conector--punteada" x1="536" y1="172" x2="536" y2="209" marker-end="url(#m6)"/>
+          <line class="conector conector--punteada" x1="854" y1="172" x2="854" y2="209" marker-end="url(#m6)"/>
+        </svg>
+      </div>
+      <figcaption>
+        <b>Figura 6.</b> Un turno de caja completo. El sistema calcula lo que debería haber
+        —saldo inicial + ingresos − egresos— y lo compara con lo contado; la diferencia no se
+        esconde, se registra.
+      </figcaption>
+    </figure>
+
+    <h3>Abrir</h3>
+    <p>
+      Se anota con cuánto efectivo empieza el turno y, si hace falta, una observación. Solo puede
+      haber <strong>una caja abierta por persona</strong>: para abrir otra hay que cerrar la anterior.
+    </p>
+
+    <h3>Los movimientos</h3>
+    <p>
+      Se registra cada ingreso y cada egreso con su concepto, su importe y una referencia (el número
+      de factura, el nombre de quien entregó, el motivo del gasto). El importe siempre es positivo: el
+      tipo —ingreso o egreso— es lo que le da el signo.
+    </p>
+    <p>
+      Además, cuando se emite una factura <strong>cobrada en efectivo</strong>, el sistema la suma
+      solo a la caja abierta de quien factura. Si el envío al SRI se reintenta, no se cuenta dos
+      veces. La caja se puede filtrar por texto y por tipo para encontrar un movimiento.
+    </p>
+
+    <h3>Cerrar y contar</h3>
+    <p>
+      Al cerrar se escribe <strong>cuántos billetes y monedas</strong> se contaron de cada valor. El
+      sistema suma ese desglose, lo compara con el saldo esperado y guarda la diferencia —a favor o
+      en contra— con la observación del cierre. El desglose queda en el acta, no en una hoja aparte.
+    </p>
+
+    <h3>El acta</h3>
+    <p>
+      El cierre produce un <strong>acta en PDF</strong> con el nombre de quien llevó la caja, cuándo
+      la abrió y la cerró, cuánto entró y salió, el desglose contado, el total, la diferencia, la
+      revisión y los vales. Hay dos versiones: la del cajero —solo su conteo— y la completa, con el
+      esperado y la diferencia, que es la de quien supervisa. Se archiva con la contabilidad y lleva
+      el logo del emisor.
+    </p>
+
+    <p>
+      En el tablero de caja quedan a la vista el turno abierto, su historial y las últimas cajas
+      cerradas, para poder consultar cualquier día.
+    </p>
+  </section>
+
+  <!-- ============================================================ 7 -->
+  <section id="supervision">
+    <h2><span class="n">07</span> La supervisión de la caja</h2>
+    <p class="entrada-sec">
+      Es un área aparte, con sus propios permisos, para quien controla: revisar los cuadres cerrados
+      y cobrar los faltantes. No es lo mismo que llevar la caja; por eso no la ve quien la abre.
+    </p>
+
+    <figure>
+      <div class="figura">
+        <svg viewBox="0 0 1000 380" role="img" aria-label="Revisión de cuadres y ciclo de un vale de caja">
+          <defs>
+            <marker id="m7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#98a2b3"/>
+            </marker>
+          </defs>
+
+          <text class="svg-et" x="16" y="24">REVISIÓN DEL CUADRE</text>
+
+          <rect class="caja" x="16" y="40" width="210" height="70" rx="9"/>
+          <text class="svg-t" x="30" y="68">Caja cerrada</text>
+          <text class="svg-s" x="30" y="88">con su esperado, contado</text>
+          <text class="svg-s" x="30" y="104">y diferencia</text>
+
+          <rect class="caja caja--verde" x="290" y="26" width="190" height="60" rx="9"/>
+          <text class="svg-t" x="304" y="52">Aprobada</text>
+          <text class="svg-s" x="304" y="70">con quién y cuándo</text>
+
+          <rect class="caja caja--ambar" x="290" y="106" width="190" height="60" rx="9"/>
+          <text class="svg-t" x="304" y="132">Observada</text>
+          <text class="svg-s" x="304" y="150">con su nota, quién y cuándo</text>
+
+          <polyline class="conector" points="226,66 260,66 260,56 287,56" marker-end="url(#m7)"/>
+          <polyline class="conector" points="226,86 260,86 260,136 287,136" marker-end="url(#m7)"/>
+
+          <text class="svg-et" x="16" y="188">SI FALTÓ DINERO</text>
+          <rect class="caja caja--rojo" x="16" y="196" width="210" height="70" rx="9"/>
+          <text class="svg-t" x="30" y="224">Vale de faltante</text>
+          <text class="svg-s" x="30" y="244">se le cobra al responsable,</text>
+          <text class="svg-s" x="30" y="260">sin pasar de lo que falta</text>
+
+          <rect class="caja" x="290" y="196" width="190" height="70" rx="9"/>
+          <text class="svg-t" x="304" y="224">Pendiente</text>
+          <text class="svg-s" x="304" y="244">el papel firmado que justifica</text>
+          <text class="svg-s" x="304" y="260">sacar o cobrar efectivo</text>
+
+          <rect class="caja caja--verde" x="550" y="182" width="190" height="60" rx="9"/>
+          <text class="svg-t" x="564" y="208">Cobrado</text>
+          <text class="svg-s" x="564" y="226">ya se cobró o se repuso</text>
+
+          <rect class="caja" x="550" y="262" width="190" height="60" rx="9"/>
+          <text class="svg-t" x="564" y="288">Anulado</text>
+          <text class="svg-s" x="564" y="306">no tenía por qué existir</text>
+
+          <polyline class="conector conector--punteada" points="121,110 121,193" marker-end="url(#m7)"/>
+          <text class="svg-et" x="130" y="158">si faltó dinero, el faltante</text>
+          <text class="svg-et" x="130" y="174">se cobra con un vale</text>
+
+          <line class="conector" x1="226" y1="231" x2="287" y2="231" marker-end="url(#m7)"/>
+          <polyline class="conector" points="480,216 514,216 514,212 547,212" marker-end="url(#m7)"/>
+          <polyline class="conector" points="480,246 514,246 514,292 547,292" marker-end="url(#m7)"/>
+
+          <text class="svg-s" x="16" y="348">La revisión no se hace sobre una caja abierta: primero se cierra. Y el vale nace pendiente: se cobra cuando se paga, o se anula si no correspondía.</text>
+          <text class="svg-s" x="16" y="368">Hay vales de faltante, de anticipo, de gasto por reponer y de otros conceptos; todos se imprimen con dos firmas.</text>
+        </svg>
+      </div>
+      <figcaption>
+        <b>Figura 7.</b> Revisar el cuadre y cobrar el faltante son dos pasos distintos y quedan
+        unidos por el vale. Todo lo que se decide queda con nombre y fecha.
+      </figcaption>
+    </figure>
+
+    <h3>La pantalla de cuadres</h3>
+    <p>
+      Abre en el <strong>día de hoy</strong> —las cajas abiertas ahora y las que ya se cerraron— y
+      permite retroceder a la semana, al mes o a todo el historial. Muestra lo que hay que mirar:
+      esperado, contado y diferencia. Se puede filtrar por «sin revisar», «aprobadas» y «observadas».
+    </p>
+
+    <h3>Aprobar u observar</h3>
+    <p>
+      Aprobar es dar el visto bueno al cuadre. Observar es dejarlo anotado con una nota para que se
+      corrija. En los dos casos queda registrado <strong>quién lo revisó y cuándo</strong>, que es lo
+      que se busca cuando alguien pregunta quién dio el visto bueno.
+    </p>
+
+    <h3>Los vales</h3>
+    <p>
+      Un vale es el papel con el que se saca efectivo de la caja o se cobra un faltante. Tiene
+      número, fecha, responsable, motivo, importe y dos firmas, y se imprime en PDF. Los tipos son:
+    </p>
+    <div class="tabla-caja">
+      <table>
+        <thead><tr><th>Tipo</th><th>Para qué</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Faltante por cobrar</strong></td><td>Cobrarle a alguien el dinero que faltó al cerrar. No puede pasar de lo que falta y se pueden hacer varios hasta cubrirlo.</td></tr>
+          <tr><td><strong>Anticipo</strong></td><td>Entregar efectivo a cuenta de alguien.</td></tr>
+          <tr><td><strong>Gasto por reponer</strong></td><td>Dinero que salió de la caja para un gasto y hay que reponer.</td></tr>
+          <tr><td><strong>Otro</strong></td><td>Lo que no entra en los anteriores, con su motivo escrito.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Los vales se crean desde la fila del cuadre —cuando hay faltante— o sueltos, y viven en su
+      propia pantalla con lo pendiente de cobrar delante. El estado cambia a <strong>cobrado</strong>
+      cuando se paga o se repone, y a <strong>anulado</strong> si no correspondía.
+    </p>
+  </section>
+
+  <!-- ============================================================ 8 -->
+  <section id="facturar">
+    <h2><span class="n">08</span> Facturar y emitir</h2>
+    <p class="entrada-sec">
+      La pantalla de facturar se parece al documento que va a salir. Se elige el cliente, se agregan
+      líneas, se ven los totales en el acto y se decide: guardar el borrador o emitir. Emitir es
+      firmar, enviar al SRI y esperar su respuesta.
+    </p>
+
+    <figure>
+      <div class="figura">
+        <svg viewBox="0 0 1000 330" role="img" aria-label="Ciclo de vida de un comprobante: borrador, firmado, recibido, en proceso y autorizado, con los caminos de devuelto y no autorizado">
+          <defs>
+            <marker id="m8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#98a2b3"/>
+            </marker>
+          </defs>
+
+          <rect class="caja" x="16" y="46" width="150" height="66" rx="9"/>
+          <text class="svg-t" x="30" y="72">Borrador</text>
+          <text class="svg-s" x="30" y="90">se puede corregir</text>
+          <text class="svg-s" x="30" y="106">todo lo que quiera</text>
+
+          <rect class="caja" x="206" y="46" width="150" height="66" rx="9"/>
+          <text class="svg-t" x="220" y="72">Firmado</text>
+          <text class="svg-s" x="220" y="90">lleva la firma</text>
+          <text class="svg-s" x="220" y="106">electrónica</text>
+
+          <rect class="caja" x="396" y="46" width="150" height="66" rx="9"/>
+          <text class="svg-t" x="410" y="72">Recibido</text>
+          <text class="svg-s" x="410" y="90">el SRI lo tiene</text>
+
+          <rect class="caja" x="586" y="46" width="150" height="66" rx="9"/>
+          <text class="svg-t" x="600" y="72">En proceso</text>
+          <text class="svg-s" x="600" y="90">el SRI lo está</text>
+          <text class="svg-s" x="600" y="106">revisando</text>
+
+          <rect class="caja caja--verde" x="776" y="46" width="208" height="66" rx="9"/>
+          <text class="svg-t" x="790" y="72">Autorizado</text>
+          <text class="svg-s" x="790" y="90">ya es un comprobante válido,</text>
+          <text class="svg-s" x="790" y="106">con su número de autorización</text>
+
+          <line class="conector" x1="166" y1="79" x2="203" y2="79" marker-end="url(#m8)"/>
+          <line class="conector" x1="356" y1="79" x2="393" y2="79" marker-end="url(#m8)"/>
+          <line class="conector" x1="546" y1="79" x2="583" y2="79" marker-end="url(#m8)"/>
+          <line class="conector" x1="736" y1="79" x2="773" y2="79" marker-end="url(#m8)"/>
+
+          <rect class="caja caja--ambar" x="396" y="176" width="180" height="66" rx="9"/>
+          <text class="svg-t" x="410" y="202">Devuelto</text>
+          <text class="svg-s" x="410" y="220">el SRI dice qué está mal</text>
+
+          <rect class="caja caja--rojo" x="606" y="176" width="180" height="66" rx="9"/>
+          <text class="svg-t" x="620" y="202">No autorizado</text>
+          <text class="svg-s" x="620" y="220">no pasó la validación</text>
+
+          <line class="conector" x1="486" y1="112" x2="486" y2="173" marker-end="url(#m8)"/>
+          <line class="conector" x1="661" y1="112" x2="661" y2="173" marker-end="url(#m8)"/>
+
+          <rect class="caja" x="16" y="176" width="330" height="66" rx="9"/>
+          <text class="svg-s" x="30" y="200">Se corrige el borrador y se vuelve a emitir:</text>
+          <text class="svg-s" x="30" y="218">el comprobante devuelto queda quemado y</text>
+          <text class="svg-s" x="30" y="234">el nuevo sale con otro secuencial</text>
+
+          <line class="conector conector--punteada" x1="396" y1="209" x2="349" y2="209" marker-end="url(#m8)"/>
+
+          <text class="svg-et" x="16" y="288">Sobre un comprobante emitido siempre se puede: reintentar el envío, preguntar al SRI por su estado o rehacer la fecha.</text>
+          <text class="svg-et" x="16" y="308">El autorizado no se edita: se corrige con una nota de crédito.</text>
+        </svg>
+      </div>
+      <figcaption>
+        <b>Figura 8.</b> El ciclo de un comprobante. Lo que el SRI responde se muestra tal cual
+        —con su identificador y su texto—, y desde la ficha se reintenta, se consulta o se refecha.
+      </figcaption>
+    </figure>
+
+    <h3>Antes de abrir la hoja</h3>
+    <ul>
+      <li>Tiene que estar la <strong>configuración del emisor</strong> completa.</li>
+      <li>Tiene que haber una <strong>caja abierta</strong>: toda venta entra en el arqueo del turno.</li>
+      <li>La persona necesita permiso para facturar; si solo puede leer, no ve el botón de emitir.</li>
+    </ul>
+
+    <h3>La hoja de factura</h3>
+    <ol>
+      <li><strong>El cliente:</strong> se busca por nombre o identificación y se traen sus datos; si es nuevo, se consulta al SRI o se escribe a mano.</li>
+      <li><strong>Las líneas:</strong> se busca el producto por código o descripción y se completa solo; también se puede escribir una línea libre. Cantidad, precio, descuento y tarifa de IVA.</li>
+      <li><strong>Los totales:</strong> subtotales por tarifa, IVA y total se recalculan mientras se escribe.</li>
+      <li><strong>La salida:</strong> guardar como borrador —para seguir después— o emitir en el momento.</li>
+    </ol>
+
+    <h3>Qué revisa antes de firmar</h3>
+    <ul>
+      <li>Que la factura no salga <strong>vacía</strong>: al menos una línea con algo.</li>
+      <li>Que haya <strong>existencia suficiente</strong> de los bienes que lleva, sumando las líneas repetidas.</li>
+      <li>Que la factura no esté ya autorizada: una autorizada se mira, pero no se vuelve a emitir.</li>
+      <li>Que el comprobante pase las revisiones propias del documento: si falta algo, el mensaje dice qué.</li>
+    </ul>
+
+    <h3>Al emitir</h3>
+    <p>
+      El sistema firma el comprobante con el certificado, lo envía al SRI y consulta el resultado. Si
+      el SRI lo autoriza, se muestra el número de autorización, se descuenta el inventario y —si la
+      forma de pago es efectivo— se registra el cobro en la caja del turno. Si no lo autoriza, se
+      muestra lo que respondió y el comprobante queda en su estado para reintentar o corregir.
+    </p>
+
+    <div class="rejilla">
+      <div class="tarjeta">
+        <h4>Lo que queda guardado</h4>
+        <p>El XML sin firmar, el XML firmado, la respuesta del SRI y, si hubo, el error. Se pueden
+        ver en pantalla o descargar desde la ficha del comprobante.</p>
+      </div>
+      <div class="tarjeta">
+        <h4>El RIDE</h4>
+        <p>El comprobante listo para entregar, en hoja A4 o en tíquet de 80 mm, con el logo y los
+        datos del emisor.</p>
+      </div>
+      <div class="tarjeta">
+        <h4>Quién lo hizo</h4>
+        <p>Cada comprobante queda con el usuario que lo registró, para poder responder por él.</p>
+      </div>
+      <div class="tarjeta">
+        <h4>La lista</h4>
+        <p>Las facturas se listan lo más nuevas primero, con filtros para encontrar lo que está
+        pendiente, lo devuelto o lo de un período.</p>
+      </div>
+    </div>
+
+    <div class="aviso aviso--marca">
+      <span class="titulo">Una factura autorizada no se toca</span>
+      <p>
+        Para corregirla se emite una <strong>nota de crédito</strong> —devolución o descuento— o una
+        <strong>nota de débito</strong> —cobro adicional—. Así la historia queda completa: la factura
+        original y el documento que la corrige.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============================================================ 9 -->
+  <section id="comprobantes">
+    <h2><span class="n">09</span> Los demás comprobantes</h2>
+    <p class="entrada-sec">
+      Los otros cinco comprobantes electrónicos funcionan igual que la factura —lista, formulario,
+      ficha con lo que dijo el SRI y RIDE para imprimir—, pero cada uno tiene su propósito y sus
+      campos propios.
+    </p>
+
+    <div class="tabla-caja">
+      <table>
+        <thead>
+          <tr><th>Comprobante</th><th>Para qué sirve</th><th>Lo propio</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Nota de crédito</strong></td>
+            <td>Anular o corregir una factura ya emitida: devoluciones, descuentos, errores.</td>
+            <td>Puede modificar un comprobante autorizado y traer sus líneas tal cual; si es una devolución, lo que vuelve entra al inventario.</td>
+          </tr>
+          <tr>
+            <td><strong>Nota de débito</strong></td>
+            <td>Cobrar valores que no iban en la factura: intereses, gastos, ajustes.</td>
+            <td>Lleva sus propias líneas y se apoya en el comprobante que modifica.</td>
+          </tr>
+          <tr>
+            <td><strong>Liquidación de compra</strong></td>
+            <td>Comprar a quien no está obligado a facturar: el comprobante lo emite usted.</td>
+            <td>Lleva lo que se compra, con sus impuestos, y el proveedor.</td>
+          </tr>
+          <tr>
+            <td><strong>Guía de remisión</strong></td>
+            <td>Transportar bienes: de dónde salen, quién los lleva y a quién se entregan.</td>
+            <td>Varios destinatarios, cada uno con sus bienes, y los datos del conductor y del vehículo del catálogo.</td>
+          </tr>
+          <tr>
+            <td><strong>Comprobante de retención</strong></td>
+            <td>Retener IVA o renta al proveedor, solo si está inscrito como agente.</td>
+            <td>Varios documentos sustento, cada uno con sus impuestos y lo que se le retiene; los códigos salen del catálogo del SRI.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Lo que comparten los cinco</h3>
+    <ul>
+      <li><strong>Lista con buscador</strong>, lo más nuevo primero, con el número o «sin emitir» si es borrador.</li>
+      <li><strong>Un formulario</strong> con la cabecera, las líneas y los totales; las cabeceras que se repiten —destinatarios, documentos sustento— se agregan como filas y se editan en su ventana.</li>
+      <li><strong>Las mismas acciones</strong> sobre lo emitido: reintentar el envío, preguntar al SRI, rehacer la fecha, ver el XML y la respuesta, imprimir el RIDE.</li>
+      <li><strong>Su propio permiso</strong>: se puede permitir una nota de crédito y no una guía de remisión.</li>
+    </ul>
+
+    <div class="aviso">
+      <span class="titulo">Los números que el usuario no inventa</span>
+      <p>
+        Los códigos de retención, las tarifas de IVA y los tipos de documento salen del catálogo del
+        SRI. El número de cada comprobante sale de los secuenciales configurados, y el del documento
+        que se modifica se elige de una lista de comprobantes ya autorizados.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============================================================ 10 -->
+  <section id="tienda">
+    <h2><span class="n">10</span> La tienda en línea</h2>
+    <p class="entrada-sec">
+      La tienda vive en la raíz del dominio y es pública; lo privado está detrás de
+      <code>/wadmin/</code>. Publica lo que ya existe en el catálogo, recibe pedidos sin obligar a
+      crear una cuenta y los deja listos para facturar.
+    </p>
+
+    <figure>
+      <div class="figura">
+        <svg viewBox="0 0 1000 330" role="img" aria-label="Recorrido del comprador en la tienda y el paso del pedido a la facturación">
+          <defs>
+            <marker id="m9" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#98a2b3"/>
+            </marker>
+          </defs>
+
+          <rect x="14" y="16" width="972" height="140" rx="12" fill="#fbfcfe" stroke="#eaecf0" stroke-width="1.5"/>
+          <text class="svg-et" x="30" y="40">LO QUE VE EL COMPRADOR · PÚBLICO</text>
+
+          <rect class="caja" x="30" y="56" width="170" height="76" rx="9"/>
+          <text class="svg-t" x="44" y="82">Catálogo</text>
+          <text class="svg-s" x="44" y="100">portada, categorías,</text>
+          <text class="svg-s" x="44" y="116">ofertas y buscador</text>
+
+          <rect class="caja" x="230" y="56" width="180" height="76" rx="9"/>
+          <text class="svg-t" x="244" y="82">Ficha del producto</text>
+          <text class="svg-s" x="244" y="100">fotos, precio con IVA,</text>
+          <text class="svg-s" x="244" y="116">opiniones y preguntas</text>
+
+          <rect class="caja" x="440" y="56" width="150" height="76" rx="9"/>
+          <text class="svg-t" x="454" y="82">Carrito</text>
+          <text class="svg-s" x="454" y="100">cantidades y</text>
+          <text class="svg-s" x="454" y="116">totales en el acto</text>
+
+          <rect class="caja" x="620" y="56" width="160" height="76" rx="9"/>
+          <text class="svg-t" x="634" y="82">Pedido</text>
+          <text class="svg-s" x="634" y="100">sus datos, sin</text>
+          <text class="svg-s" x="634" y="116">crear cuenta</text>
+
+          <rect class="caja" x="810" y="56" width="160" height="76" rx="9"/>
+          <text class="svg-t" x="824" y="82">Seguimiento</text>
+          <text class="svg-s" x="824" y="100">con el número y</text>
+          <text class="svg-s" x="824" y="116">el correo o la cédula</text>
+
+          <line class="conector" x1="200" y1="94" x2="227" y2="94" marker-end="url(#m9)"/>
+          <line class="conector" x1="410" y1="94" x2="437" y2="94" marker-end="url(#m9)"/>
+          <line class="conector" x1="590" y1="94" x2="617" y2="94" marker-end="url(#m9)"/>
+          <line class="conector" x1="780" y1="94" x2="807" y2="94" marker-end="url(#m9)"/>
+
+          <rect x="14" y="182" width="972" height="134" rx="12" fill="#fbfcfe" stroke="#eaecf0" stroke-width="1.5"/>
+          <text class="svg-et" x="30" y="206">LO QUE HACE EL NEGOCIO · TRASTIENDA</text>
+
+          <rect class="caja caja--marca" x="30" y="220" width="200" height="76" rx="9"/>
+          <text class="svg-t" x="44" y="246">Pedidos</text>
+          <text class="svg-s" x="44" y="264">pendientes, en facturación,</text>
+          <text class="svg-s" x="44" y="280">facturados y anulados</text>
+
+          <rect class="caja caja--verde" x="280" y="220" width="230" height="76" rx="9"/>
+          <text class="svg-t" x="294" y="246">Pasar a factura</text>
+          <text class="svg-s" x="294" y="264">arma la factura en borrador y</text>
+          <text class="svg-s" x="294" y="280">la abre para revisarla y emitirla</text>
+
+          <rect class="caja" x="560" y="220" width="190" height="76" rx="9"/>
+          <text class="svg-t" x="574" y="246">Anular</text>
+          <text class="svg-s" x="574" y="264">solo si todavía no</text>
+          <text class="svg-s" x="574" y="280">tiene factura</text>
+
+          <rect class="caja" x="780" y="220" width="190" height="76" rx="9"/>
+          <text class="svg-t" x="794" y="246">Preguntas y reseñas</text>
+          <text class="svg-s" x="794" y="264">se responden y se</text>
+          <text class="svg-s" x="794" y="280">publican tras revisarlas</text>
+
+          <line class="conector" x1="230" y1="258" x2="277" y2="258" marker-end="url(#m9)"/>
+          <line class="conector conector--punteada" x1="115" y1="182" x2="115" y2="152" marker-end="url(#m9)"/>
+          <text class="svg-et" x="124" y="172">lo publicado sale de aquí</text>
+        </svg>
+      </div>
+      <figcaption>
+        <b>Figura 9.</b> El comprador recorre el catálogo y deja un pedido; el negocio lo revisa, lo
+        pasa a factura y lo emite por el mismo camino que una venta de mostrador. La tienda no cobra
+        en línea.
+      </figcaption>
+    </figure>
+
+    <h3>Publicar</h3>
+    <p>
+      Un producto se publica <strong>desde su propia pantalla</strong>, sin darlo de alta dos veces:
+      se completa lo de la tienda —nombre visible, descripción larga, fotos, precio de oferta,
+      destacado— y se publica. Lo que no se publica se sigue facturando igual. Las categorías, con
+      sus subcategorías, se crean desde la aplicación y arman el menú y los listados.
+    </p>
+
+    <h3>Comprar</h3>
+    <p>
+      El carrito vive en la sesión del navegador: no hace falta cuenta. Las cantidades se cambian y
+      los totales se actualizan en el acto, sin botón de actualizar. Al confirmar solo se piden los
+      datos de quien compra y de entrega; el pedido queda con su número de referencia y un acuse.
+      Después, el comprador puede consultar el estado con el número del pedido y su correo o su
+      identificación.
+    </p>
+
+    <h3>Atender</h3>
+    <p>
+      «Pedidos de la tienda» muestra el trabajo por hacer: <strong>pendientes</strong> de facturar,
+      <strong>en facturación</strong> (ya tienen factura en borrador), <strong>facturados</strong>
+      (autorizados) y <strong>anulados</strong>. Pasar un pedido a factura crea el borrador con el
+      cliente y las líneas del pedido y lo abre en la pantalla de facturar, donde se revisa y se
+      emite. Un pedido se anula solo mientras no tenga factura.
+    </p>
+
+    <h3>Preguntas y opiniones</h3>
+    <p>
+      Desde la ficha se puede preguntar al vendedor y dejar una reseña con estrellas. Las dos cosas
+      llegan a la trastienda, donde se responden o se aprueban antes de publicarse. Nada aparece en
+      la tienda sin pasar por esa revisión.
+    </p>
+  </section>
+
+  <!-- ============================================================ 11 -->
+  <section id="reportes">
+    <h2><span class="n">11</span> Los reportes</h2>
+    <p class="entrada-sec">
+      Diecisiete reportes sobre lo que ya se registró: ventas, comprobantes, compras, contabilidad e
+      inventario. Todos se piden igual —reporte, período y salida— y todos dicen lo mismo en
+      pantalla, en PDF y en Excel.
+    </p>
+
+    <figure>
+      <div class="figura">
+        <svg viewBox="0 0 1000 250" role="img" aria-label="Cómo se pide un reporte: elegir el reporte, el período y la salida">
+          <defs>
+            <marker id="m10" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#98a2b3"/>
+            </marker>
+          </defs>
+
+          <rect class="caja caja--marca" x="16" y="40" width="215" height="80" rx="9"/>
+          <circle cx="38" cy="62" r="12" fill="#1570ef"/><text class="svg-num" x="38" y="66" text-anchor="middle">1</text>
+          <text class="svg-t" x="58" y="67">El reporte</text>
+          <text class="svg-s" x="32" y="90">17, agrupados en cinco</text>
+          <text class="svg-s" x="32" y="106">apartados</text>
+
+          <rect class="caja caja--marca" x="259" y="40" width="235" height="80" rx="9"/>
+          <circle cx="281" cy="62" r="12" fill="#1570ef"/><text class="svg-num" x="281" y="66" text-anchor="middle">2</text>
+          <text class="svg-t" x="301" y="67">El período</text>
+          <text class="svg-s" x="275" y="90">hoy, semana, mes, trimestre,</text>
+          <text class="svg-s" x="275" y="106">año, rango o todo</text>
+
+          <rect class="caja" x="522" y="40" width="215" height="80" rx="9"/>
+          <circle cx="544" cy="62" r="12" fill="#1570ef"/><text class="svg-num" x="544" y="66" text-anchor="middle">3</text>
+          <text class="svg-t" x="564" y="67">El cálculo</text>
+          <text class="svg-s" x="538" y="90">siempre el mismo, salga</text>
+          <text class="svg-s" x="538" y="106">por donde salga</text>
+
+          <rect class="caja caja--verde" x="765" y="40" width="219" height="80" rx="9"/>
+          <circle cx="787" cy="62" r="12" fill="#067647"/><text class="svg-num" x="787" y="66" text-anchor="middle">4</text>
+          <text class="svg-t" x="807" y="67">La salida</text>
+          <text class="svg-s" x="781" y="90">pantalla, PDF o Excel</text>
+
+          <line class="conector" x1="231" y1="80" x2="256" y2="80" marker-end="url(#m10)"/>
+          <line class="conector" x1="494" y1="80" x2="519" y2="80" marker-end="url(#m10)"/>
+          <line class="conector" x1="737" y1="80" x2="762" y2="80" marker-end="url(#m10)"/>
+
+          <text class="svg-et" x="16" y="166">LOS CINCO APARTADOS</text>
+          <text class="svg-s" x="16" y="190">Ventas y facturación · Comprobantes electrónicos · Compras · Contabilidad · Inventario</text>
+          <text class="svg-et" x="16" y="220">EN EL PDF Y EN EL EXCEL VA SIEMPRE</text>
+          <text class="svg-s" x="16" y="242">el logo del emisor, la empresa y su RUC, el período, quién lo pidió, cuándo se generó y las notas al pie</text>
+        </svg>
+      </div>
+      <figcaption>
+        <b>Figura 10.</b> Un reporte se pide en cuatro decisiones. El período elegido se mantiene al
+        cambiar de salida: el botón de PDF es el mismo enlace con otro formato.
+      </figcaption>
+    </figure>
+
+    <h3>Los períodos</h3>
+    <p>
+      Las opciones son las mismas en todos los reportes: hoy, ayer, esta semana, la semana pasada,
+      este mes, el mes anterior, este trimestre, el trimestre anterior, este año, el año anterior,
+      los últimos 30 días, un rango de fechas escrito a mano y todo el historial. Las semanas van de
+      lunes a domingo; los trimestres son naturales, que es lo que piden las declaraciones.
+    </p>
+
+    <h3>Las salidas</h3>
+    <div class="rejilla">
+      <div class="tarjeta">
+        <h4>Pantalla</h4>
+        <p>La tabla con su resumen arriba y sus totales al pie. Es la vista de trabajo, la que se
+        revisa antes de imprimir.</p>
+      </div>
+      <div class="tarjeta">
+        <h4>PDF</h4>
+        <p>Para archivar y firmar. Lleva el encabezado con el logo, la empresa, el RUC, el período,
+        quién lo pidió y cuándo; al pie, las notas que dicen de qué norma sale y qué se dejó fuera.</p>
+      </div>
+      <div class="tarjeta">
+        <h4>Excel</h4>
+        <p>Para trabajar los números: las mismas filas y los mismos totales, con formato y encabezado.</p>
+      </div>
+    </div>
+
+    <p>
+      Cada reporte tiene su propio permiso, así que se puede dar acceso a «Ventas por día» sin dar
+      el resto. El de libro mayor pide además elegir la cuenta. Y el índice solo enseña los reportes
+      que la persona puede leer.
+    </p>
+
+    <div class="aviso">
+      <span class="titulo">Todos dicen lo mismo</span>
+      <p>
+        El reporte de pantalla, el PDF y el Excel salen de la misma tabla: no hay tres cálculos
+        distintos. Y los reportes de contabilidad usan los mismos números que las pantallas de
+        contabilidad; los de ventas, los comprobantes ya emitidos. Lo devuelto no cuenta como venta.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============================================================ 12 -->
+  <section id="manual">
+    <h2><span class="n">12</span> El manual dentro del sistema</h2>
+    <p class="entrada-sec">
+      La aplicación trae su propio manual, al lado de los reportes. Explica cada pantalla con sus
+      capturas, para que quien empieza no tenga que salir a buscar cómo se hace.
+    </p>
+    <p>
+      Está ordenado por los mismos temas del menú: facturar, los demás comprobantes, catálogos,
+      inventario, tienda, caja, contabilidad y reportes. Cada apartado dice para qué es la pantalla,
+      cuáles son los pasos y qué conviene mirar. Las capturas se actualizan con la aplicación.
+    </p>
+  </section>
+
+  <!-- ============================================================ 13 -->
+  <section id="reglas">
+    <h2><span class="n">13</span> Las reglas que hace cumplir</h2>
+    <p class="entrada-sec">
+      El sistema no solo pinta pantallas: impide lo que dejaría un hueco en los números o un
+      comprobante inválido. Estas son las reglas que se notan en el día a día.
+    </p>
+
+    <div class="tabla-caja">
+      <table>
+        <thead>
+          <tr><th>Situación</th><th>Qué hace el sistema</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Falta la configuración del emisor</td><td>Avisa en el encabezado y no deja emitir.</td></tr>
+          <tr><td>No hay caja abierta</td><td>No deja facturar y manda a abrir la caja: toda venta entra en el arqueo.</td></tr>
+          <tr><td>Ya hay una caja abierta</td><td>No deja abrir otra con la misma cuenta.</td></tr>
+          <tr><td>La factura no tiene líneas</td><td>No la emite: una factura no sale vacía.</td></tr>
+          <tr><td>Se pide más de lo que hay de un bien</td><td>No la emite y dice cuánto se pide y cuánto hay.</td></tr>
+          <tr><td>La factura ya está autorizada</td><td>Se puede mirar, pero no volver a emitir ni editar.</td></tr>
+          <tr><td>El SRI devuelve el comprobante</td><td>Muestra el motivo; el comprobante devuelto queda quemado y el reenvío sale con otro secuencial.</td></tr>
+          <tr><td>Se quiere revisar una caja abierta</td><td>No se puede: primero hay que cerrarla.</td></tr>
+          <tr><td>El vale de faltante supera lo que falta</td><td>No lo crea; dice cuánto queda por cubrir.</td></tr>
+          <tr><td>El pedido ya tiene factura</td><td>No se anula.</td></tr>
+          <tr><td>La pregunta o la reseña no está aprobada</td><td>No se publica en la tienda.</td></tr>
+          <tr><td>La persona no tiene la opción</td><td>No ve la pantalla en el menú y, si escribe la dirección, tampoco entra.</td></tr>
+          <tr><td>Pasó el tiempo de inactividad</td><td>La pantalla se bloquea; se desbloquea con la clave de la misma cuenta.</td></tr>
+          <tr><td>El período contable está cerrado</td><td>No admite movimientos ni anulaciones hasta reabrirlo.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="aviso aviso--verde">
+      <span class="titulo">Los avisos dicen qué hacer</span>
+      <p>
+        Cuando algo no se puede, el mensaje nombra el dato que falta —la cuenta, la fecha, el
+        producto, cuánto hay— y no deja a medias lo que se estaba haciendo. Si el SRI responde con un
+        error, se enseña su identificador y su texto, sin disimularlo.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============================================================ 14 -->
+  <section id="ciclos">
+    <h2><span class="n">14</span> El día, el mes y el año</h2>
+    <p class="entrada-sec">
+      El trabajo tiene tres ritmos: el turno que se abre y se cierra todos los días, el mes que se
+      declara y el año que se cierra. Cada uno tiene su momento y sus papeles.
+    </p>
+
+    <div class="pasos">
+      <div class="paso">
+        <div class="num">D</div>
+        <h4>El día</h4>
+        <p>Abrir la caja, facturar y cobrar, registrar los gastos del turno, cerrar y contar. El
+        acta queda firmada; si falta dinero, se anota y se cobra con un vale.</p>
+      </div>
+      <div class="paso">
+        <div class="num">M</div>
+        <h4>El mes</h4>
+        <p>Revisar los cuadres de las cajas, cerrar el mes en contabilidad y generar el ATS y el
+        REOC. Se revisan el IVA del formulario 104 y las retenciones del 103 antes de presentarlos.</p>
+      </div>
+      <div class="paso">
+        <div class="num">A</div>
+        <h4>El año</h4>
+        <p>Cerrar el ejercicio —las cuentas de ingreso y gasto quedan en cero y la utilidad pasa al
+        patrimonio—, generar el RDEP y sacar los estados financieros.</p>
+      </div>
+    </div>
+
+    <figure>
+      <div class="figura">
+        <svg viewBox="0 0 1000 228" role="img" aria-label="El ciclo del año: mes a mes con sus cierres y anexos, y el cierre del ejercicio en diciembre">
+          <defs>
+            <marker id="m11" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#98a2b3"/>
+            </marker>
+          </defs>
+          <rect class="caja caja--verde" x="25" y="60" width="70" height="40" rx="6"/>
+          <text class="svg-s" x="60" y="85" text-anchor="middle">ene</text>
+          <rect class="caja caja--verde" x="105" y="60" width="70" height="40" rx="6"/>
+          <text class="svg-s" x="140" y="85" text-anchor="middle">feb</text>
+          <rect class="caja caja--verde" x="185" y="60" width="70" height="40" rx="6"/>
+          <text class="svg-s" x="220" y="85" text-anchor="middle">mar</text>
+          <rect class="caja caja--verde" x="265" y="60" width="70" height="40" rx="6"/>
+          <text class="svg-s" x="300" y="85" text-anchor="middle">abr</text>
+          <rect class="caja caja--verde" x="345" y="60" width="70" height="40" rx="6"/>
+          <text class="svg-s" x="380" y="85" text-anchor="middle">may</text>
+          <rect class="caja caja--verde" x="425" y="60" width="70" height="40" rx="6"/>
+          <text class="svg-s" x="460" y="85" text-anchor="middle">jun</text>
+          <rect class="caja caja--verde" x="505" y="60" width="70" height="40" rx="6"/>
+          <text class="svg-s" x="540" y="85" text-anchor="middle">jul</text>
+          <rect class="caja caja--verde" x="585" y="60" width="70" height="40" rx="6"/>
+          <text class="svg-s" x="620" y="85" text-anchor="middle">ago</text>
+          <rect class="caja caja--verde" x="665" y="60" width="70" height="40" rx="6"/>
+          <text class="svg-s" x="700" y="85" text-anchor="middle">sep</text>
+          <rect class="caja caja--verde" x="745" y="60" width="70" height="40" rx="6"/>
+          <text class="svg-s" x="780" y="85" text-anchor="middle">oct</text>
+          <rect class="caja caja--verde" x="825" y="60" width="70" height="40" rx="6"/>
+          <text class="svg-s" x="860" y="85" text-anchor="middle">nov</text>
+          <rect class="caja caja--ambar" x="905" y="60" width="70" height="40" rx="6"/>
+          <text class="svg-s" x="940" y="85" text-anchor="middle">dic</text>
+
+          <line class="conector" x1="25" y1="128" x2="975" y2="128"/>
+          <line class="conector" x1="25" y1="128" x2="25" y2="120"/>
+          <line class="conector" x1="975" y1="128" x2="975" y2="120"/>
+
+          <text class="svg-s" x="16" y="152">cada mes: revisar los cuadres · cerrar el mes · ATS y REOC · IVA (104) y retenciones (103)</text>
+          <text class="svg-s" x="935" y="152" text-anchor="middle">cierre del ejercicio</text>
+
+          <text class="svg-s" x="16" y="184">Al cerrar el año: estados financieros, RDEP anual y el resultado del ejercicio.</text>
+          <text class="svg-s" x="16" y="212">El cierre del ejercicio deja todos los meses cerrados; reabrirlo devuelve el año a movimiento y las cuentas se pueden volver a tocar.</text>
+        </svg>
+      </div>
+      <figcaption>
+        <b>Figura 11.</b> El año en dos ritmos: lo que se hace todos los meses y lo que se hace una
+        vez, al cerrar. Los anexos del mes y los del año salen de lo que ya está registrado.
+      </figcaption>
+    </figure>
+
+    <h3>El día, en orden</h3>
+    <ol>
+      <li><strong>Abrir la caja</strong> con el saldo inicial.</li>
+      <li><strong>Facturar</strong> lo que se vende; cada factura autorizada descuenta inventario y, si es efectivo, suma a la caja.</li>
+      <li><strong>Registrar</strong> los ingresos y egresos que no vienen de una factura (un gasto, un anticipo, un depósito).</li>
+      <li><strong>Cerrar y contar</strong> los billetes y monedas; el acta queda lista.</li>
+      <li><strong>Supervisar</strong>: aprobar u observar el cuadre y, si faltó, hacer el vale.</li>
+    </ol>
+  </section>
+
+  <!-- ============================================================ 15 -->
+  <section id="limites">
+    <h2><span class="n">15</span> Lo que el sistema no hace</h2>
+    <p class="entrada-sec">
+      Tan importante como lo que hace es lo que deja en manos de las personas. Esto es a propósito:
+    </p>
+    <ul>
+      <li><strong>La tienda no cobra en línea.</strong> Deja el pedido y la forma de pago se acuerda con el cliente.</li>
+      <li><strong>La tienda no emite la factura sola.</strong> Arma el borrador desde el pedido, pero la emisión se revisa y se confirma en la pantalla de facturar.</li>
+      <li><strong>No inventa datos fiscales.</strong> Los códigos de retención, las tarifas y los tipos de documento son los del SRI; si el SRI responde con un error, se muestra con su texto.</li>
+      <li><strong>No hace asientos de la caja.</strong> La caja controla el efectivo; el movimiento en los libros se registra como asiento manual, igual que cualquier operación que no nace de un comprobante.</li>
+      <li><strong>No decide por usted.</strong> No aprueba cuadres, no publica opiniones, no cierra un período: todo eso lo confirma una persona con permiso.</li>
+    </ul>
+  </section>
+
+  <!-- ============================================================ 16 -->
+  <section id="pantallas">
+    <h2><span class="n">16</span> Mapa de pantallas</h2>
+    <p class="entrada-sec">
+      Dónde está cada proceso dentro de la aplicación. El menú solo enseña los apartados que la
+      persona puede leer.
+    </p>
+
+    <div class="tabla-caja">
+      <table>
+        <thead>
+          <tr><th>Apartado</th><th>Pantallas</th><th>Para qué</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Resumen</strong></td>
+            <td>Tablero</td>
+            <td>Ver el día, lo que pide atención y lo que falta para poder emitir.</td>
+          </tr>
+          <tr>
+            <td><strong>Facturar</strong></td>
+            <td>Facturar · Facturas</td>
+            <td>Emitir una venta y seguir lo emitido.</td>
+          </tr>
+          <tr>
+            <td><strong>Comprobantes</strong></td>
+            <td>Notas de crédito · Notas de débito · Liquidaciones de compra · Guías de remisión · Retenciones</td>
+            <td>Los demás documentos electrónicos, con su lista, su formulario y su ficha.</td>
+          </tr>
+          <tr>
+            <td><strong>Catálogo</strong></td>
+            <td>Productos y servicios · Clientes · Conductores · Vehículos · Inventario</td>
+            <td>La memoria del negocio y las existencias.</td>
+          </tr>
+          <tr>
+            <td><strong>Tienda</strong></td>
+            <td>Pedidos · Categorías · Preguntas · Reseñas</td>
+            <td>La trastienda del canal público.</td>
+          </tr>
+          <tr>
+            <td><strong>Caja</strong></td>
+            <td>Caja del turno</td>
+            <td>Abrir, mover y cerrar el efectivo del día.</td>
+          </tr>
+          <tr>
+            <td><strong>Supervisión</strong></td>
+            <td>Cuadres · Vales</td>
+            <td>Revisar los cierres y cobrar los faltantes.</td>
+          </tr>
+          <tr>
+            <td><strong>Contabilidad</strong></td>
+            <td>Resumen contable · Plan de cuentas · Asientos · Libro diario · Libro mayor · Balance de comprobación · Estados financieros · Cierre contable · Compras · Anexos del SRI · Empleados (RDEP) · Configuración contable</td>
+            <td>Los asientos, los libros, los estados y los anexos.</td>
+          </tr>
+          <tr>
+            <td><strong>Reportes</strong></td>
+            <td>Índice de reportes · los 17 reportes · Manual del sistema</td>
+            <td>Consultar, imprimir y exportar lo registrado.</td>
+          </tr>
+          <tr>
+            <td><strong>Sistema</strong></td>
+            <td>Configuración del SRI · Roles · Usuarios · Opciones · Ajustes</td>
+            <td>Preparar el emisor y decidir quién puede qué.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="aviso aviso--marca">
+      <span class="titulo">Por dónde empezar</span>
+      <p>
+        Una instalación nueva se pone en marcha en este orden: <strong>configuración del emisor →
+        roles y usuarios → catálogos → inventario → abrir caja → facturar</strong>. La contabilidad y
+        los reportes empiezan a tener datos desde la primera factura autorizada.
+      </p>
+    </div>
+  </section>
+
+  </main>
+</div>
+
+<footer class="pie">
+  <p>Manual de procesos de esta instalación de Facturero · describe el funcionamiento, no la implementación.</p>
+</footer>
+
+</body>
+</html>

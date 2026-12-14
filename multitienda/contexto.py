@@ -1,0 +1,23 @@
+"""Lo que el marco de la aplicación sabe de tiendas y del control monetario."""
+
+from __future__ import annotations
+
+from typing import Any, Dict
+
+from .servicios import (
+    es_administrador_de_tienda,
+    puede_controlar,
+    tienda_de_usuario,
+)
+
+__all__ = ["contexto_de_tiendas"]
+
+
+def contexto_de_tiendas(request: Any) -> Dict[str, Any]:
+    usuario = getattr(request, "user", None)
+    tienda = tienda_de_usuario(usuario)
+    return {
+        "tienda_usuario": tienda,
+        "es_admin_tienda": bool(tienda and es_administrador_de_tienda(usuario, tienda)),
+        "puede_controlar": puede_controlar(usuario),
+    }

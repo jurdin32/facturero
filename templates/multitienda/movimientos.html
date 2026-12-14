@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block titulo %}Movimientos monetarios{% endblock %}
+{% block contenido %}
+<div class="titulo-fila">
+  <div>
+    <p class="migas"><a href="{% url 'multitienda:control' %}">Control monetario</a> · Movimientos</p>
+    <h1 class="titulo">Movimientos monetarios</h1>
+    <p class="subtitulo">{{ filtro.etiqueta }} · {{ resumen.cuantos }} movimiento{{ resumen.cuantos|pluralize }}</p>
+  </div>
+  <div class="titulo-acciones">
+    <a class="button primary small" href="{% url 'multitienda:movimiento_nuevo' %}"><span class="mif-plus"></span> Nuevo movimiento</a>
+    <a class="button small" href="{% url 'multitienda:control' %}"><span class="mif-arrow-left"></span> Volver</a>
+  </div>
+</div>
+
+<form class="filtros" method="get">
+  <div class="row">
+    <div class="cell-12 cell-md-3 cell-lg-2">
+      <div class="filtro">
+        <label class="etiqueta" for="periodo">Período</label>
+        <select class="select" name="periodo" id="periodo" data-role="select">
+          {% for clave, nombre in periodos %}<option value="{{ clave }}"{% if clave == filtro.clave %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="cell-12 cell-md-3 cell-lg-2">
+      <div class="filtro">
+        <label class="etiqueta" for="desde">Desde</label>
+        <input type="date" class="campo" name="desde" id="desde" value="{{ filtro.desde|date:'Y-m-d' }}">
+      </div>
+    </div>
+    <div class="cell-12 cell-md-3 cell-lg-2">
+      <div class="filtro">
+        <label class="etiqueta" for="hasta">Hasta</label>
+        <input type="date" class="campo" name="hasta" id="hasta" value="{{ filtro.hasta|date:'Y-m-d' }}">
+      </div>
+    </div>
+    <div class="cell-12 cell-md-3 cell-lg-2">
+      <div class="filtro">
+        <label class="etiqueta" for="tienda">Tienda</label>
+        <select class="select" name="tienda" id="tienda" data-role="select">
+          <option value="">Todas</option>
+          {% for t in tiendas %}<option value="{{ t.pk }}"{% if elegida == t.pk|stringformat:'s' %} selected{% endif %}>{{ t.nombre }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="cell-12 cell-md-3 cell-lg-2">
+      <div class="filtro">
+        <label class="etiqueta" for="tipo">Tipo</label>
+        <select class="select" name="tipo" id="tipo" data-role="select">
+          <option value="">Todos</option>
+          {% for clave, nombre in tipos %}<option value="{{ clave }}"{% if clave == tipo_elegido %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="cell-12 cell-md-4 cell-lg-2">
+      <div class="filtro">
+        <label class="etiqueta" for="q">Buscar</label>
+        <input type="search" class="campo" name="q" id="q" value="{{ q }}" placeholder="Descripción o referencia">
+      </div>
+    </div>
+    <div class="cell-12 cell-md-2 cell-lg-1">
+      <div class="filtro filtro-boton"><button type="submit" class="button primary"><span class="mif-search"></span></button></div>
+    </div>
+  </div>
+</form>
+
+<div class="reporte-metricas">
+  <div class="metrica"><span class="metrica-etiqueta">Ventas e ingresos</span><span class="metrica-valor">$ {{ resumen.ventas|floatformat:2 }}</span></div>
+  <div class="metrica"><span class="metrica-etiqueta">Devoluciones</span><span class="metrica-valor">$ {{ resumen.devoluciones|floatformat:2 }}</span></div>
+  <div class="metrica"><span class="metrica-etiqueta">Egresos</span><span class="metrica-valor">$ {{ resumen.egresos|floatformat:2 }}</span></div>
+  <div class="metrica metrica-fuerte"><span class="metrica-etiqueta">Ganancia</span><span class="metrica-valor">$ {{ resumen.ganancia|floatformat:2 }}</span></div>
+</div>
+
+<section class="bloque">
+  {% if movimientos %}
+    <div class="desliza">
+      <table class="table small libro reporte-tabla">
+        <thead><tr><th>Fecha</th><th>Tienda</th><th>Tipo</th><th>Descripción</th><th>Referencia</th><th class="col-derecha">Monto</th><th class="col-derecha">%</th><th class="col-derecha">Ganancia</th></tr></thead>
+        <tbody>
+          {% for m in movimientos %}
+            <tr>
+              <td class="cifra">{{ m.fecha|date:"d/m/Y" }}</td>
+              <td><a class="enlace" href="{% url 'multitienda:tienda_detalle' m.tienda.pk %}">{{ m.tienda.nombre }}</a></td>
+              <td><span class="chip small soft"><span class="label">{{ m.get_tipo_display }}</span></span></td>
+              <td>{{ m.descripcion|default:"—" }}</td>
+              <td class="cifra">{{ m.numero_referencia|default:"—" }}</td>
+              <td class="col-derecha cifra">$ {{ m.monto|floatformat:2 }}</td>
+              <td class="col-derecha cifra">{{ m.porcentaje_ganancia|floatformat:"-2" }} %</td>
+              <td class="col-derecha cifra">$ {{ m.ganancia|floatformat:2 }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if pagina.has_other_pages %}
+      <p class="acciones-fila">
+        {% if pagina.has_previous %}<a class="button small" href="?{{ querystring }}&amp;page={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+        <span class="ayuda">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+        {% if pagina.has_next %}<a class="button small" href="?{{ querystring }}&amp;page={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+      </p>
+    {% endif %}
+  {% else %}
+    <p class="vacio">No hay movimientos con esos filtros.</p>
+  {% endif %}
+</section>
+{% endblock %}

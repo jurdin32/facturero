@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% load l10n %}
+{% block titulo %}Control monetario{% endblock %}
+
+{% block contenido %}
+<div class="titulo-fila">
+  <div>
+    <p class="migas">Plataforma · {{ nombre_plataforma }}</p>
+    <h1 class="titulo">Control monetario</h1>
+    <p class="subtitulo">
+      Todos los movimientos de todas las tiendas y la ganancia de cada venta concretada ·
+      {{ filtro.etiqueta }}.
+    </p>
+  </div>
+  <div class="titulo-acciones">
+    <a class="button primary small" href="{% url 'multitienda:movimiento_nuevo' %}">
+      <span class="mif-plus"></span> Nuevo movimiento
+    </a>
+    <a class="button small" href="{% url 'multitienda:tiendas' %}">
+      <span class="mif-shop"></span> Tiendas
+    </a>
+    <a class="button small outline" href="{% url 'multitienda:movimientos' %}">
+      <span class="mif-list"></span> Movimientos
+    </a>
+  </div>
+</div>
+
+{% include "multitienda/_filtro_periodo.html" with accion=request.path %}
+
+<section class="panel-destacado">
+  <div class="panel-destacado-texto">
+    <span class="panel-etiqueta">Ganancia del período</span>
+    <strong class="panel-cifra cifra">$ {{ resumen.ganancia|floatformat:2 }}</strong>
+    <span class="panel-nota">
+      {{ resumen.cuantos }} movimiento{{ resumen.cuantos|pluralize }} ·
+      ventas $ {{ resumen.ventas|floatformat:2 }} ·
+      neto $ {{ resumen.neto|floatformat:2 }}
+    </span>
+  </div>
+  <form method="post" action="{% url 'multitienda:porcentaje_global' %}" class="panel-formulario">
+    {% csrf_token %}
+    <label class="etiqueta" for="porcentaje-global">Porcentaje general de ganancia</label>
+    <div class="panel-formulario-fila">
+      <input type="text" inputmode="decimal" id="porcentaje-global" name="porcentaje"
+             value="{{ porcentaje_global|floatformat:'-2' }}" class="campo-angosto">
+      <span class="panel-sufijo">%</span>
+      <button type="submit" class="button primary small"><span class="mif-checkmark"></span> Guardar</button>
+    </div>
+    <p class="ayuda">Se aplica a las tiendas sin porcentaje propio; cada venta guarda el porcentaje vigente.</p>
+  </form>
+</section>
+
+<div class="reporte-metricas">
+  <div class="metrica">
+    <span class="metrica-etiqueta">Ventas e ingresos</span>
+    <span class="metrica-valor">$ {{ resumen.ventas|floatformat:2 }}</span>
+  </div>
+  <div class="metrica">
+    <span class="metrica-etiqueta">Devoluciones</span>
+    <span class="metrica-valor">$ {{ resumen.devoluciones|floatformat:2 }}</span>
+  </div>
+  <div class="metrica">
+    <span class="metrica-etiqueta">Egresos</span>
+    <span class="metrica-valor">$ {{ resumen.egresos|floatformat:2 }}</span>
+  </div>
+  <div class="metrica metrica-fuerte">
+    <span class="metrica-etiqueta">Neto del período</span>
+    <span class="metrica-valor">$ {{ resumen.neto|floatformat:2 }}</span>
+  </div>
+</div>
+
+<section class="bloque">
+  <h2 class="bloque-titulo">Ganancia por tienda</h2>
+  {% if por_tienda %}
+    <div class="desliza">
+      <table class="table small libro reporte-tabla">
+        <thead>
+          <tr>
+            <th>Tienda</th>
+            <th>Administrador</th>
+            <th class="col-derecha">Ventas</th>
+            <th class="col-derecha">% vigente</th>
+            <th class="col-derecha">Ganancia</th>
+            <th class="col-derecha">Movimientos</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for fila in por_tienda %}
+            <tr>
+              <td>
+                <a class="listado-titulo" href="{% url 'multitienda:tienda_detalle' fila.tienda.pk %}">{{ fila.tienda.nombre }}</a>
+                <span class="listado-meta">/{{ fila.tienda.slug }}/</span>
+              </td>
+              <td>{{ fila.tienda.administrador.get_full_name|default:fila.tienda.administrador.username|default:"Sin administrador" }}</td>
+              <td class="col-derecha cifra">$ {{ fila.ventas|floatformat:2 }}</td>
+              <td class="col-derecha cifra">{{ fila.porcentaje|floatformat:"-2" }} %</td>
+              <td class="col-derecha cifra"><strong>$ {{ fila.ganancia|floatformat:2 }}</strong></td>
+              <td class="col-derecha cifra">{{ fila.movimientos }}</td>
+              <td class="col-acciones">
+                <a class="button small square outline primary" href="{% url 'multitienda:tienda_detalle' fila.tienda.pk %}"
+                   title="Ver {{ fila.tienda.nombre }}" aria-label="Ver {{ fila.tienda.nombre }}"><span class="mif-eye"></span></a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="vacio">
+      <p>No hay movimientos en este período.</p>
+      <p class="tenue">Las ventas concretadas y los movimientos manuales aparecerán aquí.</p>
+    </div>
+  {% endif %}
+</section>
+
+<section class="bloque">
+  <div class="bloque-cabecera">
+    <h2 class="bloque-titulo">Últimos movimientos</h2>
+    <a class="enlace" href="{% url 'multitienda:movimientos' %}">Ver todos</a>
+  </div>
+  {% if ultimos %}
+    <div class="desliza">
+      <table class="table small libro reporte-tabla">
+        <thead>
+          <tr>
+            <th>Fecha</th><th>Tienda</th><th>Movimiento</th><th>Referencia</th>
+            <th class="col-derecha">Monto</th><th class="col-derecha">Ganancia</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in ultimos %}
+            <tr>
+              <td class="cifra">{{ m.fecha|date:"d/m/Y" }}</td>
+              <td>{{ m.tienda.nombre }}</td>
+              <td>
+                <span class="chip small {% if m.tipo == 'venta' or m.tipo == 'ingreso' %}success soft{% elif m.tipo == 'egreso' or m.tipo == 'nota_credito' %}warning soft{% else %}soft{% endif %}">
+                  <span class="label">{{ m.get_tipo_display }}</span>
+                </span>
+                {% if m.descripcion %}<span class="listado-meta">{{ m.descripcion }}</span>{% endif %}
+              </td>
+              <td class="cifra">{{ m.numero_referencia|default:"—" }}</td>
+              <td class="col-derecha cifra">$ {{ m.monto|floatformat:2 }}</td>
+              <td class="col-derecha cifra">$ {{ m.ganancia|floatformat:2 }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="vacio">Sin movimientos todavía.</p>
+  {% endif %}
+</section>
+{% endblock %}

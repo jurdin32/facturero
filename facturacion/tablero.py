@@ -33,22 +33,34 @@ def hoy_y_ayer() -> tuple[date, date]:
     return hoy, hoy - timedelta(days=1)
 
 
-def contadores(hoy: date) -> dict[str, Any]:
+def _facturas_de(tienda: Any = None) -> Any:
+    if tienda is None:
+        return Factura.objects.all()
+    from .models import RegistroComprobante
+
+    ids = RegistroComprobante.objects.filter(
+        tipo=RegistroComprobante.Tipo.FACTURA, tienda=tienda
+    ).values("objeto_id")
+    return Factura.objects.filter(pk__in=ids)
+
+
+def contadores(hoy: date, tienda: Any = None) -> dict[str, Any]:
     """Los cuatro números de arriba: hoy, el mes, autorizadas y por resolver."""
     desde_mes = hoy.replace(day=1)
 
+    base = _facturas_de(tienda)
     de_hoy = list(
-        Factura.objects.filter(fecha_emision=hoy)
+        base.filter(fecha_emision=hoy)
         .select_related("comprobante")
         .prefetch_related("detalles")
     )
     del_mes = list(
-        Factura.objects.filter(fecha_emision__gte=desde_mes, fecha_emision__lte=hoy)
+        base.filter(fecha_emision__gte=desde_mes, fecha_emision__lte=hoy)
         .select_related("comprobante")
         .prefetch_related("detalles")
     )
-    autorizadas = Factura.objects.filter(comprobante__estado=EstadoComprobante.AUTORIZADO)
-    por_resolver = Factura.objects.filter(
+    autorizadas = base.filter(comprobante__estado=EstadoComprobante.AUTORIZADO)
+    por_resolver = base.filter(
         Q(comprobante__isnull=True)
         | Q(
             comprobante__estado__in=[
@@ -63,7 +75,7 @@ def contadores(hoy: date) -> dict[str, Any]:
         )
     )
     cuantas_autorizadas = autorizadas.count()
-    emitidas = Factura.objects.exclude(comprobante__isnull=True).count()
+    emitidas = base.exclude(comprobante__isnull=True).count()
 
     return {
         "hoy": {"importe": _suma(de_hoy), "cuantas": len(de_hoy)},
@@ -86,11 +98,11 @@ def contadores(hoy: date) -> dict[str, Any]:
     }
 
 
-def ventas_por_dia(hoy: date, dias: int) -> dict[str, Any]:
+def ventas_por_dia(hoy: date, dias: int, tienda: Any = None) -> dict[str, Any]:
     """El importe autorizado de cada día del periodo, para el gráfico de barras."""
     desde = hoy - timedelta(days=dias - 1)
     facturas = (
-        Factura.objects.filter(fecha_emision__gte=desde, fecha_emision__lte=hoy)
+        _facturas_de(tienda).filter(fecha_emision__gte=desde, fecha_emision__lte=hoy)
         .select_related("comprobante")
         .prefetch_related("detalles")
     )
@@ -135,7 +147,11 @@ ORDEN_POR_OMISION = "unidades"
 
 
 def mas_movidos(
-    hoy: date, dias: int, orden: str = ORDEN_POR_OMISION, limite: int = 8
+    hoy: date,
+    dias: int,
+    orden: str = ORDEN_POR_OMISION,
+    limite: int = 8,
+    tienda: Any = None,
 ) -> dict[str, Any]:
     """Los productos y servicios que más se mueven en el periodo, para el gráfico.
 
@@ -150,10 +166,15 @@ def mas_movidos(
         F("cantidad") * F("precio_unitario"),
         output_field=DecimalField(max_digits=16, decimal_places=6),
     )
+    filtro_factura = {"factura__fecha_emision__gte": desde, "factura__fecha_emision__lte": hoy}
+    if tienda is not None:
+        from .models import RegistroComprobante
+
+        filtro_factura["factura_id__in"] = RegistroComprobante.objects.filter(
+            tipo=RegistroComprobante.Tipo.FACTURA, tienda=tienda
+        ).values("objeto_id")
     filas = list(
-        FacturaDetalle.objects.filter(
-            factura__fecha_emision__gte=desde, factura__fecha_emision__lte=hoy
-        )
+        FacturaDetalle.objects.filter(**filtro_factura)
         .values("descripcion")
         .annotate(
             veces=Count("id"),

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titulo %}{{ titulo_seccion }}{% endblock %}
+{% block contenido %}
+<div class="titulo-fila">
+  <div>
+    <p class="migas"><a href="{% url 'multitienda:tiendas' %}">Tiendas</a> · {{ titulo_seccion }}</p>
+    <h1 class="titulo">{{ titulo_seccion }}</h1>
+    <p class="subtitulo">La dirección pública será dominio.com/&lt;dirección&gt;.</p>
+  </div>
+  <div class="titulo-acciones"><a class="button small" href="{% url 'multitienda:tiendas' %}"><span class="mif-arrow-left"></span> Volver</a></div>
+</div>
+<form method="post" class="bloque">
+  {% csrf_token %}
+  <h2 class="bloque-titulo">Datos de la tienda</h2>
+  <div class="formulario-rejilla">
+    {% for campo in formulario %}{% if campo.name in "nombre slug descripcion color_primario porcentaje_ganancia activa" %}
+      {% include "multitienda/_campo.html" with campo=campo %}
+    {% endif %}{% endfor %}
+  </div>
+  <h2 class="bloque-titulo bloque-subtitulo">Usuario administrador</h2>
+  <p class="ayuda">Cada tienda necesita una persona administradora que pueda crear sus demás usuarios.</p>
+  <div class="formulario-rejilla">
+    {% for campo in formulario %}{% if campo.name in "admin_username admin_first_name admin_last_name admin_email admin_password admin_role" %}
+      {% include "multitienda/_campo.html" with campo=campo %}
+    {% endif %}{% endfor %}
+  </div>
+  <div class="acciones-fila acciones-separadas">
+    <button type="submit" class="button primary"><span class="mif-checkmark"></span> Guardar tienda</button>
+  </div>
+</form>
+{% endblock %}

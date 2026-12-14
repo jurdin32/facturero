@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block titulo %}Tiendas{% endblock %}
+{% block contenido %}
+<div class="titulo-fila">
+  <div>
+    <p class="migas"><a href="{% url 'multitienda:control' %}">Control monetario</a> · Tiendas</p>
+    <h1 class="titulo">Tiendas de la plataforma</h1>
+    <p class="subtitulo">Cada tienda tiene su dirección en el dominio, su administrador y su porcentaje de ganancia.</p>
+  </div>
+  <div class="titulo-acciones">
+    <a class="button primary small" href="{% url 'multitienda:tienda_nueva' %}"><span class="mif-plus"></span> Nueva tienda</a>
+  </div>
+</div>
+<div class="row">
+  {% for t in tiendas %}
+    <div class="cell-12 cell-md-6 cell-lg-4">
+      <article class="reporte-tarjeta">
+        <h2 class="reporte-tarjeta-titulo">
+          <span class="mif-shop"></span> {{ t.nombre }}
+          {% if not t.activa %}<span class="chip small warning soft"><span class="label">inactiva</span></span>{% endif %}
+        </h2>
+        <p class="reporte-tarjeta-texto">/{{ t.slug }}/ · {{ t.descripcion|default:"Sin descripción" }}</p>
+        <p class="reporte-tarjeta-base">
+          Administrador: {{ t.administrador.get_full_name|default:t.administrador.username|default:"Sin asignar" }}<br>
+          {% with pct=t.porcentaje_ganancia|default_if_none:porcentaje_global %}Ganancia: {{ pct|floatformat:"-2" }} %{% endwith %}
+        </p>
+        {% if t.reputacion_datos %}
+          <p class="reporte-tarjeta-texto">
+            {% if t.reputacion_datos.total_resenas %}
+              <span class="reputacion-estrellas" aria-hidden="true">{% for i in "12345" %}{% if forloop.counter <= t.reputacion_datos.estrellas %}★{% else %}☆{% endif %}{% endfor %}</span>
+              {{ t.reputacion_datos.promedio|floatformat:1 }} · {{ t.reputacion_datos.nivel }} ({{ t.reputacion_datos.total_resenas }})
+            {% else %}Sin reseñas todavía · Nuevo{% endif %}
+          </p>
+        {% endif %}
+        <p class="listado-chips">
+          <span class="chip small info soft"><span class="label">{{ t.usuarios_cantidad }} usuario{{ t.usuarios_cantidad|pluralize }}</span></span>
+          <span class="chip small success soft"><span class="label">$ {{ t.total_ventas|floatformat:2 }} en ventas</span></span>
+          <span class="chip small primary soft"><span class="label">$ {{ t.total_ganancia|floatformat:2 }} de ganancia</span></span>
+        </p>
+        <div class="reporte-tarjeta-acciones">
+          <a class="button primary small" href="{% url 'multitienda:tienda_detalle' t.pk %}"><span class="mif-eye"></span> Ver</a>
+          <a class="button small" href="{% url 'multitienda:tienda_editar' t.pk %}"><span class="mif-pencil"></span> Editar</a>
+          <a class="button small outline" href="{{ t.url_publica }}" target="_blank" rel="noopener"><span class="mif-external"></span> Vitrina</a>
+        </div>
+      </article>
+    </div>
+  {% empty %}
+    <div class="cell-12"><div class="vacio"><p>Todavía no hay tiendas.</p><p class="tenue">Cree la primera con su usuario administrador.</p></div></div>
+  {% endfor %}
+</div>
+{% endblock %}

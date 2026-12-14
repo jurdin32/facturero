@@ -32,24 +32,39 @@ def _clave(objeto: Any) -> str:
     return ""
 
 
-def registrar(objeto: Any, usuario: Any) -> Optional[RegistroComprobante]:
+def registrar(objeto: Any, usuario: Any, tienda: Any = None) -> Optional[RegistroComprobante]:
     """Anota (o actualiza) el usuario de un comprobante ya guardado."""
     if usuario is None or not getattr(usuario, "is_authenticated", False):
         return None
     tipo = _tipo(objeto)
     if not tipo or not getattr(objeto, "pk", None):
         return None
+    if tienda is None:
+        try:
+            from multitienda.servicios import tienda_de_usuario
+
+            tienda = tienda_de_usuario(usuario)
+        except Exception:  # noqa: BLE001
+            tienda = None
     nombre = usuario.get_full_name() or usuario.get_username()
-    registro, _ = RegistroComprobante.objects.update_or_create(
-        tipo=tipo,
-        objeto_id=objeto.pk,
-        defaults={
-            "numero": _numero(objeto),
-            "clave_acceso": _clave(objeto),
-            "usuario": usuario,
-            "usuario_nombre": nombre,
-        },
-    )
+    registro = RegistroComprobante.objects.filter(tipo=tipo, objeto_id=objeto.pk).first()
+    if registro is None:
+        return RegistroComprobante.objects.create(
+            tipo=tipo,
+            objeto_id=objeto.pk,
+            numero=_numero(objeto),
+            clave_acceso=_clave(objeto),
+            usuario=usuario,
+            usuario_nombre=nombre,
+            tienda=tienda,
+        )
+    registro.numero = _numero(objeto)
+    registro.clave_acceso = _clave(objeto)
+    registro.usuario = usuario
+    registro.usuario_nombre = nombre
+    if registro.tienda_id is None and tienda is not None:
+        registro.tienda = tienda
+    registro.save()
     return registro
 
 

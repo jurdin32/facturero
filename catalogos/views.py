@@ -17,7 +17,7 @@ from django.core.cache import cache
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, IntegerField, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
-from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 from factec.catalogos import TipoIdentificacion
@@ -73,6 +73,15 @@ __all__ = [
 
 @login_required
 @requiere_lectura("productos")
+def _tienda_trabajo(request: HttpRequest) -> Any:
+    try:
+        from multitienda.servicios import tienda_de_usuario
+
+        return tienda_de_usuario(request.user)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def productos(request: HttpRequest) -> HttpResponse:
     """Bienes y servicios, con lo que hay de cada uno."""
     # Cuántas veces se ha facturado cada uno: el paquete no deja la relación inversa
@@ -86,6 +95,11 @@ def productos(request: HttpRequest) -> HttpResponse:
     lista = Producto.objects.select_related("productotienda").annotate(
         cuantas_veces=Coalesce(Subquery(lineas, output_field=IntegerField()), 0)
     ).order_by("descripcion")
+    tienda_trabajo = _tienda_trabajo(request)
+    if tienda_trabajo is not None:
+        lista = lista.filter(
+            Q(productotienda__tienda=tienda_trabajo) | Q(productotienda__isnull=True)
+        )
 
     tipo = request.GET.get("tipo") or ""
     estado = request.GET.get("estado") or ""
@@ -133,9 +147,15 @@ def producto(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
     """
     from inventario.models import Existencia, Movimiento, TipoMovimiento
 
+    tienda_trabajo = _tienda_trabajo(request)
     objeto = get_object_or_404(Producto, pk=pk) if pk else Producto()
     existencia = Existencia.objects.filter(producto=objeto).first() if objeto.pk else None
     tienda = ProductoTienda.de(objeto)
+    if tienda is not None and tienda_trabajo is not None and tienda.tienda_id not in (
+        tienda_trabajo.pk,
+        None,
+    ):
+        raise Http404("Ese producto es de otra tienda.")
 
     if request.method == "POST":
         exigir_escritura(request, "productos")
@@ -145,10 +165,10 @@ def producto(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
         if formulario.is_valid():
             # La tienda se valida antes de guardar nada: si la oferta o las fechas
             # están mal, el producto no se queda a medias.
-            extension = tienda or ProductoTienda()
+            extension = tienda or ProductoTienda(tienda=tienda_trabajo)
             _copiar_del_formulario(extension, formulario.cleaned_data)
             formulario_tienda = FormularioTienda(
-                request.POST, request.FILES, instance=extension
+                request.POST, request.FILES, instance=extension, tienda=tienda_trabajo
             )
             if formulario_tienda.is_valid():
                 guardado = formulario.save()
@@ -172,7 +192,10 @@ def producto(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
                         )
 
                 tienda = _guardar_la_tienda(
-                    guardado, formulario_tienda, hay_fotos=_trae_archivos(request)
+                    guardado,
+                    formulario_tienda,
+                    hay_fotos=_trae_archivos(request),
+                    tienda_trabajo=tienda_trabajo,
                 )
                 formset_imagenes = FormsetImagenes(
                     _sin_fotos_vacias(request.POST, request.FILES),
@@ -210,7 +233,10 @@ def producto(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
             messages.error(request, "Revise lo que está marcado en rojo.")
     else:
         formulario = FormularioProducto(instance=objeto)
-        formulario_tienda = FormularioTienda(instance=tienda or ProductoTienda())
+        formulario_tienda = FormularioTienda(
+            instance=tienda or ProductoTienda(tienda=tienda_trabajo),
+            tienda=tienda_trabajo,
+        )
         _heredar_del_producto(formulario_tienda.instance, objeto)
         formset_imagenes = FormsetImagenes(instance=tienda or ProductoTienda())
 
@@ -279,7 +305,10 @@ def _trae_archivos(request: HttpRequest) -> bool:
 
 
 def _guardar_la_tienda(
-    producto_guardado: Producto, formulario: FormularioTienda, hay_fotos: bool = False
+    producto_guardado: Producto,
+    formulario: FormularioTienda,
+    hay_fotos: bool = False,
+    tienda_trabajo: Any = None,
 ) -> Optional[ProductoTienda]:
     """Guarda la parte de tienda si se tocó; si no, la deja como estaba.
 
@@ -289,6 +318,8 @@ def _guardar_la_tienda(
     if not formulario.tiene_datos and not hay_fotos:
         return ProductoTienda.de(producto_guardado)
     tienda = ProductoTienda.extender(producto_guardado)
+    if tienda_trabajo is not None and tienda.tienda_id != tienda_trabajo.pk:
+        tienda.tienda = tienda_trabajo
     for nombre, valor in formulario.cleaned_data.items():
         setattr(tienda, nombre, valor)
     tienda.save()

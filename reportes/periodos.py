@@ -29,6 +29,7 @@ __all__ = [
     "fin_de_mes",
     "primer_dia_del_mes",
     "resolver",
+    "de_omision",
     "trimestre_de",
 ]
 
@@ -49,8 +50,19 @@ PERIODOS: tuple[tuple[str, str], ...] = (
     ("todo", "Todo el historial"),
 )
 
-#: El período que se usa cuando no se pide ninguno.
+#: El período que se usa cuando no se pide ninguno (de serie).
 DE_OMISION = "mes"
+
+
+def de_omision() -> str:
+    """El período configurado en los ajustes, o el de serie si no es válido."""
+    try:
+        from personalize_options import ajustes
+
+        clave = (ajustes.texto("reportes_periodo_por_omision", DE_OMISION) or "").strip()
+    except Exception:  # noqa: BLE001 - sin base, se usa el de serie
+        clave = DE_OMISION
+    return clave if clave in {nombre for nombre, _ in PERIODOS} else DE_OMISION
 
 #: El día más antiguo que se pone cuando el período es «todo»: no hay asientos ni
 #: comprobantes antes de que existiera el sistema, y así las consultas llevan fecha.
@@ -161,10 +173,11 @@ def resolver(datos: dict[str, str], cuenta: Optional[int] = None) -> Filtro:
     Si el período no existe o las fechas no se entienden, se vuelve al de omisión:
     un reporte con el mes en curso es mejor que una pantalla de error.
     """
-    clave = (datos.get("periodo") or DE_OMISION).strip()
+    omision = de_omision()
+    clave = (datos.get("periodo") or omision).strip()
     conocidos = {nombre for nombre, _ in PERIODOS}
     if clave not in conocidos:
-        clave = DE_OMISION
+        clave = omision
 
     hoy = hoy_en_ecuador()
 
@@ -172,7 +185,7 @@ def resolver(datos: dict[str, str], cuenta: Optional[int] = None) -> Filtro:
         desde = _fecha(datos.get("desde"))
         hasta = _fecha(datos.get("hasta"))
         if desde is None and hasta is None:
-            clave, desde, hasta = DE_OMISION, None, None
+            clave, desde, hasta = omision, None, None
         else:
             desde = desde or hasta
             hasta = hasta or desde

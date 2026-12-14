@@ -140,6 +140,15 @@ class Categoria(models.Model):
         related_name="hijas",
         help_text="Vacío para una categoría de primer nivel.",
     )
+    tienda = models.ForeignKey(
+        "multitienda.Tienda",
+        verbose_name="tienda",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="categorias",
+        help_text="Tienda a la que pertenece esta categoría.",
+    )
     activa = models.BooleanField(
         "activa",
         default=True,
@@ -188,6 +197,15 @@ class Categoria(models.Model):
     def save(self, *args: object, **kwargs: object) -> None:
         if not (self.slug or "").strip():
             self.slug = _slug_libre(Categoria, self.nombre, self.pk)
+        if self.tienda_id is None:
+            try:
+                from multitienda.models import Tienda
+
+                principal = Tienda.principal()
+                if principal is not None:
+                    self.tienda = principal
+            except Exception:  # noqa: BLE001 - las migraciones no siempre tienen la app
+                pass
         super().save(*args, **kwargs)
 
     def con_descendientes(self) -> List[int]:
@@ -263,6 +281,15 @@ class ProductoTienda(Producto):
         blank=True,
         help_text="El texto de la ficha: materiales, medidas, qué incluye…",
     )
+    tienda = models.ForeignKey(
+        "multitienda.Tienda",
+        verbose_name="tienda",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="productos",
+        help_text="Tienda a la que pertenece este producto publicado.",
+    )
     categoria = models.ForeignKey(
         Categoria,
         verbose_name="categoría",
@@ -335,6 +362,15 @@ class ProductoTienda(Producto):
     def save(self, *args: object, **kwargs: object) -> None:
         if not (self.slug or "").strip():
             self.slug = _slug_libre(ProductoTienda, self.nombre, self.pk)
+        if self.tienda_id is None:
+            try:
+                from multitienda.models import Tienda
+
+                principal = Tienda.principal()
+                if principal is not None:
+                    self.tienda = principal
+            except Exception:  # noqa: BLE001
+                pass
         super().save(*args, **kwargs)
 
     def clean(self) -> None:
@@ -489,6 +525,13 @@ class ProductoTienda(Producto):
         return self.imagenes.filter(es_video=True)
 
     @property
+    def url_publica(self) -> str:
+        """La dirección de la ficha en la vitrina de su tienda."""
+        if self.tienda_id and not self.tienda.es_principal:
+            return f"{self.tienda.url_publica}p/{self.slug}/"
+        return f"/p/{self.slug}/"
+
+    @property
     def publicado_en_la_web(self) -> bool:
         """¿Sale hoy en la tienda? La ficha tiene que estar publicada y el producto activo."""
         return bool(self.publicado and self.activo)
@@ -601,6 +644,15 @@ class Pedido(models.Model):
     referencia = models.UUIDField(
         "referencia", default=uuid.uuid4, unique=True, editable=False,
         help_text="La que va en la dirección del acuse, para no adivinarla.",
+    )
+    tienda = models.ForeignKey(
+        "multitienda.Tienda",
+        verbose_name="tienda",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="pedidos",
+        help_text="La tienda en la que se confirmó el pedido.",
     )
     nombre = models.CharField("nombre", max_length=160)
     identificacion = models.CharField(

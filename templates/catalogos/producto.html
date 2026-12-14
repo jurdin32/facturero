@@ -15,7 +15,7 @@
         <a class="enlace" href="{% url 'inventario:kardex' producto.pk %}">ver su inventario</a> ·
         <a class="enlace" href="{% url 'catalogos:productos' %}">volver al catálogo</a>
         {% if tienda and tienda.publicado and tienda.activo and tienda.slug %}
-          · <a class="enlace" href="{% url 'tienda:producto' tienda.slug %}"
+          · <a class="enlace" href="{{ tienda.url_publica }}"
                target="_blank" rel="noopener">verla en la tienda</a>
         {% endif %}
       {% endif %}

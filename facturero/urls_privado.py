@@ -62,5 +62,8 @@ urlpatterns = [
     # Los reportes, las estadísticas y el manual del sistema.
     path("reportes/", include("reportes.urls")),
 
+    # Multitienda: control monetario de la plataforma y administración de cada tienda.
+    path("multitienda/", include("multitienda.urls")),
+
     path("admin/", admin.site.urls),
 ]

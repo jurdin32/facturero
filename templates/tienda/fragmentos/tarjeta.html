@@ -1,5 +1,6 @@
+{% load tiendas %}
 {# Una tarjeta del catálogo, como las del mercado: foto, precio y oferta. #}
-<a class="tarjeta" href="{% url 'tienda:producto' producto.slug %}">
+<a class="tarjeta" href="{% url_tienda 'producto' producto.slug %}">
   <div class="tarjeta-foto">
     {% if producto.descuento %}<span class="etiqueta-oferta">-{{ producto.descuento }} %</span>{% endif %}
     {% with foto=producto.imagen_principal %}

@@ -76,7 +76,13 @@ def cliente_para(datos: dict) -> Cliente:
     return cliente
 
 
-def crear_pedido(carrito: Any, datos: dict) -> Pedido:
+def crear_pedido(
+    carrito: Any,
+    datos: dict,
+    *,
+    tienda: Any = None,
+    usuario: Any = None,
+) -> Pedido:
     """Copia el carrito a un pedido con los precios de ahora y lo deja vacío.
 
     El pedido guarda una copia de la descripción, el precio y el IVA de cada línea:
@@ -93,7 +99,15 @@ def crear_pedido(carrito: Any, datos: dict) -> Pedido:
         raise ValidationError("Algún producto del carrito ya no está a la venta.")
 
     with transaction.atomic():
+        if tienda is None:
+            try:
+                from multitienda.models import Tienda
+
+                tienda = Tienda.principal()
+            except Exception:  # noqa: BLE001
+                tienda = None
         pedido = Pedido.objects.create(
+            tienda=tienda,
             nombre=datos.get("nombre") or "Consumidor Final",
             identificacion=datos.get("identificacion") or "",
             email=datos.get("email") or "",
@@ -115,6 +129,12 @@ def crear_pedido(carrito: Any, datos: dict) -> Pedido:
             )
         pedido.calcular_totales()
         pedido.save(update_fields=["subtotal", "iva", "total"])
+        try:
+            from multitienda.servicios import registrar_venta_de_pedido
+
+            registrar_venta_de_pedido(pedido, usuario)
+        except Exception:  # noqa: BLE001 - el control monetario no tumba la tienda
+            pass
     carrito.vaciar()
     return pedido
 

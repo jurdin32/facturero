@@ -1,12 +1,13 @@
 {% extends "tienda/base.html" %}
+{% load tiendas %}
 
 {% block titulo %}{{ titulo }}{% endblock %}
 
 {% block contenido %}
 <div class="lienzo">
   <p class="migas">
-    <a href="{% url 'tienda:portada' %}">Tienda</a>
-    {% if categoria %} › <a href="{% url 'tienda:categoria' categoria.slug %}">{{ categoria.ruta }}</a>{% endif %}
+    <a href="{% url_tienda 'portada' %}">Tienda</a>
+    {% if categoria %} › <a href="{% url_tienda 'categoria' categoria.slug %}">{{ categoria.ruta }}</a>{% endif %}
     {% if filtros.q %} › Búsqueda{% endif %}
     {% if not categoria and not filtros.q %} › {{ titulo }}{% endif %}
   </p>
@@ -15,17 +16,17 @@
     <aside class="filtros">
       <h2>Categorías</h2>
       <ul>
-        <li><a href="{% url 'tienda:portada' %}" class="{% if not categoria %}activa{% endif %}">Todas</a></li>
+        <li><a href="{% url_tienda 'portada' %}" class="{% if not categoria %}activa{% endif %}">Todas</a></li>
         {% for raiz in categorias_del_menu %}
           <li>
-            <a href="{% url 'tienda:categoria' raiz.slug %}"
+            <a href="{% url_tienda 'categoria' raiz.slug %}"
                class="{% if categoria.pk == raiz.pk %}activa{% endif %}">{{ raiz.nombre }}</a>
             {% if raiz.hijas.all %}
               <ul>
                 {% for hija in raiz.hijas.all %}
                   {% if hija.activa %}
                     <li>
-                      <a href="{% url 'tienda:categoria' hija.slug %}"
+                      <a href="{% url_tienda 'categoria' hija.slug %}"
                          class="{% if categoria.pk == hija.pk %}activa{% endif %}">{{ hija.nombre }}</a>
                     </li>
                   {% endif %}
@@ -88,7 +89,7 @@
       {% empty %}
         <div class="vacio">
           <p>No encontramos nada con esos filtros.</p>
-          <p><a class="enlace" href="{% url 'tienda:portada' %}">ver todo el catálogo</a></p>
+          <p><a class="enlace" href="{% url_tienda 'portada' %}">ver todo el catálogo</a></p>
         </div>
       {% endfor %}
 

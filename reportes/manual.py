@@ -272,6 +272,30 @@ SECCIONES: tuple[dict[str, Any], ...] = (
         ),
     },
     {
+        "clave": "multitienda",
+        "titulo": "Tiendas, control monetario y reputación",
+        "capturas": (),
+        "resumen": (
+            "Cada tienda sale en dominio.com/<dirección>/, con su administrador y sus "
+            "usuarios. El dueño de la plataforma ve todos los movimientos de dinero y la "
+            "ganancia de cada venta concretada, con el porcentaje que él fija."
+        ),
+        "pasos": (
+            "En «Sistema → Control monetario → Tiendas», cree la tienda, su dirección en "
+            "el dominio y el usuario administrador.",
+            "En el detalle de la tienda fije su porcentaje de ganancia o deje vacío para "
+            "usar el porcentaje general del panel de control.",
+            "El administrador de la tienda entra en «Tienda → Mi tienda» y desde «Usuarios "
+            "de mi tienda» crea las cuentas que trabajan con él.",
+            "Cada pedido confirmado y cada factura autorizada quedan en «Control monetario» "
+            "con su monto y la ganancia calculada; también se pueden cargar ingresos, "
+            "egresos y ajustes a mano.",
+            "La reputación de la tienda se arma sola con las reseñas aprobadas de sus "
+            "productos: en la vitrina se ve con estrellas, nivel y puntaje, y en el panel "
+            "de la tienda con el desglose por estrellas.",
+        ),
+    },
+    {
         "clave": "ajustes",
         "titulo": "Ajustes de la aplicación",
         "capturas": (),
@@ -365,6 +389,25 @@ def secciones() -> list[dict[str, Any]]:
 #: Qué hace cada opción del menú, en una línea. Las que no estén aquí salen igual en
 #: el mapa —con su nombre y su dirección— para que ninguna quede sin documentar.
 QUE_HACE: dict[str, str] = {
+    "control_monetario": (
+        "El panel del dueño de la plataforma: todos los movimientos, las ventas y la "
+        "ganancia por tienda, con el porcentaje general editable."
+    ),
+    "tiendas": (
+        "Las tiendas de la plataforma, su dirección en el dominio, su administrador y "
+        "su porcentaje de ganancia."
+    ),
+    "mi_tienda": (
+        "El resumen de la propia tienda: ventas, ganancia, reputación y accesos a sus "
+        "usuarios y movimientos."
+    ),
+    "usuarios_tienda": (
+        "Los usuarios de la tienda. Su administrador crea cuentas nuevas, cambia claves "
+        "y asigna el rol dentro de la tienda."
+    ),
+    "movimientos_tienda": (
+        "La consulta de los movimientos monetarios y la ganancia de la propia tienda."
+    ),
     "tablero": "Lo facturado en los últimos días, lo que pide atención y los avisos del turno.",
     "facturar": "La hoja de la factura: cliente, líneas del catálogo, IVA y totales.",
     "facturas": "Las facturas emitidas, con filtros por fecha, cliente y estado ante el SRI.",

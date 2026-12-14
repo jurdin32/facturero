@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block titulo %}{{ titulo_seccion }}{% endblock %}
+{% block contenido %}
+<div class="titulo-fila">
+  <div>
+    <p class="migas"><a href="{% url 'multitienda:usuarios_tienda' %}">Usuarios de {{ tienda.nombre }}</a> · {{ titulo_seccion }}</p>
+    <h1 class="titulo">{{ titulo_seccion }}</h1>
+    <p class="subtitulo">El usuario quedará vinculado solo a {{ tienda.nombre }}.</p>
+  </div>
+  <div class="titulo-acciones"><a class="button small" href="{% url 'multitienda:usuarios_tienda' %}"><span class="mif-arrow-left"></span> Volver</a></div>
+</div>
+<form method="post" class="bloque">
+  {% csrf_token %}
+  {% include "multitienda/_formulario.html" %}
+  <div class="acciones-fila acciones-separadas">
+    <button type="submit" class="button primary"><span class="mif-checkmark"></span> Guardar usuario</button>
+  </div>
+</form>
+{% endblock %}

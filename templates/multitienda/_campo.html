@@ -1,0 +1,7 @@
+{% comment %}Un campo de formulario con su etiqueta, ayuda y error.{% endcomment %}
+<div class="campo-caja{% if campo.errors %} campo-error{% endif %}">
+  <label class="etiqueta" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+  {{ campo }}
+  {% if campo.help_text %}<p class="ayuda">{{ campo.help_text }}</p>{% endif %}
+  {% for error in campo.errors %}<p class="error-campo">{{ error }}</p>{% endfor %}
+</div>

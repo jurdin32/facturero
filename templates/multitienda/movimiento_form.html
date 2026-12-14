@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block titulo %}Nuevo movimiento{% endblock %}
+{% block contenido %}
+<div class="titulo-fila">
+  <div>
+    <p class="migas"><a href="{% url 'multitienda:control' %}">Control monetario</a> · Nuevo movimiento</p>
+    <h1 class="titulo">Nuevo movimiento monetario</h1>
+    <p class="subtitulo">Registre un ingreso, egreso o ajuste manual para una tienda.</p>
+  </div>
+  <div class="titulo-acciones">
+    <a class="button small" href="{% url 'multitienda:control' %}"><span class="mif-arrow-left"></span> Volver</a>
+  </div>
+</div>
+<form method="post" class="bloque">
+  {% csrf_token %}
+  {% include "multitienda/_formulario.html" %}
+  <div class="acciones-fila acciones-separadas">
+    <button type="submit" class="button primary"><span class="mif-checkmark"></span> Guardar movimiento</button>
+  </div>
+</form>
+{% endblock %}

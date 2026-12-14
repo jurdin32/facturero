@@ -33,11 +33,12 @@ urlpatterns += [
 ]
 
 urlpatterns += [
-    # La tienda en línea, pública, en la raíz del dominio.
-    path("", include("tienda.urls")),
-
-    # La aplicación, detrás de /wadmin/.
+    # La aplicación, detrás de /wadmin/, va antes que la vitrina: si no, una tienda
+    # cuyo slug fuera «wadmin» o cualquier prefijo de la app la taparía.
     path("wadmin/", include("facturero.urls_privado")),
+
+    # La tienda en línea, pública, en la raíz del dominio (y en /<slug>/ para cada tienda).
+    path("", include("tienda.urls")),
 ]
 
 # En desarrollo el servidor también sirve lo que se sube —el logo del emisor, las

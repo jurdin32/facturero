@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Dict, List, Optional
 
+from django.db.models import Q
 from django.http import HttpRequest
 from factec.modelos import cuantizar
 
@@ -54,12 +55,19 @@ class Carrito:
     guarda en el acto: no hay que acordarse de llamar a nada.
     """
 
-    def __init__(self, request: HttpRequest) -> None:
+    def __init__(self, request: HttpRequest, tienda: Optional[object] = None) -> None:
         self._sesion = request.session
+        self.tienda = tienda if tienda is not None else getattr(request, "tienda_actual", None)
+        prefijo = bool(getattr(request, "prefijo_tienda", False))
+        self._clave = (
+            f"{CLAVE_DE_LA_SESION}_{self.tienda.slug}"
+            if prefijo and self.tienda is not None
+            else CLAVE_DE_LA_SESION
+        )
         self._cantidades = self._leer()
 
     def _leer(self) -> Dict[int, Decimal]:
-        guardado = self._sesion.get(CLAVE_DE_LA_SESION) or {}
+        guardado = self._sesion.get(self._clave) or {}
         cantidades: Dict[int, Decimal] = {}
         for clave, valor in guardado.items():
             try:
@@ -72,7 +80,7 @@ class Carrito:
 
     def _guardar(self) -> None:
         # La cantidad se guarda sin ceros de más: «3» y no «3.000».
-        self._sesion[CLAVE_DE_LA_SESION] = {
+        self._sesion[self._clave] = {
             str(producto): format(cantidad.normalize(), "f")
             for producto, cantidad in self._cantidades.items()
         }
@@ -105,6 +113,13 @@ class Carrito:
             .filter(pk__in=self._cantidades)
             .prefetch_related("imagenes")
         )
+        if self.tienda is not None:
+            if getattr(self.tienda, "es_principal", False):
+                productos = productos.filter(
+                    Q(tienda=self.tienda) | Q(tienda__isnull=True)
+                )
+            else:
+                productos = productos.filter(tienda=self.tienda)
         disponibles = {producto.pk: producto for producto in productos}
         lineas: List[LineaDelCarrito] = []
         cambiado = False

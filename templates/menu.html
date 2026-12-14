@@ -263,7 +263,7 @@ se creen desde la aplicación, con dirección, salen solos.{% endcomment %}
             </li>
           {% endfor %}
           <li style="order: 9997">
-            <a href="{% url 'tienda:portada' %}" target="_blank" rel="noopener">
+            <a href="{% if tienda_usuario %}{{ tienda_usuario.url_publica }}{% else %}{% url 'tienda:portada' %}{% endif %}" target="_blank" rel="noopener">
               <span class="mif-external icon"></span>
               <span class="caption">Ver la tienda</span>
             </a>

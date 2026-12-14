@@ -68,6 +68,31 @@ __all__ = [
 # --------------------------------------------------------------------- el marco
 
 
+def _tienda_del_usuario(request: HttpRequest) -> Optional[Any]:
+    """La tienda del usuario si es un usuario de tienda; ``None`` para el control total."""
+    try:
+        from multitienda.servicios import puede_controlar, tienda_de_usuario
+
+        if puede_controlar(request.user):
+            return None
+        return tienda_de_usuario(request.user)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _facturas_de_la_tienda(request: HttpRequest, consulta: Any) -> Any:
+    """Deja solo las facturas de la tienda del usuario cuando pertenece a una."""
+    tienda = _tienda_del_usuario(request)
+    if tienda is None:
+        return consulta
+    from .models import RegistroComprobante
+
+    ids = RegistroComprobante.objects.filter(
+        tipo=RegistroComprobante.Tipo.FACTURA, tienda=tienda
+    ).values("objeto_id")
+    return consulta.filter(pk__in=ids)
+
+
 # ------------------------------------------------------------------ el tablero
 
 
@@ -92,7 +117,8 @@ def tablero(request: HttpRequest) -> HttpResponse:
     if dias not in consultas.PERIODOS:
         dias = 14
 
-    ventas = consultas.ventas_por_dia(hoy, dias)
+    tienda = _tienda_del_usuario(request)
+    ventas = consultas.ventas_por_dia(hoy, dias, tienda=tienda)
 
     orden = request.GET.get("orden") or consultas.ORDEN_POR_OMISION
     if orden not in {clave for clave, _ in consultas.ORDENES}:
@@ -101,11 +127,11 @@ def tablero(request: HttpRequest) -> HttpResponse:
     contexto = {
         **marco(request),
         "hoy": hoy,
-        "contadores": consultas.contadores(hoy),
+        "contadores": consultas.contadores(hoy, tienda=tienda),
         "ventas": ventas,
         "periodos": consultas.PERIODOS,
         "dias": dias,
-        "movidos": consultas.mas_movidos(hoy, dias, orden),
+        "movidos": consultas.mas_movidos(hoy, dias, orden, tienda=tienda),
         "orden": orden,
         "ordenes": consultas.ORDENES,
         "bajo_minimo": consultas.bajo_minimo(),
@@ -121,9 +147,11 @@ def tablero(request: HttpRequest) -> HttpResponse:
 @requiere_lectura("facturas")
 def facturas(request: HttpRequest) -> HttpResponse:
     """Las facturas, lo más nuevas primero, con filtros de trabajo."""
-    lista = (
-        Factura.objects.select_related("receptor", "comprobante")
-        .order_by("-fecha_emision", "-pk")
+    lista = _facturas_de_la_tienda(
+        request,
+        Factura.objects.select_related("receptor", "comprobante").order_by(
+            "-fecha_emision", "-pk"
+        ),
     )
 
     estado = request.GET.get("estado") or ""
@@ -175,7 +203,11 @@ def facturas(request: HttpRequest) -> HttpResponse:
 @requiere_lectura("facturar")
 def facturar(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
     """El formulario de facturación: se parece al documento que va a salir."""
-    factura = get_object_or_404(Factura, pk=pk) if pk else Factura(fecha_emision=hoy_en_ecuador())
+    factura = (
+        get_object_or_404(_facturas_de_la_tienda(request, Factura.objects.all()), pk=pk)
+        if pk
+        else Factura(fecha_emision=hoy_en_ecuador())
+    )
     if pk and factura.autorizado:
         messages.info(
             request,
@@ -325,6 +357,14 @@ def _emitir(request: HttpRequest, factura: Factura) -> HttpResponse:
             logging.getLogger(__name__).exception(
                 "No se pudo registrar el cobro en efectivo de la factura %s", factura.pk
             )
+        try:
+            from multitienda.servicios import registrar_venta_de_factura
+
+            registrar_venta_de_factura(factura, request.user)
+        except Exception:  # noqa: BLE001 - el control monetario no tumba la emisión
+            logging.getLogger(__name__).exception(
+                "No se pudo registrar el movimiento monetario de la factura %s", factura.pk
+            )
     elif registro.mensajes:
         for aviso in registro.mensajes:
             messages.warning(request, aviso.get("mensaje") or str(aviso))
@@ -345,7 +385,10 @@ def _emitir(request: HttpRequest, factura: Factura) -> HttpResponse:
 def factura(request: HttpRequest, pk: int) -> HttpResponse:
     """La factura y lo que respondió el SRI, con las acciones sobre el comprobante."""
     factura = get_object_or_404(
-        Factura.objects.select_related("receptor", "comprobante"), pk=pk
+        _facturas_de_la_tienda(
+            request, Factura.objects.select_related("receptor", "comprobante")
+        ),
+        pk=pk,
     )
     registro = factura.comprobante if factura.comprobante_id else None
 
@@ -376,7 +419,10 @@ def ride(request: HttpRequest, pk: int) -> HttpResponse:
     ``?formato=t80``.
     """
     factura = get_object_or_404(
-        Factura.objects.select_related("receptor", "comprobante"), pk=pk
+        _facturas_de_la_tienda(
+            request, Factura.objects.select_related("receptor", "comprobante")
+        ),
+        pk=pk,
     )
     registro = factura.comprobante if factura.comprobante_id else None
 
@@ -416,7 +462,7 @@ def ride(request: HttpRequest, pk: int) -> HttpResponse:
 @requiere_lectura("facturas")
 def accion(request: HttpRequest, pk: int, que: str) -> HttpResponse:
     """Reintentar el envío, consultar al SRI o rehacer la fecha del comprobante."""
-    factura = get_object_or_404(Factura, pk=pk)
+    factura = get_object_or_404(_facturas_de_la_tienda(request, Factura.objects.all()), pk=pk)
     registro = factura.comprobante if factura.comprobante_id else None
     if registro is None:
         messages.error(request, "Esta factura todavía no se ha emitido.")
@@ -456,7 +502,7 @@ def xml(request: HttpRequest, pk: int, cual: str = "autorizado") -> HttpResponse
     aunque los archivos no se conserven. Con ``?descargar=1`` baja como archivo; sin
     él, se abre en el navegador.
     """
-    factura = get_object_or_404(Factura, pk=pk)
+    factura = get_object_or_404(_facturas_de_la_tienda(request, Factura.objects.all()), pk=pk)
     registro = factura.comprobante if factura.comprobante_id else None
     documento = DOCUMENTOS_POR_CLAVE.get(cual)
     contenido = ""

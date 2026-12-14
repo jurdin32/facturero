@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load tiendas %}
 {% block titulo %}Preguntas de la tienda{% endblock %}
 
 {% block contenido %}
@@ -38,7 +39,7 @@
     <section class="bloque">
       <div class="titulo-fila">
         <div>
-          <a class="listado-titulo" href="{% url 'tienda:producto' pregunta.producto.slug %}">
+          <a class="listado-titulo" href="{% url_tienda 'producto' pregunta.producto.slug %}">
             {{ pregunta.producto.nombre }}
           </a>
           <span class="listado-meta">

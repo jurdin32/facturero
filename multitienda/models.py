@@ -1,0 +1,315 @@
+"""Tiendas, sus miembros y los movimientos monetarios de la plataforma.
+
+Cada tienda es un espacio propio dentro de la instalación: tiene su dirección en el
+dominio (``dominio.com/compuventas``), su administrador y su porcentaje de ganancia.
+Sobre todas ellas, el dueño de la plataforma ve el control de todos los movimientos
+monetarios y la ganancia que deja cada venta concretada.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from typing import Optional
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
+from django.db import models
+from django.db.models import Q
+from django.utils import timezone
+from django.utils.text import slugify
+
+__all__ = ["Tienda", "MiembroTienda", "MovimientoMonetario", "SLUGS_RESERVADOS"]
+
+#: Primeros segmentos que no pueden ser el de una tienda: son de la aplicación, de
+#: los estáticos o de la administración.
+SLUGS_RESERVADOS = {
+    "wadmin",
+    "admin",
+    "static",
+    "media",
+    "entrar",
+    "salir",
+    "bloquear",
+    "bloqueado",
+    "desbloquear",
+    "tienda",
+    "tiendas",
+    "t",
+    "favicon.ico",
+    "robots.txt",
+    "sitemap.xml",
+}
+
+COLOR_VALIDO = RegexValidator(
+    r"^#[0-9a-fA-F]{6}$",
+    "Escriba un color en formato hexadecimal, por ejemplo #1570ef.",
+)
+
+
+class Tienda(models.Model):
+    """Un negocio con su propia vitrina, su administrador y su porcentaje de ganancia."""
+
+    nombre = models.CharField("nombre", max_length=120)
+    slug = models.SlugField(
+        "dirección en el dominio",
+        max_length=60,
+        unique=True,
+        help_text="Lo que va después del dominio: dominio.com/mi-tienda.",
+    )
+    descripcion = models.CharField("descripción", max_length=300, blank=True)
+    administrador = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="usuario administrador",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="tiendas_administradas",
+        help_text="Quien puede crear y administrar los usuarios de esta tienda.",
+    )
+    porcentaje_ganancia = models.DecimalField(
+        "porcentaje de ganancia",
+        max_digits=5,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
+        help_text=(
+            "Si se deja vacío se usa el porcentaje general de la plataforma. Se guarda "
+            "en cada venta el porcentaje que estaba vigente al concretarse."
+        ),
+    )
+    color_primario = models.CharField(
+        "color de la tienda",
+        max_length=7,
+        default="#1570ef",
+        validators=[COLOR_VALIDO],
+        help_text="Color de acento de la vitrina pública.",
+    )
+    activa = models.BooleanField(
+        "activa",
+        default=True,
+        help_text="Una tienda inactiva no se publica en el dominio.",
+    )
+    creada = models.DateTimeField("creada", auto_now_add=True)
+    actualizada = models.DateTimeField("actualizada", auto_now=True)
+
+    class Meta:
+        verbose_name = "tienda"
+        verbose_name_plural = "tiendas"
+        ordering = ["nombre", "pk"]
+
+    def __str__(self) -> str:
+        return self.nombre
+
+    def clean(self) -> None:
+        super().clean()
+        self.slug = (self.slug or slugify(self.nombre)).strip().lower()
+        if self.slug in SLUGS_RESERVADOS:
+            raise ValidationError(
+                {"slug": "Esa dirección está reservada por la aplicación. Elija otra."}
+            )
+        if self.administrador_id:
+            repetida = Tienda.objects.filter(
+                administrador_id=self.administrador_id
+            ).exclude(pk=self.pk)
+            if repetida.exists():
+                raise ValidationError(
+                    {
+                        "administrador": (
+                            "Esa persona ya administra otra tienda. Cada tienda debe tener "
+                            "su propio administrador."
+                        )
+                    }
+                )
+
+    @property
+    def es_principal(self) -> bool:
+        """La tienda que se enseña en la raíz del dominio."""
+        return self.pk is not None and self.pk == Tienda.principal_id()
+
+    @classmethod
+    def principal_id(cls) -> Optional[int]:
+        tienda = (
+            cls.objects.filter(activa=True).order_by("pk").only("pk").first()
+        )
+        return tienda.pk if tienda is not None else None
+
+    @classmethod
+    def principal(cls) -> Optional["Tienda"]:
+        return cls.objects.filter(activa=True).order_by("pk").first()
+
+    @property
+    def url_publica(self) -> str:
+        return f"/{self.slug}/"
+
+    @property
+    def porcentaje_aplicado(self) -> Decimal:
+        from .servicios import porcentaje_de
+
+        return porcentaje_de(self)
+
+    @property
+    def visitar(self) -> str:
+        from django.urls import reverse
+
+        return reverse("tienda:portada_tienda", args=[self.slug])
+
+    @property
+    def reputacion(self) -> dict:
+        """La reputación calculada a partir de las reseñas aprobadas de sus productos."""
+        from .servicios import reputacion_de_tienda
+
+        return reputacion_de_tienda(self)
+
+
+class MiembroTienda(models.Model):
+    """Una persona que trabaja en una tienda, con el papel que cumple en ella."""
+
+    class Rol(models.TextChoices):
+        ADMINISTRADOR = "administrador", "Administrador"
+        VENDEDOR = "vendedor", "Vendedor"
+        CAJERO = "cajero", "Cajero"
+        CONTADOR = "contador", "Contador"
+        LECTURA = "lectura", "Solo lectura"
+
+    tienda = models.ForeignKey(
+        Tienda, verbose_name="tienda", on_delete=models.CASCADE, related_name="miembros"
+    )
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="usuario",
+        on_delete=models.CASCADE,
+        related_name="tiendas",
+    )
+    rol = models.CharField(
+        "rol en la tienda", max_length=20, choices=Rol.choices, default=Rol.VENDEDOR
+    )
+    activo = models.BooleanField("activo", default=True)
+    creado = models.DateTimeField("creado", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "miembro de la tienda"
+        verbose_name_plural = "miembros de la tienda"
+        ordering = ["tienda", "usuario__username"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tienda", "usuario"], name="multitienda_miembro_unico"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.usuario} · {self.tienda} ({self.get_rol_display()})"
+
+    @property
+    def es_administrador(self) -> bool:
+        return self.rol == self.Rol.ADMINISTRADOR
+
+
+def hoy_en_ecuador_default():
+    try:
+        from factec.sri.fechas import hoy_en_ecuador
+
+        return hoy_en_ecuador()
+    except Exception:  # noqa: BLE001
+        return timezone.localdate()
+
+
+class MovimientoMonetario(models.Model):
+    """Un movimiento de dinero de una tienda, con la ganancia que deja si es venta."""
+
+    class Tipo(models.TextChoices):
+        VENTA = "venta", "Venta"
+        NOTA_CREDITO = "nota_credito", "Nota de crédito / devolución"
+        INGRESO = "ingreso", "Ingreso"
+        EGRESO = "egreso", "Egreso"
+        AJUSTE = "ajuste", "Ajuste"
+
+    class Estado(models.TextChoices):
+        CONFIRMADO = "confirmado", "Confirmado"
+        ANULADO = "anulado", "Anulado"
+
+    tienda = models.ForeignKey(
+        Tienda, verbose_name="tienda", on_delete=models.PROTECT, related_name="movimientos"
+    )
+    tipo = models.CharField("tipo", max_length=15, choices=Tipo.choices, db_index=True)
+    monto = models.DecimalField("monto", max_digits=14, decimal_places=2, default=0)
+    porcentaje_ganancia = models.DecimalField(
+        "porcentaje de ganancia aplicado",
+        max_digits=5,
+        decimal_places=2,
+        default=0,
+        help_text="El porcentaje que estaba vigente cuando se registró el movimiento.",
+    )
+    ganancia = models.DecimalField(
+        "ganancia",
+        max_digits=14,
+        decimal_places=2,
+        default=0,
+        help_text="Lo que le corresponde al dueño de la plataforma por este movimiento.",
+    )
+    descripcion = models.CharField("descripción", max_length=255, blank=True)
+    fecha = models.DateField("fecha", default=hoy_en_ecuador_default, db_index=True)
+    referencia_tipo = models.CharField("tipo de referencia", max_length=20, blank=True)
+    referencia_id = models.PositiveBigIntegerField("id de la referencia", null=True, blank=True)
+    numero_referencia = models.CharField("número de referencia", max_length=60, blank=True)
+    estado = models.CharField(
+        "estado", max_length=12, choices=Estado.choices, default=Estado.CONFIRMADO
+    )
+    creado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="registrado por",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="movimientos_monetarios",
+    )
+    creado = models.DateTimeField("creado", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "movimiento monetario"
+        verbose_name_plural = "movimientos monetarios"
+        ordering = ["-fecha", "-creado", "-pk"]
+        indexes = [
+            models.Index(fields=["tienda", "-fecha"], name="multitienda_mov_fecha"),
+            models.Index(fields=["tipo", "-fecha"], name="multitienda_mov_tipo"),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tienda", "tipo", "referencia_tipo", "referencia_id"],
+                condition=Q(referencia_id__isnull=False),
+                name="multitienda_mov_referencia_unica",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_tipo_display()} · {self.tienda} · {self.monto}"
+
+    @property
+    def es_venta(self) -> bool:
+        return self.tipo in (self.Tipo.VENTA, self.Tipo.NOTA_CREDITO, self.Tipo.INGRESO)
+
+    @property
+    def signo_monto(self) -> Decimal:
+        if self.tipo in (self.Tipo.NOTA_CREDITO, self.Tipo.EGRESO):
+            return -self.monto
+        return self.monto
+
+    @property
+    def signo_ganancia(self) -> Decimal:
+        if self.tipo in (self.Tipo.NOTA_CREDITO, self.Tipo.EGRESO):
+            return -self.ganancia
+        return self.ganancia
+
+    def save(self, *args: object, **kwargs: object) -> None:
+        if self.tipo in (self.Tipo.VENTA, self.Tipo.INGRESO):
+            self.ganancia = _redondear(self.monto * self.porcentaje_ganancia / Decimal("100"))
+        elif self.tipo == self.Tipo.NOTA_CREDITO:
+            self.ganancia = -_redondear(self.monto * self.porcentaje_ganancia / Decimal("100"))
+        elif self.ganancia is None:
+            self.ganancia = Decimal("0")
+        super().save(*args, **kwargs)
+
+
+def _redondear(valor: Decimal) -> Decimal:
+    return valor.quantize(Decimal("0.01"))

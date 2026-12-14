@@ -13,7 +13,7 @@
       {{ cuantos_bienes }} bien{{ cuantos_bienes|pluralize:"es" }} ·
       {{ cuantos_servicios }} servicio{{ cuantos_servicios|pluralize:"s" }} ·
       <a class="enlace" href="{% url 'inventario:inventario' %}">ver el inventario</a> ·
-      <a class="enlace" href="{% url 'tienda:portada' %}" target="_blank" rel="noopener">ver la tienda en línea</a>
+      <a class="enlace" href="{% if tienda_usuario %}{{ tienda_usuario.url_publica }}{% else %}{% url 'tienda:portada' %}{% endif %}" target="_blank" rel="noopener">ver la tienda en línea</a>
     </p>
   </div>
   {% if puede_añadir %}<a class="button primary" href="{% url 'catalogos:producto_nuevo' %}"><span class="mif-plus"></span> Añadir</a>{% endif %}

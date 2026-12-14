@@ -65,6 +65,8 @@ INSTALLED_APPS = [
     'seguridad',
     # Los reportes y las estadísticas, con sus salidas en PDF y Excel, y el manual.
     'reportes',
+    # Tiendas múltiples, sus administradores y el control monetario de la plataforma.
+    'multitienda',
     # Roles y permisos de lectura/escritura por opción. Es un paquete externo, como
     # factec (pip install -e ../personalize_options), y trae sus propias migraciones:
     # basta con ponerlo aquí y migrar.
@@ -103,6 +105,10 @@ TEMPLATES = [
                 'facturero.estaticos.sello_estatico',
                 # El carrito de la tienda, para el contador de su cabecera.
                 'tienda.contexto.carrito_en_la_cabecera',
+                # La apariencia parametrizada de la interfaz (colores, densidad, ancho).
+                'facturero.contexto.apariencia',
+                # La tienda del usuario y si controla la plataforma.
+                'multitienda.contexto.contexto_de_tiendas',
             ],
         },
     },

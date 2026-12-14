@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titulo %}Usuarios de {{ tienda.nombre }}{% endblock %}
+{% block contenido %}
+<div class="titulo-fila">
+  <div>
+    <p class="migas"><a href="{% url 'multitienda:mi_tienda' %}">Mi tienda</a> · Usuarios</p>
+    <h1 class="titulo">Usuarios de {{ tienda.nombre }}</h1>
+    <p class="subtitulo">{{ miembros|length }} usuario{{ miembros|length|pluralize }} en esta tienda</p>
+  </div>
+  <div class="titulo-acciones">
+    <a class="button primary small" href="{% url 'multitienda:usuario_tienda_nuevo' %}"><span class="mif-plus"></span> Nuevo usuario</a>
+  </div>
+</div>
+<div class="bloque">
+  {% if miembros %}
+    <div class="desliza"><table class="table small libro">
+      <thead><tr><th>Usuario</th><th>Nombre</th><th>Correo</th><th>Rol en la tienda</th><th>Permisos</th><th>Estado</th><th></th></tr></thead>
+      <tbody>{% for m in miembros %}
+        <tr>
+          <td><span class="listado-titulo">{{ m.usuario.username }}</span></td>
+          <td>{{ m.usuario.get_full_name|default:"—" }}</td>
+          <td class="cifra">{{ m.usuario.email|default:"—" }}</td>
+          <td><span class="chip small soft"><span class="label">{{ m.get_rol_display }}</span></span></td>
+          <td>{% for rol in m.usuario.roles.all %}<span class="chip small primary soft"><span class="label">{{ rol.nombre }}</span></span> {% empty %}<span class="ayuda">Sin rol</span>{% endfor %}</td>
+          <td>{% if m.usuario.is_active %}<span class="chip small success soft"><span class="label">activo</span></span>{% else %}<span class="chip small warning soft"><span class="label">inactivo</span></span>{% endif %}</td>
+          <td class="col-acciones"><a class="button small square outline primary" href="{% url 'multitienda:usuario_tienda_editar' m.usuario.pk %}" title="Editar"><span class="mif-pencil"></span></a></td>
+        </tr>
+      {% endfor %}</tbody>
+    </table></div>
+  {% else %}
+    <div class="vacio"><p>Esta tienda todavía no tiene usuarios.</p><p class="tenue">Cree el primero; quedará vinculado a esta tienda.</p></div>
+  {% endif %}
+</div>
+{% endblock %}

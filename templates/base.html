@@ -7,10 +7,19 @@
   <link rel="stylesheet" href="{% static 'css/metro/metro.css' %}?v={{ sello_estatico }}">
   <link rel="stylesheet" href="{% static 'icons/core/style.css' %}?v={{ sello_estatico }}">
   <link rel="stylesheet" href="{% static 'css/interfaz.css' %}?v={{ sello_estatico }}">
+  <style>
+    :root {
+      --marca: {{ apariencia.color_marca }};
+      --lateral-fondo: {{ apariencia.color_lateral }};
+      --radio-s: {{ apariencia.radio }}px;
+      --radio-m: {{ apariencia.radio }}px;
+      --ancho: min({{ apariencia.ancho }}px, 94vw);
+    }
+  </style>
   {% imagen_marca "icono" "logo" as favicon %}
   {% if favicon %}<link rel="icon" href="{{ favicon }}">{% endif %}
 </head>
-<body>
+<body class="densidad-{{ apariencia.densidad }}">
 
 <div class="marco">
 
@@ -18,9 +27,9 @@
     {% imagen_marca "logo-ancho-blanco" "logo-ancho" "marca" as imagen %}
     <div class="rail-cabecera">
       {% if imagen %}
-        <img class="rail-logo" src="{{ imagen }}" alt="Facturación electrónica">
+        <img class="rail-logo" src="{{ imagen }}" alt="{{ apariencia.nombre }}">
       {% else %}
-        <strong>Facturación electrónica</strong>
+        <strong>{{ apariencia.nombre }}</strong>
       {% endif %}
       <span>{% if emisor %}{{ emisor.ruc }}{% else %}SRI · Ecuador{% endif %}</span>
     </div>
@@ -45,6 +54,18 @@
       </div>
   
       <div class="cabecera-lado">
+        {% if tienda_usuario %}
+          <a class="store-chip" href="{% if es_admin_tienda %}{% url 'multitienda:mi_tienda' %}{% else %}{{ tienda_usuario.url_publica }}{% endif %}">
+            <span class="mif-shop" aria-hidden="true"></span>
+            <span class="store-chip-nombre">{{ tienda_usuario.nombre }}</span>
+          </a>
+        {% endif %}
+        {% if puede_controlar %}
+          <a class="store-chip store-chip-control" href="{% url 'multitienda:control' %}">
+            <span class="mif-charts" aria-hidden="true"></span>
+            <span class="store-chip-nombre">Control</span>
+          </a>
+        {% endif %}
         <span class="ambiente {% if es_produccion %}ambiente-produccion{% endif %}">
           {% if es_produccion %}Producción{% else %}Pruebas{% endif %}
         </span>
@@ -112,9 +133,9 @@
   {% imagen_marca "logo-ancho-blanco" "logo-ancho" "marca" as imagen %}
   <div class="rail-cabecera">
     {% if imagen %}
-      <img class="rail-logo" src="{{ imagen }}" alt="Facturación electrónica">
+      <img class="rail-logo" src="{{ imagen }}" alt="{{ apariencia.nombre }}">
     {% else %}
-      <strong>Facturación electrónica</strong>
+      <strong>{{ apariencia.nombre }}</strong>
     {% endif %}
     <span>{% if emisor %}{{ emisor.ruc }}{% else %}SRI · Ecuador{% endif %}</span>
   </div>

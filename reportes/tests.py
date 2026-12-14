@@ -331,3 +331,63 @@ class PruebasDeLosPapeles(TestCase):
         self.assertIn("Empresa de prueba", html)
         self.assertIn("RUC 1799999999001", html)
         self.assertIn("Cuenta", html)
+
+
+class PruebasDeLaExperienciaDeReportes(TestCase):
+    """Búsqueda, atajos, relacionados y parámetros de la interfaz de reportes."""
+
+    def setUp(self) -> None:
+        from personalize_options import ajustes
+
+        self.ajustes = ajustes
+        self.jefe = User.objects.create_superuser(
+            "quien-reporta-ui", "jefe@ejemplo.ec", "clave-de-pruebas"
+        )
+        self.client.force_login(self.jefe)
+
+    def test_el_indice_busca_por_nombre_o_descripcion(self) -> None:
+        pagina = self.client.get("/wadmin/reportes/?q=inventario&periodo=mes").content.decode()
+        self.assertIn("Existencias en bodega", pagina)
+        self.assertIn("Movimientos de inventario", pagina)
+        self.assertNotIn("Libro de ventas", pagina)
+
+    def test_el_indice_agrupa_y_cuenta_los_reportes(self) -> None:
+        pagina = self.client.get("/wadmin/reportes/").content.decode()
+        self.assertIn("reportes-hero", pagina)
+        self.assertIn("reporte-nav-chip", pagina)
+        self.assertIn("reporte-tarjeta-icono", pagina)
+
+    def test_el_reporte_ensena_atajos_y_relacionados(self) -> None:
+        pagina = self.client.get("/wadmin/reportes/ventas/?periodo=mes").content.decode()
+        self.assertIn("reporte-atajos", pagina)
+        self.assertIn("Otros reportes de Ventas y facturación", pagina)
+        self.assertIn("periodo=hoy", pagina)
+
+    def test_el_periodo_por_omision_se_parametriza(self) -> None:
+        anterior = self.ajustes.texto("reportes_periodo_por_omision", "mes")
+        try:
+            self.ajustes.poner("reportes_periodo_por_omision", "trimestre")
+            filtro = resolver({})
+            self.assertEqual(filtro.clave, "trimestre")
+        finally:
+            self.ajustes.poner("reportes_periodo_por_omision", anterior)
+
+    def test_se_puede_esconder_el_resumen_y_el_grafico(self) -> None:
+        self.ajustes.poner("reportes_mostrar_resumen", "no")
+        self.ajustes.poner("reportes_mostrar_grafico", "no")
+        try:
+            pagina = self.client.get("/wadmin/reportes/ventas_por_dia/?periodo=mes").content.decode()
+            self.assertNotIn("reporte-metricas", pagina)
+            self.assertNotIn("Cómo se movió el período", pagina)
+        finally:
+            self.ajustes.poner("reportes_mostrar_resumen", "si")
+            self.ajustes.poner("reportes_mostrar_grafico", "si")
+
+    def test_la_apariencia_se_aplica_como_variables_css(self) -> None:
+        anterior = self.ajustes.texto("interfaz_color_marca", "#1570ef")
+        try:
+            self.ajustes.poner("interfaz_color_marca", "#ff5500")
+            pagina = self.client.get("/wadmin/reportes/").content.decode()
+            self.assertIn("--marca: #ff5500", pagina)
+        finally:
+            self.ajustes.poner("interfaz_color_marca", anterior)

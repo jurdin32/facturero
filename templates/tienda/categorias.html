@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load tiendas %}
 {% load personalize_options %}
 {% block titulo %}Categorías de la tienda{% endblock %}
 
@@ -62,7 +63,7 @@
               <a class="button small square outline primary" href="{% url 'gestion_tienda:categoria_editar' c.pk %}"
                  title="Editar {{ c.nombre }}" aria-label="Editar"><span class="mif-pencil"></span></a>
             {% endif %}
-            <a class="button small square outline dark" href="{% url 'tienda:categoria' c.slug %}"
+            <a class="button small square outline dark" href="{% url_tienda 'categoria' c.slug %}"
                target="_blank" rel="noopener" title="Verla en la tienda" aria-label="Verla en la tienda">
               <span class="mif-eye"></span>
             </a>

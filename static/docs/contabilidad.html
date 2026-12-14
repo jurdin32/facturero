@@ -1,0 +1,2120 @@
+<!DOCTYPE html>
+<html lang="es-ec">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La contabilidad, explicada · Facturero</title>
+<meta name="description" content="Cómo funciona cada parte de la contabilidad en Facturero: plan de cuentas, asientos, períodos, libros, estados financieros, cierre y anexos del SRI.">
+<style>
+@font-face{
+  font-family:"Manrope";
+  src:url("../fonts/manrope-latin.woff2") format("woff2");
+  font-weight:200 800;font-style:normal;font-display:swap;
+}
+
+:root{
+  --tinta:#101828;
+  --tinta-2:#475467;
+  --tinta-3:#667085;
+  --tinta-4:#98a2b3;
+  --linea:#eaecf0;
+  --linea-2:#d0d5dd;
+  --fondo:#f9fafb;
+  --hoja:#fff;
+  --marca:#1570ef;
+  --marca-osc:#175cd3;
+  --marca-tinte:#eff8ff;
+  --marca-borde:#b2ddff;
+  --verde:#067647;
+  --verde-tinte:#ecfdf3;
+  --verde-borde:#a6f4c5;
+  --ambar:#b54708;
+  --ambar-tinte:#fffaeb;
+  --ambar-borde:#fedf89;
+  --rojo:#b42318;
+  --rojo-tinte:#fef3f2;
+  --rojo-borde:#fecdca;
+  --radio:12px;
+  --sans:"Manrope",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{
+  margin:0;background:var(--fondo);color:var(--tinta);
+  font-family:var(--sans);font-size:15px;line-height:1.62;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* ---------------------------------------------------------------- portada */
+.portada{
+  background:linear-gradient(160deg,#0e1a2b 0%,#12263f 45%,#173a63 100%);
+  color:#fff;padding:56px 24px 48px;
+}
+.portada-int{
+  max-width:1240px;margin:0 auto;display:grid;gap:28px;
+  grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:end;
+}
+.ceja{
+  display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;
+  letter-spacing:.09em;text-transform:uppercase;color:#a9c7ea;margin:0 0 14px;
+}
+.ceja::before{content:"";width:26px;height:1px;background:#4f83c0;display:block}
+h1{font-size:clamp(28px,4.2vw,44px);line-height:1.12;margin:0 0 16px;letter-spacing:-.02em;font-weight:800}
+.entrada{font-size:17px;color:#c9d8ea;margin:0;max-width:52ch}
+.entrada strong{color:#fff;font-weight:700}
+.portada-datos{display:grid;gap:10px;font-size:13.5px;color:#a9c7ea}
+.portada-datos div{display:flex;gap:10px;align-items:baseline;border-top:1px solid rgba(255,255,255,.14);padding-top:9px}
+.portada-datos b{color:#fff;font-weight:700;min-width:92px;display:inline-block}
+
+/* ------------------------------------------------------------- disposición */
+.disposicion{
+  max-width:1240px;margin:0 auto;padding:32px 24px 72px;
+  display:grid;grid-template-columns:250px minmax(0,1fr);gap:36px;align-items:start;
+}
+.indice{
+  position:sticky;top:24px;background:var(--hoja);border:1px solid var(--linea);
+  border-radius:var(--radio);padding:16px 18px;font-size:13.5px;
+  max-height:calc(100vh - 48px);overflow:auto;
+}
+.indice h2{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--tinta-3);margin:0 0 10px;font-weight:800}
+.indice ol{list-style:none;margin:0;padding:0;display:grid;gap:2px;counter-reset:idx}
+.indice a{
+  display:flex;gap:9px;text-decoration:none;color:var(--tinta-2);
+  padding:5px 7px;border-radius:6px;line-height:1.35;
+}
+.indice a:hover{background:var(--marca-tinte);color:var(--marca-osc)}
+.indice a::before{
+  counter-increment:idx;content:counter(idx);font-size:11px;font-weight:800;
+  color:var(--tinta-4);min-width:14px;text-align:right;padding-top:2px;
+}
+
+/* --------------------------------------------------------------- secciones */
+main{min-width:0;display:grid;gap:26px}
+section{
+  background:var(--hoja);border:1px solid var(--linea);border-radius:var(--radio);
+  padding:28px 30px 30px;scroll-margin-top:20px;min-width:0;
+}
+section > h2{
+  display:flex;gap:12px;align-items:baseline;margin:0 0 6px;
+  font-size:22px;letter-spacing:-.015em;font-weight:800;line-height:1.25;
+}
+section > h2 .n{
+  font-size:12px;font-weight:800;color:var(--marca-osc);background:var(--marca-tinte);
+  border:1px solid var(--marca-borde);border-radius:999px;padding:2px 9px;
+  letter-spacing:.02em;flex:none;transform:translateY(-1px);
+}
+section > h3{font-size:16.5px;margin:26px 0 8px;font-weight:800;letter-spacing:-.01em}
+section > h4{font-size:14.5px;margin:18px 0 6px;font-weight:800}
+p{margin:0 0 12px;color:var(--tinta-2)}
+p.entrada-sec{font-size:16px;color:var(--tinta-2);margin-bottom:18px}
+strong{color:var(--tinta);font-weight:700}
+a{color:var(--marca-osc)}
+ul,ol{margin:0 0 14px;padding-left:22px;color:var(--tinta-2)}
+li{margin:0 0 6px}
+li::marker{color:var(--tinta-4)}
+code{
+  font-family:var(--mono);font-size:.88em;background:#f2f4f7;border:1px solid var(--linea);
+  border-radius:4px;padding:1px 5px;color:#344054;overflow-wrap:anywhere;
+}
+
+/* ------------------------------------------------------------------- avisos */
+.aviso{
+  border:1px solid var(--linea);border-left:3px solid var(--tinta-4);
+  border-radius:8px;padding:13px 16px;margin:16px 0;font-size:14px;color:var(--tinta-2);
+  background:#fcfcfd;
+}
+.aviso b{color:var(--tinta)}
+.aviso--marca{border-left-color:var(--marca);background:var(--marca-tinte);border-color:var(--marca-borde)}
+.aviso--verde{border-left-color:var(--verde);background:var(--verde-tinte);border-color:var(--verde-borde)}
+.aviso--ambar{border-left-color:var(--ambar);background:var(--ambar-tinte);border-color:var(--ambar-borde)}
+.aviso--rojo{border-left-color:var(--rojo);background:var(--rojo-tinte);border-color:var(--rojo-borde)}
+.aviso p:last-child{margin-bottom:0}
+.aviso .titulo{display:block;font-weight:800;color:var(--tinta);margin-bottom:2px}
+
+/* ------------------------------------------------------------------ figuras */
+figure{margin:20px 0 22px}
+.figura{
+  background:#fbfcfe;border:1px solid var(--linea);border-radius:10px;
+  padding:14px 14px 10px;overflow:hidden;min-width:0;
+}
+.figura svg{display:block;width:100%;height:auto;max-width:100%}
+figcaption{
+  font-size:12.5px;color:var(--tinta-3);margin-top:9px;padding:0 2px;line-height:1.5;
+}
+figcaption b{color:var(--tinta-2);font-weight:700}
+.leyenda{
+  display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--tinta-3);
+  padding:10px 2px 2px;border-top:1px solid var(--linea);margin-top:10px;
+}
+.leyenda span{display:inline-flex;align-items:center;gap:6px}
+.punto{width:11px;height:11px;border-radius:3px;display:inline-block;border:1px solid var(--linea-2);background:#fff}
+.punto--marca{background:var(--marca-tinte);border-color:var(--marca-borde)}
+.punto--verde{background:var(--verde-tinte);border-color:var(--verde-borde)}
+.punto--ambar{background:var(--ambar-tinte);border-color:var(--ambar-borde)}
+.punto--rojo{background:var(--rojo-tinte);border-color:var(--rojo-borde)}
+
+/* texto dentro de los SVG */
+svg text{font-family:var(--sans)}
+.caja{fill:#fff;stroke:var(--linea-2);stroke-width:1.5}
+.caja--marca{fill:var(--marca-tinte);stroke:var(--marca-borde)}
+.caja--verde{fill:var(--verde-tinte);stroke:var(--verde-borde)}
+.caja--ambar{fill:var(--ambar-tinte);stroke:var(--ambar-borde)}
+.caja--rojo{fill:var(--rojo-tinte);stroke:var(--rojo-borde)}
+.conector{stroke:#98a2b3;stroke-width:1.5;fill:none}
+.conector--fina{stroke:#c3cad4;stroke-width:1.2;fill:none}
+.conector--punteada{stroke-dasharray:5 4}
+.svg-t{font-size:14px;font-weight:700;fill:var(--tinta)}
+.svg-s{font-size:11.5px;fill:var(--tinta-2)}
+.svg-et{font-size:10.5px;fill:var(--tinta-3)}
+.svg-num{font-size:11px;font-weight:800;fill:#fff}
+
+/* ------------------------------------------------------------------- tablas */
+.tabla-caja{overflow:auto;margin:16px 0 20px;border:1px solid var(--linea);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:520px}
+th,td{text-align:left;padding:9px 13px;border-bottom:1px solid var(--linea);vertical-align:top}
+thead th{
+  background:#f9fafb;font-size:11px;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--tinta-3);font-weight:800;white-space:nowrap;
+}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#fcfcfd}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.cod{font-family:var(--mono);font-size:12.5px;color:var(--tinta-3);white-space:nowrap}
+tfoot td{font-weight:800;background:#f9fafb;border-top:1.5px solid var(--linea-2)}
+.tabla-caja table{min-width:560px}
+
+/* ---------------------------------------------------------------- etiquetas */
+.et{
+  display:inline-block;font-size:11px;font-weight:800;letter-spacing:.03em;
+  padding:1px 8px;border-radius:999px;border:1px solid var(--linea-2);
+  background:#f9fafb;color:var(--tinta-3);white-space:nowrap;
+}
+.et--marca{background:var(--marca-tinte);border-color:var(--marca-borde);color:var(--marca-osc)}
+.et--verde{background:var(--verde-tinte);border-color:var(--verde-borde);color:var(--verde)}
+.et--ambar{background:var(--ambar-tinte);border-color:var(--ambar-borde);color:var(--ambar)}
+.et--rojo{background:var(--rojo-tinte);border-color:var(--rojo-borde);color:var(--rojo)}
+
+/* ---------------------------------------------------------------- asientos */
+/* Una partida: cabecera y dos columnas, debe y haber. */
+.asientos{display:grid;gap:16px;margin:18px 0 22px}
+.asientos--dos{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.asiento{border:1px solid var(--linea-2);border-radius:10px;overflow:hidden;background:#fff}
+.asiento header{
+  display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;
+  background:#f9fafb;border-bottom:1px solid var(--linea);padding:9px 14px;
+}
+.asiento header b{font-size:13px;font-weight:800}
+.asiento header span{font-size:11.5px;color:var(--tinta-3)}
+.asiento .cuerpo{display:grid;grid-template-columns:1fr 1fr}
+.asiento .lado{padding:10px 14px}
+.asiento .lado + .lado{border-left:1px solid var(--linea)}
+.asiento .lado h5{
+  margin:0 0 6px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--tinta-4);font-weight:800;
+}
+.asiento .lado.debe h5{color:var(--marca-osc)}
+.asiento .lado.haber h5{color:var(--verde)}
+.asiento ul{list-style:none;margin:0;padding:0;font-size:12.8px}
+.asiento li{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:3px 0;color:var(--tinta-2)}
+.asiento li .c{font-family:var(--mono);font-size:11.5px;color:var(--tinta-4);margin-right:7px;white-space:nowrap}
+/* En las tarjetas que van de dos en dos, el debe y el haber se apilan: con
+ * media pantalla cada uno, el detalle se parte en columnas ilegibles. */
+.asientos--dos .asiento .cuerpo{grid-template-columns:1fr}
+.asientos--dos .asiento .lado + .lado{border-left:0;border-top:1px solid var(--linea)}
+.asiento li .v{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--tinta)}
+.asiento footer{
+  border-top:1px solid var(--linea);padding:7px 14px;font-size:11.5px;
+  color:var(--tinta-3);display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;
+}
+.asiento footer .ok{color:var(--verde);font-weight:700}
+
+/* --------------------------------------------------------------- pie de pág. */
+footer.pie{
+  max-width:1240px;margin:0 auto;padding:0 24px 56px;color:var(--tinta-3);font-size:12.5px;
+}
+footer.pie p{margin:0 0 4px}
+
+/* ------------------------------------------------------------------ pantalla */
+@media (max-width:1020px){
+  .disposicion{grid-template-columns:minmax(0,1fr);gap:22px}
+  .indice{position:static;max-height:none}
+  .portada-int{grid-template-columns:1fr;gap:22px}
+}
+@media (max-width:640px){
+  section{padding:22px 18px 24px}
+  .asiento .cuerpo{grid-template-columns:1fr}
+  .asiento .lado + .lado{border-left:0;border-top:1px solid var(--linea)}
+  /* Los diagramas se leen mejor con un ancho mínimo y desplazamiento que
+   * encogidos hasta ser ilegibles. */
+  .figura{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .figura svg{min-width:620px}
+  figcaption{font-size:12px}
+}
+
+/* ------------------------------------------------------------------ impresión */
+@media print{
+  body{background:#fff;font-size:11pt}
+  .indice{display:none}
+  .portada{background:#fff;color:#101828;border-bottom:2px solid #101828;padding:0 0 18px}
+  .entrada,.portada-datos{color:#475467}
+  .portada-datos b,.entrada strong{color:#101828}
+  .disposicion{display:block;padding:0}
+  section{border:0;padding:0;margin:0 0 18pt;break-inside:avoid}
+  figure,.aviso,.asiento,.tabla-caja{break-inside:avoid}
+  .figura{background:#fff}
+  a{color:#101828;text-decoration:none}
+}
+</style>
+</head>
+<body>
+
+<header class="portada">
+  <div class="portada-int">
+    <div>
+      <p class="ceja">Facturero · Contabilidad</p>
+      <h1>La contabilidad, explicada</h1>
+      <p class="entrada">
+        Cada comprobante que el SRI autoriza se convierte en un <strong>asiento de partida doble</strong>.
+        De esos asientos salen los libros, los estados financieros, el cierre del ejercicio y los
+        anexos del SRI. Esta página explica <strong>pieza por pieza</strong> cómo lo hace este sistema,
+        con las cuentas, los campos y los cálculos tal como están en el código.
+      </p>
+    </div>
+    <div class="portada-datos">
+      <div><b>Paquete</b><span>conta_ec · contabilidad de Ecuador para Django</span></div>
+      <div><b>Entrada</b><span>/wadmin/contabilidad/</span></div>
+      <div><b>Método</b><span>partida doble, plan NIIF, períodos mensuales</span></div>
+      <div><b>Anexos</b><span>ATS · REOC · RDEP · registros 104 y 103</span></div>
+    </div>
+  </div>
+</header>
+
+<div class="disposicion">
+
+  <nav class="indice" aria-label="Índice de la página">
+    <h2>Índice</h2>
+    <ol>
+      <li><a href="#recorrido">El recorrido completo</a></li>
+      <li><a href="#piezas">Las piezas del sistema</a></li>
+      <li><a href="#plan">El plan de cuentas</a></li>
+      <li><a href="#partida">La partida doble</a></li>
+      <li><a href="#periodos">Los períodos contables</a></li>
+      <li><a href="#configuracion">La configuración contable</a></li>
+      <li><a href="#automatica">Contabilización automática</a></li>
+      <li><a href="#compras">Compras y retenciones</a></li>
+      <li><a href="#libros">Los libros</a></li>
+      <li><a href="#estados">Los estados financieros</a></li>
+      <li><a href="#cierre">El cierre del ejercicio</a></li>
+      <li><a href="#anexos">Los anexos del SRI</a></li>
+      <li><a href="#ajustes">Ajustes y permisos</a></li>
+      <li><a href="#ejemplo">Un ejemplo de punta a punta</a></li>
+      <li><a href="#errores">Errores típicos</a></li>
+      <li><a href="#puesta-en-marcha">Puesta en marcha</a></li>
+      <li><a href="#codigo">Dónde está en el código</a></li>
+      <li><a href="#glosario">Glosario</a></li>
+    </ol>
+  </nav>
+
+  <main>
+
+  <!-- ============================================================ 1 -->
+  <section id="recorrido">
+    <h2><span class="n">01</span> El recorrido completo</h2>
+    <p class="entrada-sec">
+      La contabilidad de este sistema no es un módulo aparte que haya que alimentar a mano:
+      es la <strong>consecuencia</strong> de los documentos. Todo empieza en un comprobante y
+      termina en un anexo del SRI, pasando por los asientos, los libros y los estados financieros.
+    </p>
+
+    <figure>
+      <div class="figura">
+        <svg viewBox="0 0 1000 300" role="img" aria-label="Flujo: comprobante, autorización del SRI, señal, asiento, libros, estados financieros y anexos">
+          <defs>
+            <marker id="f1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#98a2b3"/>
+            </marker>
+          </defs>
+
+          <!-- fila 1 -->
+          <rect class="caja caja--marca" x="16" y="24" width="220" height="84" rx="10"/>
+          <circle cx="34" cy="42" r="11" fill="#1570ef"/><text class="svg-num" x="34" y="46" text-anchor="middle">1</text>
+          <text class="svg-t" x="30" y="72">Comprobante del SRI</text>
+          <text class="svg-s" x="30" y="90">factura · NC · ND · liquidación · retención</text>
+
+          <rect class="caja" x="265" y="24" width="220" height="84" rx="10"/>
+          <circle cx="283" cy="42" r="11" fill="#1570ef"/><text class="svg-num" x="283" y="46" text-anchor="middle">2</text>
+          <text class="svg-t" x="279" y="72">El SRI lo autoriza</text>
+          <text class="svg-s" x="279" y="90">el comprobante pasa a AUTORIZADO</text>
+
+          <rect class="caja" x="514" y="24" width="220" height="84" rx="10"/>
+          <circle cx="532" cy="42" r="11" fill="#1570ef"/><text class="svg-num" x="532" y="46" text-anchor="middle">3</text>
+          <text class="svg-t" x="528" y="72">Señal post_save</text>
+          <text class="svg-s" x="528" y="90">detecta el cambio de estado</text>
+
+          <rect class="caja" x="763" y="24" width="220" height="84" rx="10"/>
+          <circle cx="781" cy="42" r="11" fill="#1570ef"/><text class="svg-num" x="781" y="46" text-anchor="middle">4</text>
+          <text class="svg-t" x="777" y="72">contabilizar_comprobante( )</text>
+          <text class="svg-s" x="777" y="90">arma el asiento según el tipo</text>
+
+          <line class="conector" x1="236" y1="66" x2="262" y2="66" marker-end="url(#f1)"/>
+          <line class="conector" x1="485" y1="66" x2="511" y2="66" marker-end="url(#f1)"/>
+          <line class="conector" x1="734" y1="66" x2="760" y2="66" marker-end="url(#f1)"/>
+          <line class="conector" x1="873" y1="108" x2="873" y2="177" marker-end="url(#f1)"/>
+
+          <!-- fila 2 (de derecha a izquierda) -->
+          <rect class="caja caja--marca" x="763" y="180" width="220" height="84" rx="10"/>
+          <circle cx="781" cy="198" r="11" fill="#1570ef"/><text class="svg-num" x="781" y="202" text-anchor="middle">5</text>
+          <text class="svg-t" x="777" y="228">Asiento</text>
+          <text class="svg-s" x="777" y="246">debe y haber · número · período</text>
+
+          <rect class="caja caja--verde" x="514" y="180" width="220" height="84" rx="10"/>
+          <circle cx="532" cy="198" r="11" fill="#067647"/><text class="svg-num" x="532" y="202" text-anchor="middle">6</text>
+          <text class="svg-t" x="528" y="228">Libros</text>
+          <text class="svg-s" x="528" y="246">diario · mayor · balance</text>
+
+          <rect class="caja caja--verde" x="265" y="180" width="220" height="84" rx="10"/>
+          <circle cx="283" cy="198" r="11" fill="#067647"/><text class="svg-num" x="283" y="202" text-anchor="middle">7</text>
+          <text class="svg-t" x="279" y="228">Estados financieros</text>
+          <text class="svg-s" x="279" y="246">resultados · situación · flujos</text>
+
+          <rect class="caja caja--ambar" x="16" y="180" width="220" height="84" rx="10"/>
+          <circle cx="34" cy="198" r="11" fill="#b54708"/><text class="svg-num" x="34" y="202" text-anchor="middle">8</text>
+          <text class="svg-t" x="30" y="228">Anexos del SRI</text>
+          <text class="svg-s" x="30" y="246">ATS · REOC · RDEP · CSV</text>
+
+          <line class="conector" x1="763" y1="222" x2="737" y2="222" marker-end="url(#f1)"/>
+          <line class="conector" x1="514" y1="222" x2="488" y2="222" marker-end="url(#f1)"/>
+          <line class="conector" x1="265" y1="222" x2="239" y2="222" marker-end="url(#f1)"/>
+        </svg>
+      </div>
+      <figcaption>
+        <b>Figura 1.</b> El camino de un comprobante. El paso 4 no depende de la pantalla que emitió
+        (la web, el admin o el worker de Celery): se escucha el cambio de estado del comprobante, así
+        que una factura autorizada se contabiliza siempre, venga de donde venga.
+      </figcaption>
+    </figure>
+
+    <p>
+      Hay una idea que gobierna todo el diseño: <strong>el sistema no inventa datos fiscales ni contables</strong>.
+      Las cuentas, los importes y los terceros salen del documento; lo que el SRI devuelve se muestra
+      tal cual. Por eso la contabilidad se puede reconstruir desde cero: si un comprobante quedó sin
+      asiento, se vuelve a procesar y no se duplica nada (el asiento es idempotente por su origen).
+    </p>
+
+    <div class="aviso aviso--marca">
+      <span class="titulo">Si algo falla, la emisión no se cae</span>
+      <p>
+        Cuando la contabilización no puede hacerse —falta elegir una cuenta, el período está
+        cerrado—, el error se anota en el registro y el comprobante sigue autorizado. Se reintenta
+        con el botón <strong>«Contabilizar pendientes»</strong> del resumen contable o con
+        <code>python manage.py contabilizar_comprobantes</code>.
+      </p>
+    </div>
+
+    <h3>Lo que la contabilidad no hace sola</h3>
+    <p>
+      La caja del turno, el inventario y la tienda no crean asientos: controlan efectivo, existencias
+      y pedidos. El movimiento del dinero en los libros se registra con un <strong>asiento manual</strong>
+      (cobro al cliente, pago al proveedor, depósito, ajuste), que es exactamente el mismo mecanismo
+      que usa el sistema cuando la operación no nace de un comprobante.
+    </p>
+  </section>
+
+  <!-- ============================================================ 2 -->
+  <section id="piezas">
+    <h2><span class="n">02</span> Las piezas del sistema</h2>
+    <p class="entrada-sec">
+      La contabilidad se apoya en ocho tablas propias. Entender qué guarda cada una es entender
+      el sistema entero: el resto son cálculos sobre ellas.
+    </p>
+
+    <figure>
+      <div class="figura">
+        <svg viewBox="0 0 1000 540" role="img" aria-label="Modelo de datos: cuenta, asiento, línea, período, compra, comprobante y configuración">
+          <defs>
+            <marker id="f2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#98a2b3"/>
+            </marker>
+          </defs>
+
+          <rect class="caja" x="30" y="30" width="280" height="80" rx="10"/>
+          <text class="svg-t" x="46" y="60">ConfiguracionContable</text>
+          <text class="svg-s" x="46" y="80">qué cuenta se usa para cada cosa</text>
+          <text class="svg-et" x="46" y="98">solo una está activa</text>
+
+          <rect class="caja" x="350" y="30" width="300" height="90" rx="10"/>
+          <text class="svg-t" x="366" y="60">Asiento</text>
+          <text class="svg-s" x="366" y="80">fecha · concepto · tipo · estado</text>
+          <text class="svg-s" x="366" y="98">número · origen · comprobante</text>
+
+          <rect class="caja" x="720" y="30" width="250" height="80" rx="10"/>
+          <text class="svg-t" x="736" y="60">PeriodoContable</text>
+          <text class="svg-s" x="736" y="80">desde · hasta · abierto o cerrado</text>
+          <text class="svg-et" x="736" y="98">normalmente, un mes</text>
+
+          <rect class="caja caja--marca" x="30" y="300" width="250" height="80" rx="10"/>
+          <text class="svg-t" x="46" y="330">Cuenta</text>
+          <text class="svg-s" x="46" y="350">código · grupo · naturaleza</text>
+          <text class="svg-et" x="46" y="368">se apunta a sí misma: forma el árbol</text>
+
+          <rect class="caja caja--marca" x="350" y="300" width="300" height="80" rx="10"/>
+          <text class="svg-t" x="366" y="330">LineaAsiento</text>
+          <text class="svg-s" x="366" y="350">cuenta · debe / haber · tercero</text>
+          <text class="svg-s" x="366" y="368">documento · base de impuesto</text>
+
+          <rect class="caja" x="700" y="300" width="270" height="80" rx="10"/>
+          <text class="svg-t" x="716" y="330">ComprobanteEmitido</text>
+          <text class="svg-s" x="716" y="350">el documento del SRI (paquete factec)</text>
+          <text class="svg-et" x="716" y="368">autorizado, con su clave de acceso</text>
+
+          <rect class="caja" x="30" y="440" width="280" height="80" rx="10"/>
+          <text class="svg-t" x="46" y="470">Compra</text>
+          <text class="svg-s" x="46" y="490">proveedor · bases · IVA · total</text>
+          <text class="svg-et" x="46" y="508">sustento · retención · asiento</text>
+
+          <!-- relaciones -->
+          <line class="conector" x1="650" y1="75" x2="717" y2="75" marker-end="url(#f2)"/>
+          <text class="svg-et" x="660" y="67">N : 1</text>
+
+          <line class="conector" x1="500" y1="120" x2="500" y2="297" marker-end="url(#f2)"/>
+          <text class="svg-et" x="508" y="210">1 : N</text>
+
+          <line class="conector" x1="350" y1="340" x2="283" y2="340" marker-end="url(#f2)"/>
+          <text class="svg-et" x="292" y="332">N : 1</text>
+
+          <polyline class="conector" points="620,120 620,270 760,270 760,297" marker-end="url(#f2)"/>
+          <text class="svg-et" x="628" y="262">N : 1 · opcional</text>
+
+          <polyline class="conector" points="310,480 330,480 330,85 347,85" marker-end="url(#f2)"/>
+          <text class="svg-et" x="338" y="466">1 : 1</text>
+
+          <polyline class="conector conector--punteada" points="170,110 170,297" marker-end="url(#f2)"/>
+          <text class="svg-et" x="180" y="204">elige las cuentas · N : 1</text>
+        </svg>
+      </div>
+      <figcaption>
+        <b>Figura 2.</b> El asiento es el centro: tiene líneas (una por cuenta), pertenece a un
+        período, puede apuntar al comprobante que lo originó y —si es una compra— la compra guarda
+        su asiento. La configuración contable es el puente entre «lo que pasó» y «qué cuenta se toca».
+      </figcaption>
+    </figure>
+
+    <div class="tabla-caja">
+      <table>
+        <thead>
+          <tr><th>Pieza</th><th>Qué guarda</th><th>Dónde se ve</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Cuenta</strong></td>
+            <td>Código por niveles (<code>1.1.02.01</code>), nombre, grupo, naturaleza, cuenta madre y si recibe asientos.</td>
+            <td>Plan de cuentas</td>
+          </tr>
+          <tr>
+            <td><strong>PeriodoContable</strong></td>
+            <td>Nombre, ejercicio, mes (opcional), desde, hasta y estado (abierto o cerrado).</td>
+            <td>Cierre contable</td>
+          </tr>
+          <tr>
+            <td><strong>Asiento</strong></td>
+            <td>Fecha, concepto, tipo, estado, número correlativo, período, referencia, comprobante de origen y usuario.</td>
+            <td>Asientos contables</td>
+          </tr>
+          <tr>
+            <td><strong>LineaAsiento</strong></td>
+            <td>Cuenta, importe al debe o al haber, tercero, número de documento y código de tarifa cuando es una base de IVA.</td>
+            <td>Dentro de cada asiento</td>
+          </tr>
+          <tr>
+            <td><strong>ConfiguracionContable</strong></td>
+            <td>Las 23 cuentas del mapa automático y los dos datos del RDEP (tipo de empleador y ente de seguridad social).</td>
+            <td>Configuración contable</td>
+          </tr>
+          <tr>
+            <td><strong>Compra</strong></td>
+            <td>Proveedor, tipo y número de comprobante, sustento, bases (no gravada, exenta, 0 %, gravada), IVA, propina, total, cuenta de gasto, retención y asiento.</td>
+            <td>Compras</td>
+          </tr>
+          <tr>
+            <td><strong>Empleado</strong></td>
+            <td>La ficha anual del RDEP, con los nombres y campos del esquema oficial del SRI.</td>
+            <td>Empleados (RDEP)</td>
+          </tr>
+          <tr>
+            <td><strong>AjusteDeLaContabilidad</strong></td>
+            <td>Los dos interruptores del módulo, en la tabla propia del paquete.</td>
+            <td>Admin → Contabilidad → Ajustes</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Los estados de un asiento</h3>
+    <p>
+      Un asiento nace en <span class="et">borrador</span>, se vuelve <span class="et et--verde">contabilizado</span>
+      cuando se le pone número y entra en los libros, y puede terminar <span class="et et--rojo">anulado</span>.
+      Solo los contabilizados cuentan para los saldos y los informes. Un asiento contabilizado
+      <strong>no se edita</strong>: si hay que corregirlo, se anula (queda con su motivo y su historia)
+      y se hace otro.
+    </p>
+    <p>
+      Los <strong>tipos</strong> —diario, apertura, ajuste, cierre, venta, compra y retención— sirven
+      para leer el libro; el <strong>origen</strong> —manual, factura, nota de crédito, nota de débito,
+      liquidación, retención, compra o cierre— es lo que impide contabilizar dos veces el mismo hecho.
+    </p>
+  </section>
+
+  <!-- ============================================================ 3 -->
+  <section id="plan">
+    <h2><span class="n">03</span> El plan de cuentas</h2>
+    <p class="entrada-sec">
+      El plan sigue la estructura NIIF de la Superintendencia de Compañías: cinco grandes grupos y
+      códigos por niveles. Es un punto de partida editable, no una camisa de fuerza.
+    </p>
+
+    <figure>
+      <div class="figura">
+        <svg viewBox="0 0 920 400" role="img" aria-label="Árbol del plan de cuentas: madres que suman y hojas que reciben asientos">
+          <defs>
+            <marker id="f3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#98a2b3"/>
+            </marker>
+          </defs>
+
+          <rect class="caja" x="20" y="20" width="220" height="54" rx="9"/>
+          <text class="svg-t" x="34" y="44">1 · Activo</text>
+          <text class="svg-et" x="34" y="62">grupo</text>
+
+          <rect class="caja" x="120" y="108" width="220" height="54" rx="9"/>
+          <text class="svg-t" x="134" y="132">1.1 · Activo corriente</text>
+          <text class="svg-et" x="134" y="150">nivel 2</text>
+
+          <rect class="caja" x="220" y="196" width="220" height="54" rx="9"/>
+          <text class="svg-t" x="234" y="220">1.1.01 · Efectivo…</text>
+          <text class="svg-et" x="234" y="238">nivel 3</text>
+
+          <rect class="caja caja--verde" x="95" y="290" width="170" height="54" rx="9"/>
+          <text class="svg-t" x="109" y="314">1.1.01.01 · Caja</text>
+          <text class="svg-et" x="109" y="332">recibe asientos</text>
+
+          <rect class="caja caja--verde" x="295" y="290" width="170" height="54" rx="9"/>
+          <text class="svg-t" x="309" y="314">1.1.01.02 · Bancos</text>
+          <text class="svg-et" x="309" y="332">recibe asientos</text>
+
+          <rect class="caja caja--verde" x="495" y="290" width="170" height="54" rx="9"/>
+          <text class="svg-t" x="509" y="314">1.1.01.03 · Caja chica</text>
+          <text class="svg-et" x="509" y="332">recibe asientos</text>
+
+          <polyline class="conector" points="130,74 130,91 230,91 230,105" marker-end="url(#f3)"/>
+          <polyline class="conector" points="230,162 230,179 330,179 330,193" marker-end="url(#f3)"/>
+          <polyline class="conector" points="330,250 330,270 180,270 180,287" marker-end="url(#f3)"/>
+          <polyline class="conector" points="330,250 330,287" marker-end="url(#f3)"/>
+          <polyline class="conector" points="330,250 330,270 580,270 580,287" marker-end="url(#f3)"/>
+
+          <rect class="caja caja--ambar" x="690" y="36" width="215" height="104" rx="9"/>
+          <text class="svg-t" x="704" y="62">Cuenta madre</text>
+          <text class="svg-s" x="704" y="82">tiene hijas y no recibe</text>
+          <text class="svg-s" x="704" y="100">asientos: solo suma.</text>
+          <text class="svg-et" x="704" y="122">se marca sola al crear una hija</text>
+
+          <rect class="caja caja--verde" x="690" y="196" width="215" height="104" rx="9"/>
+          <text class="svg-t" x="704" y="222">Cuenta hoja</text>
+          <text class="svg-s" x="704" y="242">no tiene hijas y es la única</text>
+          <text class="svg-s" x="704" y="260">que puede ir en un asiento.</text>
+          <text class="svg-et" x="704" y="282">nivel 4 en este ejemplo</text>
+
+          <line class="conector" x1="240" y1="47" x2="686" y2="78" marker-end="url(#f3)"/>
+          <line class="conector" x1="668" y1="317" x2="686" y2="250" marker-end="url(#f3)"/>
+        </svg>
+      </div>
+      <figcaption>
+        <b>Figura 3.</b> El código manda: una hija empieza con el código de su madre más un punto.
+        Las madres existen para sumar; los asientos van siempre en las hojas.
+      </figcaption>
+    </figure>
+
+    <h3>Los cinco grupos y su naturaleza</h3>
+    <div class="tabla-caja">
+      <table>
+        <thead>
+          <tr><th>Grupo</th><th>Código</th><th>Naturaleza normal</th><th>Crece cuando…</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Activo</strong></td><td class="cod">1</td><td>Deudora</td><td>se debita</td></tr>
+          <tr><td><strong>Pasivo</strong></td><td class="cod">2</td><td>Acreedora</td><td>se acredita</td></tr>
+          <tr><td><strong>Patrimonio</strong></td><td class="cod">3</td><td>Acreedora</td><td>se acredita</td></tr>
+          <tr><td><strong>Ingresos</strong></td><td class="cod">4</td><td>Acreedora</td><td>se acredita</td></tr>
+          <tr><td><strong>Costos y gastos</strong></td><td class="cod">5</td><td>Deudora</td><td>se debita</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      Las <strong>cuentas de corrección</strong> llevan la naturaleza contraria a su grupo y por eso se
+      restan dentro de él: depreciación y amortización acumuladas son acreedoras dentro del activo;
+      descuentos y devoluciones en ventas y pérdidas acumuladas son deudoras.
+    </p>
+
+    <h3>Las reglas que el sistema hace cumplir</h3>
+    <ul>
+      <li>La cuenta madre tiene que ser <strong>del mismo grupo</strong> que la hija.</li>
+      <li>El código de la hija <strong>empieza por el de la madre</strong> más un punto.</li>
+      <li>Si una cuenta tiene hijas, <strong>deja de recibir asientos</strong> automáticamente.</li>
+      <li>Una cuenta con movimientos <strong>no puede tener hijas</strong>: primero se mueve el saldo.</li>
+      <li>El nivel se calcula solo, contando los puntos del código.</li>
+      <li>No se puede ser la propia madre (evita ciclos en el árbol).</li>
+    </ul>
+
+    <div class="aviso aviso--verde">
+      <span class="titulo">Cómo se carga</span>
+      <p>
+        Al migrar, la migración de datos siembra el plan completo y deja la configuración apuntando
+        a las cuentas. Se puede repetir sin miedo con
+        <code>python manage.py sembrar_plan_cuentas</code>: crea lo que falte y <strong>no pisa</strong>
+        lo que ya exista, así que los nombres y naturalezas ajustados por el negocio se respetan.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============================================================ 4 -->
+  <section id="partida">
+    <h2><span class="n">04</span> La partida doble</h2>
+    <p class="entrada-sec">
+      Todo asiento tiene dos lados que suman lo mismo. El sistema lo comprueba antes de darle número:
+      sin cuadre no hay asiento contabilizado.
+    </p>
+
+    <figure>
+      <div class="figura" style="padding:18px 18px 14px">
+        <div class="asientos asientos--dos">
+          <div class="asiento">
+            <header><b>Debe</b><span>lo que entra o se consume</span></header>
+            <div class="cuerpo">
+              <div class="lado debe">
+                <h5>Cuenta · importe</h5>
+                <ul>
+                  <li><span><span class="c">1.1.02.01</span> Clientes</span><span class="v">1.025,00</span></li>
+                  <li><span><span class="c">1.1.02.03</span> Ret. de IVA por cobrar</span><span class="v">105,00</span></li>
+                  <li><span><span class="c">1.1.02.04</span> Ret. de renta por cobrar</span><span class="v">20,00</span></li>
+                </ul>
+              </div>
+              <div class="lado haber">
+                <h5>Total</h5>
+                <ul><li><span>Suma del debe</span><span class="v">1.150,00</span></li></ul>
+              </div>
+            </div>
+          </div>
+          <div class="asiento">
+            <header><b>Haber</b><span>de dónde sale</span></header>
+            <div class="cuerpo">
+              <div class="lado debe">
+                <h5>Cuenta · importe</h5>
+                <ul>
+                  <li><span><span class="c">4.1.02</span> Prestación de servicios</span><span class="v">1.000,00</span></li>
+                  <li><span><span class="c">2.1.05.01</span> IVA por pagar</span><span class="v">150,00</span></li>
+                </ul>
+              </div>
+              <div class="lado haber">
+                <h5>Total</h5>
+                <ul><li><span>Suma del haber</span><span class="v">1.150,00</span></li></ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption>
+        <b>Figura 4.</b> La misma factura vista desde los dos lados. El cliente debe el neto
+        (1.150 − 105 − 20 = 1.025), el servicio es un ingreso de 1.000 y el IVA de 150 queda por pagar.
+        Debe y haber suman 1.150,00: el asiento cuadra.
+      </figcaption>
+    </figure>
+
+    <h3>Qué se valida al contabilizar</h3>
+    <ol>
+      <li>Que el asiento tenga <strong>al menos dos líneas</strong>.</li>
+      <li>Que cada línea vaya <strong>al debe o al haber</strong>, nunca a los dos ni a ninguno, y con importes no negativos.</li>
+      <li>Que la cuenta <strong>reciba asientos</strong> y no tenga hijas.</li>
+      <li>Que <strong>cuadre</strong>: suma del debe igual a suma del haber, y que haya importe.</li>
+      <li>Que el <strong>período exista y esté abierto</strong>, y que la fecha caiga dentro de él.</li>
+    </ol>
+
+    <h3>El número y la concurrencia</h3>
+    <p>
+      Al contabilizar se asigna un correlativo por año: <code>2026-000001</code>, <code>2026-000002</code>…
+      El período se bloquea mientras se numera, para que dos procesos a la vez —el worker contabilizando
+      facturas y una persona en pantalla— no saquen el mismo número y el libro diario quede con dos
+      asientos iguales.
+    </p>
+
+    <div class="aviso">
+      <span class="titulo">Idempotencia por origen</span>
+      <p>
+        Cada asiento automático recuerda de dónde salió (<code>origen_tipo</code> y <code>origen_id</code>).
+        Si se vuelve a pedir el asiento de la misma factura, el sistema devuelve el que ya existe en vez
+        de duplicarlo. Por eso «Contabilizar pendientes» se puede ejecutar todas las veces que haga falta.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============================================================ 5 -->
+  <section id="periodos">
+    <h2><span class="n">05</span> Los períodos contables</h2>
+    <p class="entrada-sec">
+      Un período es una ventana de fechas que se abre y se cierra. Mientras está abierto admite
+      asientos; al cerrarlo se convierte en lo que se entrega al contador y a las declaraciones.
+    </p>
+
+    <figure>
+      <div class="figura">
+        <svg viewBox="0 0 1000 250" role="img" aria-label="Línea de tiempo de los doce períodos mensuales de un ejercicio">
+          <defs>
+            <marker id="f5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#98a2b3"/>
+            </marker>
+          </defs>
+
+          <text class="svg-t" x="20" y="26">Ejercicio 2026 · un período por mes</text>
+
+          <!-- doce meses -->
+          <g>
+            <rect class="caja caja--verde" x="20" y="62" width="70" height="44" rx="7"/>
+            <text class="svg-s" x="55" y="89" text-anchor="middle">ene</text>
+            <rect class="caja caja--verde" x="100" y="62" width="70" height="44" rx="7"/>
+            <text class="svg-s" x="135" y="89" text-anchor="middle">feb</text>
+            <rect class="caja caja--verde" x="180" y="62" width="70" height="44" rx="7"/>
+            <text class="svg-s" x="215" y="89" text-anchor="middle">mar</text>
+            <rect class="caja caja--verde" x="260" y="62" width="70" height="44" rx="7"/>
+            <text class="svg-s" x="295" y="89" text-anchor="middle">abr</text>
+            <rect class="caja caja--verde" x="340" y="62" width="70" height="44" rx="7"/>
+            <text class="svg-s" x="375" y="89" text-anchor="middle">may</text>
+            <rect class="caja caja--verde" x="420" y="62" width="70" height="44" rx="7"/>
+            <text class="svg-s" x="455" y="89" text-anchor="middle">jun</text>
+            <rect class="caja caja--verde" x="500" y="62" width="70" height="44" rx="7"/>
+            <text class="svg-s" x="535" y="89" text-anchor="middle">jul</text>
+            <rect class="caja caja--verde" x="580" y="62" width="70" height="44" rx="7"/>
+            <text class="svg-s" x="615" y="89" text-anchor="middle">ago</text>
+            <rect class="caja caja--verde" x="660" y="62" width="70" height="44" rx="7"/>
+            <text class="svg-s" x="695" y="89" text-anchor="middle">sep</text>
+            <rect class="caja caja--verde" x="740" y="62" width="70" height="44" rx="7"/>
+            <text class="svg-s" x="775" y="89" text-anchor="middle">oct</text>
+            <rect class="caja caja--verde" x="820" y="62" width="70" height="44" rx="7"/>
+            <text class="svg-s" x="855" y="89" text-anchor="middle">nov</text>
+            <rect class="caja caja--ambar" x="900" y="62" width="70" height="44" rx="7"/>
+            <text class="svg-s" x="935" y="89" text-anchor="middle">dic</text>
+          </g>
+
+          <text class="svg-et" x="882" y="52">31/12 · asiento de cierre</text>
+          <text class="svg-et" x="20" y="130">abiertos: admiten asientos</text>
+          <text class="svg-et" x="820" y="130">se cierra</text>
+
+          <line class="conector" x1="20" y1="152" x2="970" y2="152"/>
+          <line class="conector" x1="20" y1="152" x2="20" y2="143"/>
+          <line class="conector" x1="970" y1="152" x2="970" y2="143"/>
+          <text class="svg-s" x="495" y="174" text-anchor="middle">al cerrar el ejercicio, todos sus períodos quedan cerrados y no admiten movimientos</text>
+
+          <line class="conector conector--punteada" x1="935" y1="196" x2="935" y2="218" marker-end="url(#f5)"/>
+          <text class="svg-et" x="700" y="234">reabrir: se anula el asiento de cierre y vuelven a abrirse</text>
+        </svg>
+      </div>
+      <figcaption>
+        <b>Figura 5.</b> El año se lleva por meses. El cierre del ejercicio es un asiento con fecha
+        31 de diciembre que, además, deja cerrados todos los períodos de ese año.
+      </figcaption>
+    </figure>
+
+    <h3>Cómo encuentra el sistema el período de una fecha</h3>
+    <p>
+      Busca un período cuyas fechas contengan el día. Si lo encuentra y está cerrado,
+      <strong>rechaza el movimiento</strong>. Si no existe, hay dos caminos según el ajuste
+      <code>contabilidad_periodo_automatico</code>:
+    </p>
+    <ul>
+      <li><strong>Sí</strong> (valor de serie): crea el período del mes en el acto, con su nombre («Marzo de 2026») y sus fechas.</li>
+      <li><strong>No</strong>: exige crearlo a mano en «Cierre contable» y avisa con la fecha exacta que falta.</li>
+    </ul>
+    <p>
+      Además, si el ejercicio ya tiene su asiento de cierre, no se pueden crear períodos nuevos para
+      ese año: el año está terminado y hay que reabrirlo para tocar algo.
+    </p>
+
+    <h3>Cerrar un mes</h3>
+    <p>
+      Se cierra desde «Cierre contable». Antes de permitirlo, el sistema exige que no queden asientos
+      en <strong>borrador</strong> en ese período: o se contabilizan, o se borran. Un período cerrado
+      también impide anular asientos suyos.
+    </p>
+  </section>
+
+  <!-- ============================================================ 6 -->
+  <section id="configuracion">
+    <h2><span class="n">06</span> La configuración contable</h2>
+    <p class="entrada-sec">
+      Es el mapa entre la operación y el plan de cuentas: «las ventas de bienes van a esta cuenta»,
+      «el IVA de las compras va a esta otra». Sin este mapa los comprobantes se siguen emitiendo,
+      pero no se contabilizan solos.
+    </p>
+
+    <p>
+      Solo puede haber <strong>una configuración activa</strong>: al activar una, las demás se
+      desactivan. Las nueve cuentas marcadas como obligatorias son las que el sistema necesita para
+      no fallar en el camino automático; si falta alguna, el error dice exactamente cuál elegir.
+    </p>
+
+    <div class="tabla-caja">
+      <table>
+        <thead>
+          <tr><th>Se usa para</th><th>Cuenta propuesta</th><th>Código</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Caja</td><td>1.1.01.01 · Caja</td><td class="cod">1.1.01.01</td></tr>
+          <tr><td>Bancos</td><td>1.1.01.02 · Bancos</td><td class="cod">1.1.01.02</td></tr>
+          <tr><td>Cuentas por cobrar clientes</td><td>1.1.02.01 · Cuentas por cobrar clientes</td><td class="cod">1.1.02.01</td></tr>
+          <tr><td>Retenciones de IVA por cobrar</td><td>1.1.02.03 · Retenciones de IVA por cobrar</td><td class="cod">1.1.02.03</td></tr>
+          <tr><td>Retenciones de renta por cobrar</td><td>1.1.02.04 · Retenciones de renta por cobrar</td><td class="cod">1.1.02.04</td></tr>
+          <tr><td>Inventario</td><td>1.1.03.01 · Inventario de mercaderías</td><td class="cod">1.1.03.01</td></tr>
+          <tr><td>IVA crédito tributario (compras)</td><td>1.1.04.01 · IVA crédito tributario</td><td class="cod">1.1.04.01</td></tr>
+          <tr><td>Cuentas por pagar proveedores</td><td>2.1.01 · Cuentas por pagar proveedores</td><td class="cod">2.1.01</td></tr>
+          <tr><td>Obligaciones con el IESS</td><td>2.1.03 · Obligaciones con el IESS</td><td class="cod">2.1.03</td></tr>
+          <tr><td>IVA por pagar (ventas)</td><td>2.1.05.01 · IVA por pagar</td><td class="cod">2.1.05.01</td></tr>
+          <tr><td>Retenciones de renta por pagar</td><td>2.1.05.02 · Retenciones de renta por pagar</td><td class="cod">2.1.05.02</td></tr>
+          <tr><td>Retenciones de IVA por pagar</td><td>2.1.05.03 · Retenciones de IVA por pagar</td><td class="cod">2.1.05.03</td></tr>
+          <tr><td>ISD por pagar</td><td>2.1.05.04 · ISD por pagar</td><td class="cod">2.1.05.04</td></tr>
+          <tr><td>Reserva legal</td><td>3.2.01 · Reserva legal</td><td class="cod">3.2.01</td></tr>
+          <tr><td>Resultados acumulados</td><td>3.3.01 · Resultados acumulados</td><td class="cod">3.3.01</td></tr>
+          <tr><td>Resultado del ejercicio</td><td>3.3.02 · Resultado del ejercicio</td><td class="cod">3.3.02</td></tr>
+          <tr><td>Ventas de bienes</td><td>4.1.01 · Ventas de bienes</td><td class="cod">4.1.01</td></tr>
+          <tr><td>Prestación de servicios</td><td>4.1.02 · Prestación de servicios</td><td class="cod">4.1.02</td></tr>
+          <tr><td>Otros ingresos</td><td>4.2.03 · Otros ingresos</td><td class="cod">4.2.03</td></tr>
+          <tr><td>Descuentos y devoluciones en ventas</td><td>4.3.01 · Descuentos y devoluciones</td><td class="cod">4.3.01</td></tr>
+          <tr><td>Costo de ventas</td><td>5.1.01 · Costo de ventas</td><td class="cod">5.1.01</td></tr>
+          <tr><td>Compras y gastos</td><td>5.1.05 · Compras</td><td class="cod">5.1.05</td></tr>
+          <tr><td>Gasto por impuesto a la renta</td><td>5.5.01 · Gasto por impuesto a la renta</td><td class="cod">5.5.01</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      La misma pantalla guarda dos datos que no son cuentas pero que el RDEP exige:
+      <strong>tipo de empleador</strong> (privado o mixto / público) y <strong>ente de seguridad social</strong>
+      (IESS o ISSFA / ISSPOL).
+    </p>
+
+    <div class="aviso aviso--ambar">
+      <span class="titulo">Obligatorias para el camino automático</span>
+      <p>
+        Clientes, proveedores, IVA de ventas, IVA de compras, ventas de bienes, prestación de servicios,
+        compras y gastos, retenciones de renta por pagar y retenciones de IVA por pagar. Si alguna
+        falta, el asiento no se arma y el error se muestra con el nombre exacto de la cuenta.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============================================================ 7 -->
+  <section id="automatica">
+    <h2><span class="n">07</span> La contabilización automática</h2>
+    <p class="entrada-sec">
+      No es la pantalla de facturar la que contabiliza: es una <strong>señal</strong> que escucha el
+      cambio de estado del comprobante. Así el asiento se arma igual si la factura salió de la web,
+      del admin o del worker que consulta al SRI.
+    </p>
+
+    <figure>
+      <div class="figura">
+        <svg viewBox="0 0 1000 330" role="img" aria-label="Decisión de la señal: cuándo se contabiliza un comprobante y qué pasa si falla">
+          <defs>
+            <marker id="f6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#98a2b3"/>
+            </marker>
+          </defs>
+
+          <rect class="caja" x="20" y="130" width="150" height="64" rx="9"/>
+          <text class="svg-t" x="34" y="158">Se guarda el</text>
+          <text class="svg-t" x="34" y="176">comprobante</text>
+
+          <rect class="caja caja--marca" x="215" y="130" width="160" height="64" rx="9"/>
+          <text class="svg-s" x="229" y="154">¿su estado es</text>
+          <text class="svg-t" x="229" y="174">AUTORIZADO?</text>
+
+          <rect class="caja caja--marca" x="420" y="130" width="160" height="64" rx="9"/>
+          <text class="svg-s" x="434" y="154">¿antes ya estaba</text>
+          <text class="svg-t" x="434" y="174">autorizado?</text>
+
+          <rect class="caja caja--marca" x="625" y="130" width="160" height="64" rx="9"/>
+          <text class="svg-s" x="639" y="154">¿el ajuste está</text>
+          <text class="svg-t" x="639" y="174">en «sí»?</text>
+
+          <rect class="caja caja--verde" x="830" y="130" width="150" height="64" rx="9"/>
+          <text class="svg-t" x="844" y="158">Se arma</text>
+          <text class="svg-t" x="844" y="176">el asiento</text>
+
+          <line class="conector" x1="170" y1="162" x2="212" y2="162" marker-end="url(#f6)"/>
+          <line class="conector" x1="375" y1="162" x2="417" y2="162" marker-end="url(#f6)"/>
+          <line class="conector" x1="580" y1="162" x2="622" y2="162" marker-end="url(#f6)"/>
+          <line class="conector" x1="785" y1="162" x2="827" y2="162" marker-end="url(#f6)"/>
+          <text class="svg-et" x="389" y="154">sí</text>
+          <text class="svg-et" x="594" y="154">no</text>
+          <text class="svg-et" x="799" y="154">sí</text>
+
+          <rect class="caja" x="215" y="20" width="160" height="50" rx="9"/>
+          <text class="svg-s" x="229" y="50">no: no se toca nada</text>
+          <polyline class="conector" points="295,130 295,74" marker-end="url(#f6)"/>
+
+          <rect class="caja" x="420" y="20" width="160" height="50" rx="9"/>
+          <text class="svg-s" x="434" y="50">sí: ya tiene asiento</text>
+          <polyline class="conector" points="500,130 500,74" marker-end="url(#f6)"/>
+
+          <rect class="caja" x="625" y="20" width="160" height="50" rx="9"/>
+          <text class="svg-s" x="639" y="50">no: se salta el paso</text>
+          <polyline class="conector" points="705,130 705,74" marker-end="url(#f6)"/>
+
+          <rect class="caja caja--rojo" x="830" y="230" width="150" height="70" rx="9"/>
+          <text class="svg-t" x="844" y="256">Si falla</text>
+          <text class="svg-s" x="844" y="274">se anota en el registro</text>
+          <text class="svg-s" x="844" y="290">y la emisión sigue</text>
+          <polyline class="conector" points="905,194 905,227" marker-end="url(#f6)"/>
+          <text class="svg-et" x="912" y="214">error</text>
+
+          <text class="svg-s" x="20" y="312">El paso se repite después con «Contabilizar pendientes»: el asiento ya existe o se crea una sola vez.</text>
+        </svg>
+      </div>
+      <figcaption>
+        <b>Figura 6.</b> La señal solo actúa en la transición a <code>AUTORIZADO</code>. Guardar de
+        nuevo un comprobante ya autorizado no duplica el asiento, y un fallo nunca tumba la emisión.
+      </figcaption>
+    </figure>
+
+    <h3>Qué asiento produce cada comprobante</h3>
+
+    <div class="asientos asientos--dos">
+      <div class="asiento">
+        <header><b>Factura</b><span>venta de bienes y servicios</span></header>
+        <div class="cuerpo">
+          <div class="lado debe">
+            <h5>Debe</h5>
+            <ul>
+              <li><span>Clientes</span><span class="v">total − retenido</span></li>
+              <li><span>Ret. de IVA por cobrar</span><span class="v">lo que retuvo el cliente</span></li>
+              <li><span>Ret. de renta por cobrar</span><span class="v">lo que retuvo el cliente</span></li>
+            </ul>
+          </div>
+          <div class="lado haber">
+            <h5>Haber</h5>
+            <ul>
+              <li><span>Ventas de bienes</span><span class="v">base de productos</span></li>
+              <li><span>Prestación de servicios</span><span class="v">base de servicios</span></li>
+              <li><span>IVA por pagar</span><span class="v">IVA de la venta</span></li>
+            </ul>
+          </div>
+        </div>
+        <footer><span>La base se reparte línea por línea según el tipo de producto.</span></footer>
+      </div>
+
+      <div class="asiento">
+        <header><b>Nota de crédito</b><span>devolución o descuento</span></header>
+        <div class="cuerpo">
+          <div class="lado debe">
+            <h5>Debe</h5>
+            <ul>
+              <li><span>Ventas de bienes / servicios</span><span class="v">base</span></li>
+              <li><span>IVA por pagar</span><span class="v">IVA devuelto</span></li>
+            </ul>
+          </div>
+          <div class="lado haber">
+            <h5>Haber</h5>
+            <ul>
+              <li><span>Clientes</span><span class="v">total</span></li>
+            </ul>
+          </div>
+        </div>
+        <footer><span>Es la factura al revés: se deshace la venta.</span></footer>
+      </div>
+
+      <div class="asiento">
+        <header><b>Nota de débito</b><span>cobro adicional</span></header>
+        <div class="cuerpo">
+          <div class="lado debe">
+            <h5>Debe</h5>
+            <ul>
+              <li><span>Clientes</span><span class="v">total</span></li>
+            </ul>
+          </div>
+          <div class="lado haber">
+            <h5>Haber</h5>
+            <ul>
+              <li><span>Otros ingresos</span><span class="v">total sin impuestos</span></li>
+              <li><span>IVA por pagar</span><span class="v">IVA</span></li>
+            </ul>
+          </div>
+        </div>
+        <footer><span>No toca las ventas: el cargo extra es otro ingreso.</span></footer>
+      </div>
+
+      <div class="asiento">
+        <header><b>Liquidación de compra</b><span>compra sin factura del proveedor</span></header>
+        <div class="cuerpo">
+          <div class="lado debe">
+            <h5>Debe</h5>
+            <ul>
+              <li><span>Compras y gastos</span><span class="v">base</span></li>
+              <li><span>IVA crédito tributario</span><span class="v">IVA</span></li>
+            </ul>
+          </div>
+          <div class="lado haber">
+            <h5>Haber</h5>
+            <ul>
+              <li><span>Proveedores</span><span class="v">total</span></li>
+            </ul>
+          </div>
+        </div>
+        <footer><span>Primero crea la compra (base gravada y base 0 %) y luego la contabiliza.</span></footer>
+      </div>
+
+      <div class="asiento">
+        <header><b>Retención</b><span>lo que se le retiene al proveedor</span></header>
+        <div class="cuerpo">
+          <div class="lado debe">
+            <h5>Debe</h5>
+            <ul>
+              <li><span>Proveedores</span><span class="v">total retenido</span></li>
+            </ul>
+          </div>
+          <div class="lado haber">
+            <h5>Haber</h5>
+            <ul>
+              <li><span>Ret. de IVA por pagar</span><span class="v">código 2</span></li>
+              <li><span>Ret. de renta por pagar</span><span class="v">código 1</span></li>
+              <li><span>ISD por pagar</span><span class="v">código 6</span></li>
+            </ul>
+          </div>
+        </div>
+        <footer><span>Y antes deja registrada y contabilizada la compra de cada documento sustento.</span></footer>
+      </div>
+
+      <div class="asiento">
+        <header><b>Compra registrada a mano</b><span>cuando no se emitió retención</span></header>
+        <div class="cuerpo">
+          <div class="lado debe">
+            <h5>Debe</h5>
+            <ul>
+              <li><span>Inventario, costo o gasto</span><span class="v">bases + IVA no acreditado</span></li>
+              <li><span>IVA crédito tributario</span><span class="v">solo si el sustento es 01</span></li>
+            </ul>
+          </div>
+          <div class="lado haber">
+            <h5>Haber</h5>
+            <ul>
+              <li><span>Proveedores</span><span class="v">total</span></li>
+            </ul>
+          </div>
+        </div>
+        <footer><span>El IVA de los demás sustentos se suma al costo o al gasto.</span></footer>
+      </div>
+    </div>
+
+    <div class="aviso">
+      <span class="titulo">Lo que no nace de un comprobante</span>
+      <p>
+        Se escribe con <strong>crear_asiento(…)</strong> desde «Asientos contables»: fecha, concepto,
+        tipo, referencia y las líneas. Al guardar queda en borrador; al contabilizarlo recibe número
+        y entra en los libros. Es el mismo camino para el cobro al cliente, el pago al proveedor, la
+        depreciación o cualquier ajuste.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============================================================ 8 -->
+  <section id="compras">
+    <h2><span class="n">08</span> Compras y retenciones</h2>
+    <p class="entrada-sec">
+      Una retención no es solo un papel: deja registrada la compra del proveedor, con sus bases y su
+      IVA, y deja el pasivo de lo retenido. De ahí salen el registro de compras, el ATS y el REOC.
+    </p>
+
+    <figure>
+      <div class="figura">
+        <svg viewBox="0 0 1000 300" role="img" aria-label="Una retención crea la compra, contabiliza el gasto y deja el neto por pagar al proveedor">
+          <defs>
+            <marker id="f7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#98a2b3"/>
+            </marker>
+          </defs>
+
+          <rect class="caja caja--marca" x="16" y="110" width="190" height="84" rx="9"/>
+          <text class="svg-t" x="30" y="138">Retención emitida</text>
+          <text class="svg-s" x="30" y="158">con sus documentos</text>
+          <text class="svg-s" x="30" y="174">sustento del SRI</text>
+
+          <rect class="caja" x="246" y="110" width="190" height="84" rx="9"/>
+          <text class="svg-t" x="260" y="138">Compra</text>
+          <text class="svg-s" x="260" y="158">base · IVA · total</text>
+          <text class="svg-s" x="260" y="174">se crea si no estaba</text>
+
+          <rect class="caja caja--verde" x="476" y="24" width="240" height="84" rx="9"/>
+          <text class="svg-t" x="490" y="52">Asiento de la compra</text>
+          <text class="svg-s" x="490" y="72">D gasto + IVA crédito</text>
+          <text class="svg-s" x="490" y="88">H proveedores por el total</text>
+
+          <rect class="caja caja--ambar" x="476" y="180" width="240" height="84" rx="9"/>
+          <text class="svg-t" x="490" y="208">Asiento de la retención</text>
+          <text class="svg-s" x="490" y="228">D proveedores por lo retenido</text>
+          <text class="svg-s" x="490" y="244">H retenciones por pagar</text>
+
+          <rect class="caja caja--verde" x="766" y="110" width="214" height="84" rx="9"/>
+          <text class="svg-t" x="780" y="138">Neto al proveedor</text>
+          <text class="svg-s" x="780" y="158">total − retenido</text>
+          <text class="svg-et" x="780" y="176">575,00 − 27,50 = 547,50</text>
+
+          <line class="conector" x1="206" y1="152" x2="243" y2="152" marker-end="url(#f7)"/>
+          <line class="conector" x1="436" y1="140" x2="473" y2="80" marker-end="url(#f7)"/>
+          <line class="conector" x1="436" y1="164" x2="473" y2="214" marker-end="url(#f7)"/>
+          <line class="conector" x1="716" y1="80" x2="763" y2="133" marker-end="url(#f7)"/>
+          <line class="conector" x1="716" y1="214" x2="763" y2="171" marker-end="url(#f7)"/>
+        </svg>
+      </div>
+      <figcaption>
+        <b>Figura 7.</b> Los dos asientos se complementan: la compra acredita al proveedor por el
+        total y la retención lo debita por lo retenido. Lo que queda por pagar es el neto.
+      </figcaption>
+    </figure>
+
+    <h3>El código de sustento decide el IVA</h3>
+    <p>
+      El campo <code>cod_sustento</code> (tabla 5 del SRI) cambia el asiento:
+    </p>
+    <ul>
+      <li><strong>01</strong> — el IVA va al <strong>crédito tributario</strong> (cuenta 1.1.04.01).</li>
+      <li><strong>02, 03 u otro sin derecho a crédito</strong> — el IVA se suma al <strong>costo o gasto</strong>.</li>
+    </ul>
+    <p>
+      Si no es deducible, ese IVA puede ir a «Gastos no deducibles» (5.3.10), que existe en el plan
+      justamente para separarlo en la declaración.
+    </p>
+
+    <h3>Lo que la compra exige para ser válida</h3>
+    <ul>
+      <li>Número de comprobante de <strong>15 dígitos</strong> (se limpian guiones y espacios).</li>
+      <li>Todos los importes <strong>no negativos</strong>.</li>
+      <li>Que el total cuadre: <code>bases + IVA + propina</code>, con tolerancia de un centavo.</li>
+      <li>No repetir la misma compra: es única por <strong>proveedor + tipo + número</strong>.</li>
+    </ul>
+    <p>
+      El saldo que queda por pagar se calcula solo: <code>total − total_retenido</code>. Si la compra
+      nació de una retención, ese total retenido es el de la retención vinculada.
+    </p>
+  </section>
+
+  <!-- ============================================================ 9 -->
+  <section id="libros">
+    <h2><span class="n">09</span> Los libros</h2>
+    <p class="entrada-sec">
+      Los tres libros miran los mismos asientos contabilizados desde tres ángulos: en orden, cuenta
+      por cuenta y en totales.
+    </p>
+
+    <figure>
+      <div class="figura">
+        <svg viewBox="0 0 1000 320" role="img" aria-label="Los tres libros: diario, mayor y balance de comprobación">
+          <rect class="caja" x="16" y="16" width="310" height="288" rx="10"/>
+          <text class="svg-t" x="32" y="46">Libro diario</text>
+          <text class="svg-s" x="32" y="66">todos los asientos, en orden</text>
+          <line class="conector--fina" x1="32" y1="80" x2="310" y2="80" stroke="#eaecf0" stroke-width="1.5"/>
+          <text class="svg-et" x="32" y="102">FECHA · NÚMERO · CONCEPTO</text>
+          <text class="svg-s" x="32" y="128">03/03 · 2026-000014 · Venta a…</text>
+          <text class="svg-et" x="32" y="148">1.1.02.01 Clientes</text>
+          <text class="svg-et" x="32" y="164">4.1.02 Servicios</text>
+          <text class="svg-s" x="32" y="192">05/03 · 2026-000015 · Compra…</text>
+          <text class="svg-et" x="32" y="212">5.1.05 Compras</text>
+          <text class="svg-et" x="32" y="228">2.1.01 Proveedores</text>
+          <text class="svg-et" x="32" y="262">Totales del rango: debe = haber</text>
+
+          <rect class="caja" x="345" y="16" width="310" height="288" rx="10"/>
+          <text class="svg-t" x="361" y="46">Libro mayor</text>
+          <text class="svg-s" x="361" y="66">el extracto de una cuenta</text>
+          <line x1="361" y1="80" x2="639" y2="80" stroke="#eaecf0" stroke-width="1.5"/>
+          <text class="svg-et" x="361" y="102">SALDO ANTERIOR</text>
+          <text class="svg-s" x="361" y="122">1.1.02.01 Clientes · 3.400,00</text>
+          <text class="svg-et" x="361" y="150">MOVIMIENTOS DEL RANGO</text>
+          <text class="svg-s" x="361" y="170">03/03 · 1.025,00 al debe</text>
+          <text class="svg-s" x="361" y="188">04/03 · 1.025,00 al haber</text>
+          <text class="svg-et" x="361" y="216">SALDO CORRIENTE, LÍNEA A LÍNEA</text>
+          <text class="svg-s" x="361" y="236">3.400,00 → 4.425,00 → 3.400,00</text>
+          <text class="svg-et" x="361" y="268">Saldo final = anterior + debe − haber</text>
+
+          <rect class="caja" x="674" y="16" width="310" height="288" rx="10"/>
+          <text class="svg-t" x="690" y="46">Balance de comprobación</text>
+          <text class="svg-s" x="690" y="66">sumas y saldos por cuenta</text>
+          <line x1="690" y1="80" x2="960" y2="80" stroke="#eaecf0" stroke-width="1.5"/>
+          <text class="svg-et" x="690" y="102">CUENTA · DEBE · HABER · SALDO</text>
+          <text class="svg-s" x="690" y="128">1.1.02.01 · 1.025 · — · 1.025 D</text>
+          <text class="svg-s" x="690" y="150">2.1.01 · — · 547,50 · 547,50 A</text>
+          <text class="svg-s" x="690" y="172">4.1.02 · — · 1.000 · 1.000 A</text>
+          <text class="svg-s" x="690" y="194">5.1.05 · 500 · — · 500 D</text>
+          <text class="svg-et" x="690" y="226">LAS MADRES SUMAN A SUS HIJAS</text>
+          <text class="svg-et" x="690" y="246">los totales se toman de las hojas</text>
+          <text class="svg-et" x="690" y="272">el debe total = el haber total</text>
+        </svg>
+      </div>
+      <figcaption>
+        <b>Figura 8.</b> El diario cuenta <em>qué pasó y cuándo</em>; el mayor, <em>cómo se movió una
+        cuenta</em>; el balance, <em>cuánto hay en cada cuenta</em>.
+      </figcaption>
+    </figure>
+
+    <h3>Libro diario</h3>
+    <p>
+      Toma los asientos <strong>contabilizados</strong> del rango, en orden de fecha y número, y los
+      muestra línea por línea con el total del debe y del haber. Los borradores y los anulados no
+      aparecen. Es el libro que se revisa cuando algo no cuadra.
+    </p>
+
+    <h3>Libro mayor</h3>
+    <p>
+      Es el extracto de una cuenta: primero el <strong>saldo anterior</strong> (todo lo que había antes
+      del rango), luego los movimientos con su <strong>saldo corriente</strong> línea a línea, y al
+      final el <strong>saldo final</strong>. La fórmula es siempre
+      <code>saldo = saldo + debe − haber</code>, con el signo de la partida doble.
+    </p>
+
+    <h3>Balance de comprobación</h3>
+    <p>
+      Suma el debe y el haber de cada cuenta y calcula su saldo deudor o acreedor. Las cuentas madre
+      muestran el acumulado de sus hijas; los grandes totales se toman solo de las hojas para no contar
+      dos veces. Si el libro está bien, el total del debe y el del haber coinciden.
+    </p>
+
+    <div class="aviso aviso--verde">
+      <span class="titulo">Las mismas cifras, también en PDF y Excel</span>
+      <p>
+        El módulo de <strong>Reportes</strong> del proyecto ofrece Libro diario, Libro mayor, Balance de
+        comprobación, Estado de resultados y Estado de situación con los mismos cálculos, filtros de
+        período (día, semana, mes, trimestre, año, rango o todo el historial) y salida en pantalla,
+        PDF o Excel, con el logo del emisor.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============================================================ 10 -->
+  <section id="estados">
+    <h2><span class="n">10</span> Los estados financieros</h2>
+    <p class="entrada-sec">
+      Todos salen de las líneas contabilizadas. Cambia la pregunta: qué se ganó en el período, qué se
+      tiene a una fecha, por dónde se movió el efectivo y cómo cambió el patrimonio.
+    </p>
+
+    <figure>
+      <div class="figura">
+        <svg viewBox="0 0 1000 340" role="img" aria-label="De las líneas contabilizadas a cada estado financiero y su filtro de fechas">
+          <defs>
+            <marker id="f9" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#98a2b3"/>
+            </marker>
+          </defs>
+
+          <rect class="caja caja--marca" x="16" y="132" width="200" height="76" rx="9"/>
+          <text class="svg-t" x="30" y="160">Líneas contabilizadas</text>
+          <text class="svg-s" x="30" y="180">de los asientos con estado</text>
+          <text class="svg-s" x="30" y="196">CONTABILIZADO</text>
+
+          <line class="conector" x1="216" y1="170" x2="252" y2="170"/>
+          <line class="conector" x1="252" y1="30" x2="252" y2="308"/>
+          <line class="conector" x1="252" y1="30" x2="292" y2="30" marker-end="url(#f9)"/>
+          <line class="conector" x1="252" y1="100" x2="292" y2="100" marker-end="url(#f9)"/>
+          <line class="conector" x1="252" y1="170" x2="292" y2="170" marker-end="url(#f9)"/>
+          <line class="conector" x1="252" y1="240" x2="292" y2="240" marker-end="url(#f9)"/>
+          <line class="conector" x1="252" y1="308" x2="292" y2="308" marker-end="url(#f9)"/>
+
+          <rect class="caja caja--verde" x="295" y="8" width="330" height="46" rx="8"/>
+          <text class="svg-t" x="308" y="28">Estado de resultados</text>
+          <text class="svg-s" x="308" y="45">ingresos − costos − gastos, entre dos fechas</text>
+
+          <rect class="caja caja--verde" x="295" y="78" width="330" height="46" rx="8"/>
+          <text class="svg-t" x="308" y="98">Estado de situación financiera</text>
+          <text class="svg-s" x="308" y="115">activo, pasivo y patrimonio a una fecha</text>
+
+          <rect class="caja caja--verde" x="295" y="148" width="330" height="46" rx="8"/>
+          <text class="svg-t" x="308" y="168">Flujos de efectivo</text>
+          <text class="svg-s" x="308" y="185">solo asientos que tocan caja o bancos</text>
+
+          <rect class="caja caja--verde" x="295" y="218" width="330" height="46" rx="8"/>
+          <text class="svg-t" x="308" y="238">Cambios en el patrimonio</text>
+          <text class="svg-s" x="308" y="255">inicial, aumentos, disminuciones y final</text>
+
+          <rect class="caja caja--verde" x="295" y="286" width="330" height="46" rx="8"/>
+          <text class="svg-t" x="308" y="306">Situación inicial</text>
+          <text class="svg-s" x="308" y="323">el mismo estado, a la fecha de apertura</text>
+
+          <rect class="caja caja--ambar" x="676" y="60" width="304" height="200" rx="9"/>
+          <text class="svg-t" x="692" y="88">El resultado siempre está</text>
+          <text class="svg-s" x="692" y="110">Mientras el ejercicio no se cierre, la</text>
+          <text class="svg-s" x="692" y="128">utilidad no vive en una cuenta de</text>
+          <text class="svg-s" x="692" y="146">patrimonio: el estado de situación la</text>
+          <text class="svg-s" x="692" y="164">calcula y la suma al patrimonio para</text>
+          <text class="svg-s" x="692" y="182">que el balance cuadre.</text>
+          <text class="svg-et" x="692" y="208">Activo = Pasivo + Patrimonio + Resultado</text>
+          <text class="svg-et" x="692" y="230">con el cierre hecho, el resultado ya está</text>
+          <text class="svg-et" x="692" y="246">en resultados acumulados</text>
+        </svg>
+      </div>
+      <figcaption>
+        <b>Figura 9.</b> Los cinco informes y su filtro. El de resultados, el de flujos y el de
+        patrimonio se piden por rango de fechas; la situación financiera, «hasta» una fecha; la
+        situación inicial, a la fecha de apertura del ejercicio.
+      </figcaption>
+    </figure>
+
+    <h3>Estado de resultados</h3>
+    <p>
+      Suma los ingresos del rango y les resta costos y gastos, <strong>sin contar el asiento de
+      cierre</strong> (si no, el resultado se anularía a sí mismo). Muestra tres totales y dos
+      resultados intermedios:
+    </p>
+    <ul>
+      <li><code>utilidad bruta = total ingresos − total costos</code></li>
+      <li><code>resultado = utilidad bruta − total gastos</code></li>
+    </ul>
+    <p>
+      Cada cuenta aparece con su valor en signo natural: los ingresos por su haber menos su debe; los
+      costos y gastos por su debe menos su haber.
+    </p>
+
+    <h3>Estado de situación financiera</h3>
+    <p>
+      Es una foto <strong>hasta</strong> una fecha: activo, pasivo y patrimonio con sus totales. Como
+      el resultado del ejercicio todavía no está en una cuenta de patrimonio, el informe lo calcula
+      aparte y lo suma; por eso el balance cuadra incluso en medio del año. Al final muestra la
+      <strong>diferencia</strong> entre activo y pasivo más patrimonio: si no es cero, hay algo que
+      revisar.
+    </p>
+
+    <h3>Estado de flujos de efectivo</h3>
+    <p>
+      Método directo, y solo con las cuentas de <strong>caja y bancos</strong> (y sus hijas) que dice
+      la configuración contable. Cada asiento que toca efectivo se clasifica por su contrapartida:
+    </p>
+    <ul>
+      <li><strong>Operación</strong>: la contrapartida es un ingreso, un costo o un gasto.</li>
+      <li><strong>Inversión</strong>: la contrapartida es activo no corriente (códigos 1.2…).</li>
+      <li><strong>Financiación</strong>: la contrapartida es pasivo o patrimonio.</li>
+    </ul>
+    <p>
+      El informe abre con el <strong>saldo inicial</strong> de efectivo, suma el movimiento del rango
+      y cierra con el <strong>saldo final</strong>.
+    </p>
+
+    <h3>Estado de cambios en el patrimonio</h3>
+    <p>
+      Por cada cuenta de patrimonio (solo hojas): saldo inicial, aumentos del rango, disminuciones y
+      saldo final. Añade una línea con el <strong>resultado del ejercicio</strong> que todavía no se ha
+      cerrado, para que el total del patrimonio sea el real.
+    </p>
+
+    <h3>Estado de situación inicial</h3>
+    <p>
+      Es el mismo estado de situación, pedido a la fecha de apertura del ejercicio (por defecto, el
+      1 de enero): los saldos con los que se abre el año, antes de las operaciones. Tiene su propio
+      permiso, porque es la base de la declaración y del trabajo del contador.
+    </p>
+  </section>
+
+  <!-- ============================================================ 11 -->
+  <section id="cierre">
+    <h2><span class="n">11</span> El cierre del ejercicio</h2>
+    <p class="entrada-sec">
+      Cerrar el año es un asiento: deja en cero las cuentas de ingreso, costo y gasto, y lleva la
+      diferencia a resultados acumulados. Después, el año no admite más movimientos.
+    </p>
+
+    <figure>
+      <div class="figura">
+        <svg viewBox="0 0 1000 320" role="img" aria-label="El cierre lleva ingresos y gastos al resultado del ejercicio y este a resultados acumulados">
+          <defs>
+            <marker id="f10" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#98a2b3"/>
+            </marker>
+          </defs>
+
+          <rect class="caja caja--verde" x="20" y="40" width="250" height="76" rx="9"/>
+          <text class="svg-t" x="34" y="70">Ingresos · grupo 4</text>
+          <text class="svg-s" x="34" y="90">saldo acreedor: se debita</text>
+          <text class="svg-s" x="34" y="106">para dejarlo en cero</text>
+
+          <rect class="caja caja--rojo" x="20" y="200" width="250" height="76" rx="9"/>
+          <text class="svg-t" x="34" y="230">Costos y gastos · grupo 5</text>
+          <text class="svg-s" x="34" y="250">saldo deudor: se acredita</text>
+          <text class="svg-s" x="34" y="266">para dejarlo en cero</text>
+
+          <rect class="caja caja--marca" x="370" y="120" width="250" height="76" rx="9"/>
+          <text class="svg-t" x="384" y="150">Resultado del ejercicio</text>
+          <text class="svg-s" x="384" y="170">3.3.02 · entra y sale</text>
+          <text class="svg-s" x="384" y="186">la utilidad o la pérdida</text>
+
+          <rect class="caja caja--ambar" x="730" y="120" width="250" height="76" rx="9"/>
+          <text class="svg-t" x="744" y="150">Resultados acumulados</text>
+          <text class="svg-s" x="744" y="170">3.3.01 · aquí se queda</text>
+          <text class="svg-s" x="744" y="186">el resultado del año</text>
+
+          <polyline class="conector" points="270,78 320,78 320,140 367,140" marker-end="url(#f10)"/>
+          <text class="svg-et" x="276" y="70">D ingresos</text>
+          <polyline class="conector" points="270,238 320,238 320,176 367,176" marker-end="url(#f10)"/>
+          <text class="svg-et" x="276" y="258">H gastos</text>
+          <line class="conector" x1="620" y1="158" x2="727" y2="158" marker-end="url(#f10)"/>
+          <text class="svg-et" x="632" y="150">la diferencia</text>
+
+          <text class="svg-s" x="20" y="308">El asiento tiene fecha 31 de diciembre y, al contabilizarse, deja cerrados todos los períodos del año.</text>
+        </svg>
+      </div>
+      <figcaption>
+        <b>Figura 10.</b> El cierre no borra nada: agrega un asiento que deja los saldos de resultado
+        en cero y traslada la utilidad (o la pérdida) al patrimonio.
+      </figcaption>
+    </figure>
+
+    <h3>El asiento, línea por línea</h3>
+    <p>
+      Con ingresos por 1.000,00 y gastos por 500,00, el cierre se ve así (las cinco líneas cuadran en
+      1.500,00 por lado):
+    </p>
+
+    <div class="asientos">
+      <div class="asiento">
+        <header><b>Cierre 2026</b><span>31/12/2026 · tipo «cierre» · origen «cierre»</span></header>
+        <div class="cuerpo">
+          <div class="lado debe">
+            <h5>Debe</h5>
+            <ul>
+              <li><span><span class="c">4.1.02</span> Prestación de servicios</span><span class="v">1.000,00</span></li>
+              <li><span><span class="c">3.3.02</span> Resultado del ejercicio</span><span class="v">500,00</span></li>
+            </ul>
+          </div>
+          <div class="lado haber">
+            <h5>Haber</h5>
+            <ul>
+              <li><span><span class="c">5.1.05</span> Compras</span><span class="v">500,00</span></li>
+              <li><span><span class="c">3.3.02</span> Resultado del ejercicio</span><span class="v">500,00</span></li>
+              <li><span><span class="c">3.3.01</span> Resultados acumulados</span><span class="v">500,00</span></li>
+            </ul>
+          </div>
+        </div>
+        <footer><span>Las cuentas de resultado quedan en cero; la utilidad queda en 3.3.01.</span><span class="ok">1.500,00 = 1.500,00</span></footer>
+      </div>
+    </div>
+
+    <p>
+      La cuenta <strong>3.3.02</strong> aparece dos veces —un cargo y un abono iguales— porque la
+      utilidad entra ahí al cerrar los ingresos y gastos, y sale enseguida hacia los acumulados. Su
+      saldo neto es cero; el resultado real vive en <strong>3.3.01</strong>.
+    </p>
+
+    <h3>Qué queda cerrado</h3>
+    <ul>
+      <li>El asiento de cierre queda registrado con origen <code>cierre</code> y el año como identificador: no se puede cerrar dos veces.</li>
+      <li>Todos los períodos de ese año pasan a <strong>cerrados</strong>: no admiten asientos ni anulaciones.</li>
+      <li>No se pueden crear períodos nuevos para ese año mientras siga cerrado.</li>
+    </ul>
+
+    <h3>Reabrir</h3>
+    <p>
+      Reabrir un año <strong>anula</strong> el asiento de cierre —con su motivo— y vuelve a abrir todos
+      sus períodos. Nada se borra: el asiento anulado sigue en el historial y deja de contar para los
+      saldos.
+    </p>
+
+    <div class="aviso aviso--ambar">
+      <span class="titulo">Antes de cerrar</span>
+      <p>
+        Verifique que no queden comprobantes autorizados sin asiento (el resumen contable los cuenta),
+        que los borradores estén contabilizados o eliminados, y que las cuentas por cobrar y por pagar
+        reflejen lo que realmente falta cobrar y pagar.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============================================================ 12 -->
+  <section id="anexos">
+    <h2><span class="n">12</span> Los anexos del SRI</h2>
+    <p class="entrada-sec">
+      Los anexos se generan desde los comprobantes y la contabilidad, con el esquema oficial del SRI.
+      Si falta un dato —una autorización, un campo del empleado—, la generación se detiene y dice
+      exactamente qué falta: no se completa con valores inventados.
+    </p>
+
+    <figure>
+      <div class="figura" style="padding:18px">
+        <div class="tabla-caja" style="margin:0">
+          <table>
+            <thead>
+              <tr>
+                <th>Origen de los datos</th>
+                <th style="text-align:center">ATS<br><span style="font-weight:400;text-transform:none;letter-spacing:0">mensual</span></th>
+                <th style="text-align:center">REOC<br><span style="font-weight:400;text-transform:none;letter-spacing:0">mensual</span></th>
+                <th style="text-align:center">RDEP<br><span style="font-weight:400;text-transform:none;letter-spacing:0">anual</span></th>
+                <th style="text-align:center">CSV<br><span style="font-weight:400;text-transform:none;letter-spacing:0">mensual</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Facturas, notas de crédito y de débito <strong>autorizadas</strong></td>
+                <td style="text-align:center;color:#067647;font-size:18px">●</td>
+                <td style="text-align:center;color:#d0d5dd">·</td>
+                <td style="text-align:center;color:#d0d5dd">·</td>
+                <td style="text-align:center;color:#067647;font-size:18px">●</td>
+              </tr>
+              <tr>
+                <td>Compras del mes (con su sustento y su autorización)</td>
+                <td style="text-align:center;color:#067647;font-size:18px">●</td>
+                <td style="text-align:center;color:#067647;font-size:18px">●</td>
+                <td style="text-align:center;color:#d0d5dd">·</td>
+                <td style="text-align:center;color:#067647;font-size:18px">●</td>
+              </tr>
+              <tr>
+                <td>Retenciones emitidas (IVA, renta e ISD)</td>
+                <td style="text-align:center;color:#067647;font-size:18px">●</td>
+                <td style="text-align:center;color:#067647;font-size:18px">●</td>
+                <td style="text-align:center;color:#d0d5dd">·</td>
+                <td style="text-align:center;color:#d0d5dd">·</td>
+              </tr>
+              <tr>
+                <td>Empleados del año (ficha RDEP)</td>
+                <td style="text-align:center;color:#d0d5dd">·</td>
+                <td style="text-align:center;color:#d0d5dd">·</td>
+                <td style="text-align:center;color:#067647;font-size:18px">●</td>
+                <td style="text-align:center;color:#d0d5dd">·</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <figcaption>
+        <b>Figura 11.</b> Qué alimenta cada anexo. El CSV no sustituye al ATS: es la hoja de trabajo
+        con las mismas bases, para conciliar antes de presentar.
+      </figcaption>
+    </figure>
+
+    <h3>ATS — Anexo Transaccional Simplificado</h3>
+    <p>
+      Se arma por mes con el XSD oficial: número de RUC del informante, año, mes, total de ventas,
+      <strong>compras</strong>, <strong>ventas</strong> y <strong>ventas por establecimiento</strong>.
+      Las fechas van como <code>DD/MM/AAAA</code> y los importes con punto decimal y dos decimales,
+      como los valida el esquema. Las notas de crédito entran con signo negativo.
+    </p>
+    <p>
+      Cada compra necesita su <strong>autorización</strong>; cada venta, su comprobante autorizado.
+      Sin eso, el ATS no se puede presentar y el sistema lo dice.
+    </p>
+
+    <h3>REOC — Retenciones en la Fuente por Otros Conceptos</h3>
+    <p>
+      Lleva, por cada compra del mes, las <strong>retenciones de renta</strong> aplicadas: código de
+      retención, porcentaje, base gravada y valor retenido, junto con los datos del proveedor, del
+      comprobante y de la retención. También exige la autorización del documento sustento.
+    </p>
+
+    <h3>RDEP — Retenciones en la Fuente bajo Relación de Dependencia</h3>
+    <p>
+      Es <strong>anual</strong> y va por empleado, con los campos del esquema oficial (sueldos,
+      sobresueldos, décimos, fondo de reserva, aportes al IESS, deducciones, base imponible, impuesto
+      causado y retención). El encabezado toma del sistema el RUC del emisor, el año, el
+      <strong>tipo de empleador</strong> y el <strong>ente de seguridad social</strong>; la ficha de
+      cada empleado aporta lo demás.
+    </p>
+    <p>
+      Antes de generar, se verifican los datos mínimos: identificación, apellidos y nombres (entre 2 y
+      100 letras, sin acentos problemáticos) y establecimiento. Si algo falta, se detiene y se nombra
+      al empleado y el campo.
+    </p>
+
+    <h3>Registros para las declaraciones</h3>
+    <p>
+      Además de los XML, el módulo muestra en pantalla los números que van a las declaraciones
+      mensuales, para revisarlos antes de presentar:
+    </p>
+    <ul>
+      <li>
+        <strong>Resumen de IVA (formulario 104)</strong>: bases 0 %, gravada y exenta de ventas y de
+        compras; IVA de ventas y de compras (solo con sustento 01); retenciones de IVA efectuadas y
+        recibidas; y el resultado:
+        <code>IVA por pagar = IVA ventas − IVA compras − retenciones de IVA</code>.
+      </li>
+      <li>
+        <strong>Resumen de retenciones (formulario 103)</strong>: agrupado por impuesto y código de
+        retención, con base, valor, número de comprobantes y porcentaje.
+      </li>
+      <li><strong>Registro de ventas</strong> y <strong>registro de compras</strong>, con el formato que se entrega al SRI.</li>
+    </ul>
+
+    <div class="aviso">
+      <span class="titulo">El sistema no inventa datos fiscales</span>
+      <p>
+        Los códigos de retención, las tarifas de IVA y los tipos de documento son los del catálogo del
+        SRI. Si el SRI devuelve un error, el sistema lo muestra con su identificador y su texto para
+        que se corrija; no lo disimula.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============================================================ 13 -->
+  <section id="ajustes">
+    <h2><span class="n">13</span> Ajustes y permisos</h2>
+    <p class="entrada-sec">
+      El módulo tiene dos interruptores y un permiso por pantalla. Nada de esto vive en
+      <code>settings.py</code>: se guarda en la base y vale al momento.
+    </p>
+
+    <h3>Los dos ajustes</h3>
+    <div class="tabla-caja">
+      <table>
+        <thead>
+          <tr><th>Clave</th><th>De serie</th><th>Qué hace</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>contabilidad_contabilizar_al_autorizar</code></td>
+            <td><span class="et et--verde">sí</span></td>
+            <td>Al autorizarse un comprobante del SRI, armar su asiento con las cuentas de la configuración.</td>
+          </tr>
+          <tr>
+            <td><code>contabilidad_periodo_automatico</code></td>
+            <td><span class="et et--verde">sí</span></td>
+            <td>Abrir solo el período del mes de cada asiento. Con «no», los períodos se abren a mano.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Se cambian en el admin (<strong>Contabilidad → Ajustes de la contabilidad</strong>). La clave,
+      el tipo y la descripción los declara el paquete y se refrescan al migrar; lo único editable es
+      el valor.
+    </p>
+
+    <h3>Un permiso por pantalla</h3>
+    <p>
+      Cada pantalla pide su opción a <code>personalize_options</code>, y la lectura y la escritura se
+      dan por separado: quien solo puede leer ve la pantalla sin los botones que escriben.
+    </p>
+
+    <div class="tabla-caja">
+      <table>
+        <thead>
+          <tr><th>Opción</th><th>Pantalla</th><th>Dirección</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>contabilidad</code></td><td>Resumen contable</td><td><code>/contabilidad/</code></td></tr>
+          <tr><td><code>plan_cuentas</code></td><td>Plan de cuentas</td><td><code>/contabilidad/plan/</code></td></tr>
+          <tr><td><code>asientos</code></td><td>Asientos contables</td><td><code>/contabilidad/asientos/</code></td></tr>
+          <tr><td><code>libro_diario</code></td><td>Libro diario</td><td><code>/contabilidad/libro-diario/</code></td></tr>
+          <tr><td><code>libro_mayor</code></td><td>Libro mayor</td><td><code>/contabilidad/libro-mayor/</code></td></tr>
+          <tr><td><code>balance_comprobacion</code></td><td>Balance de comprobación</td><td><code>/contabilidad/balance/</code></td></tr>
+          <tr><td><code>estados_financieros</code></td><td>Estados financieros</td><td><code>/contabilidad/estados/</code></td></tr>
+          <tr><td><code>estado_inicial</code></td><td>Situación inicial</td><td><code>/contabilidad/estados/situacion-inicial/</code></td></tr>
+          <tr><td><code>cierre_contable</code></td><td>Cierre contable</td><td><code>/contabilidad/cierre/</code></td></tr>
+          <tr><td><code>compras</code></td><td>Compras</td><td><code>/contabilidad/compras/</code></td></tr>
+          <tr><td><code>anexos_sri</code></td><td>Anexos del SRI, IVA y retenciones</td><td><code>/contabilidad/anexos/</code></td></tr>
+          <tr><td><code>empleados</code></td><td>Empleados (RDEP)</td><td><code>/contabilidad/empleados/</code></td></tr>
+          <tr><td><code>configuracion_contable</code></td><td>Configuración contable</td><td><code>/contabilidad/configuracion/</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="aviso">
+      <span class="titulo">Si el paquete de permisos no está puesto</span>
+      <p>
+        Los modelos, los servicios y los anexos siguen funcionando —y las pruebas también—, pero las
+        pantallas no se pueden usar. En esta instalación está puesto y es lo que dibuja el menú.
+      </p>
+    </div>
+
+    <h3>El resumen contable</h3>
+    <p>
+      La pantalla de entrada del módulo (<code>/contabilidad/</code>) reúne, del mes en curso: el
+      estado de resultados, el estado de situación si hay configuración, el resumen de IVA, los
+      últimos asientos, y tres contadores que conviene mirar: <strong>comprobantes autorizados sin
+      asiento</strong>, <strong>asientos en borrador</strong> y <strong>número de cuentas</strong>.
+      Desde ahí mismo se lanza «Contabilizar pendientes».
+    </p>
+  </section>
+
+  <!-- ============================================================ 14 -->
+  <section id="ejemplo">
+    <h2><span class="n">14</span> Un ejemplo de punta a punta</h2>
+    <p class="entrada-sec">
+      Una venta de servicios con retenciones del cliente, su cobro, una compra con retención al
+      proveedor y el cierre del año. Todos los importes cuadran entre sí.
+    </p>
+
+    <h3>Paso 1 · La factura</h3>
+    <p>
+      Servicio por <strong>1.000,00</strong> con IVA del 15 % (<strong>150,00</strong>), total
+      <strong>1.150,00</strong>. El cliente retiene el <strong>70 % del IVA</strong> (105,00) y el
+      <strong>2 % de renta</strong> (20,00), así que paga <strong>1.025,00</strong>.
+    </p>
+
+    <div class="asientos">
+      <div class="asiento">
+        <header><b>Asiento de venta</b><span>origen «factura» · tipo «venta»</span></header>
+        <div class="cuerpo">
+          <div class="lado debe">
+            <h5>Debe</h5>
+            <ul>
+              <li><span><span class="c">1.1.02.01</span> Clientes</span><span class="v">1.025,00</span></li>
+              <li><span><span class="c">1.1.02.03</span> Ret. de IVA por cobrar</span><span class="v">105,00</span></li>
+              <li><span><span class="c">1.1.02.04</span> Ret. de renta por cobrar</span><span class="v">20,00</span></li>
+            </ul>
+          </div>
+          <div class="lado haber">
+            <h5>Haber</h5>
+            <ul>
+              <li><span><span class="c">4.1.02</span> Prestación de servicios</span><span class="v">1.000,00</span></li>
+              <li><span><span class="c">2.1.05.01</span> IVA por pagar</span><span class="v">150,00</span></li>
+            </ul>
+          </div>
+        </div>
+        <footer><span>El IVA retenido y la renta retenida quedan como cuentas por cobrar.</span><span class="ok">1.150,00 = 1.150,00</span></footer>
+      </div>
+    </div>
+
+    <h3>Paso 2 · El cobro</h3>
+    <p>
+      Cuando el cliente paga, se registra un asiento manual. Si el dinero entra a la caja del turno,
+      la contrapartida es Caja; si entra al banco, es Bancos.
+    </p>
+
+    <div class="asientos">
+      <div class="asiento">
+        <header><b>Cobro al cliente</b><span>asiento manual · tipo «diario»</span></header>
+        <div class="cuerpo">
+          <div class="lado debe">
+            <h5>Debe</h5>
+            <ul><li><span><span class="c">1.1.01.01</span> Caja</span><span class="v">1.025,00</span></li></ul>
+          </div>
+          <div class="lado haber">
+            <h5>Haber</h5>
+            <ul><li><span><span class="c">1.1.02.01</span> Clientes</span><span class="v">1.025,00</span></li></ul>
+          </div>
+        </div>
+        <footer><span>La cuenta por cobrar del cliente queda en cero.</span><span class="ok">1.025,00 = 1.025,00</span></footer>
+      </div>
+    </div>
+
+    <h3>Paso 3 · La compra con retención</h3>
+    <p>
+      Factura del proveedor por <strong>500,00</strong> más IVA de <strong>75,00</strong>: total
+      <strong>575,00</strong>. Se le retiene <strong>1 % de renta</strong> (5,00) y
+      <strong>30 % del IVA</strong> (22,50). Se le paga <strong>547,50</strong>.
+    </p>
+
+    <div class="asientos asientos--dos">
+      <div class="asiento">
+        <header><b>Asiento de compra</b><span>origen «compra»</span></header>
+        <div class="cuerpo">
+          <div class="lado debe">
+            <h5>Debe</h5>
+            <ul>
+              <li><span><span class="c">5.1.05</span> Compras</span><span class="v">500,00</span></li>
+              <li><span><span class="c">1.1.04.01</span> IVA crédito tributario</span><span class="v">75,00</span></li>
+            </ul>
+          </div>
+          <div class="lado haber">
+            <h5>Haber</h5>
+            <ul><li><span><span class="c">2.1.01</span> Proveedores</span><span class="v">575,00</span></li></ul>
+          </div>
+        </div>
+        <footer><span>El IVA es crédito porque el sustento es 01.</span></footer>
+      </div>
+
+      <div class="asiento">
+        <header><b>Asiento de la retención</b><span>origen «retención»</span></header>
+        <div class="cuerpo">
+          <div class="lado debe">
+            <h5>Debe</h5>
+            <ul><li><span><span class="c">2.1.01</span> Proveedores</span><span class="v">27,50</span></li></ul>
+          </div>
+          <div class="lado haber">
+            <h5>Haber</h5>
+            <ul>
+              <li><span><span class="c">2.1.05.02</span> Ret. de renta por pagar</span><span class="v">5,00</span></li>
+              <li><span><span class="c">2.1.05.03</span> Ret. de IVA por pagar</span><span class="v">22,50</span></li>
+            </ul>
+          </div>
+        </div>
+        <footer><span>Rebaja lo que se le debe al proveedor.</span></footer>
+      </div>
+    </div>
+
+    <h3>Paso 4 · El cierre</h3>
+    <p>
+      El año tiene 1.000,00 de ingresos y 500,00 de gastos: una utilidad de <strong>500,00</strong>.
+      El asiento de cierre es el de la sección anterior. Después, las cuentas 4 y 5 quedan en cero y
+      la utilidad vive en <strong>3.3.01 Resultados acumulados</strong>.
+    </p>
+
+    <h3>Paso 5 · La comprobación</h3>
+    <p>
+      Con el cierre hecho, el estado de situación financiera queda así —y cuadra:
+    </p>
+
+    <div class="tabla-caja">
+      <table>
+        <thead>
+          <tr><th>Cuenta</th><th class="num">Debe</th><th class="num">Haber</th><th class="num">Saldo</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="cod">1.1.01.01 Caja</td><td class="num">1.025,00</td><td class="num">—</td><td class="num">1.025,00</td></tr>
+          <tr><td class="cod">1.1.02.03 Ret. de IVA por cobrar</td><td class="num">105,00</td><td class="num">—</td><td class="num">105,00</td></tr>
+          <tr><td class="cod">1.1.02.04 Ret. de renta por cobrar</td><td class="num">20,00</td><td class="num">—</td><td class="num">20,00</td></tr>
+          <tr><td class="cod">1.1.04.01 IVA crédito tributario</td><td class="num">75,00</td><td class="num">—</td><td class="num">75,00</td></tr>
+          <tr><td class="cod">2.1.01 Proveedores</td><td class="num">27,50</td><td class="num">575,00</td><td class="num">547,50</td></tr>
+          <tr><td class="cod">2.1.05.01 IVA por pagar</td><td class="num">—</td><td class="num">150,00</td><td class="num">150,00</td></tr>
+          <tr><td class="cod">2.1.05.02 Ret. de renta por pagar</td><td class="num">—</td><td class="num">5,00</td><td class="num">5,00</td></tr>
+          <tr><td class="cod">2.1.05.03 Ret. de IVA por pagar</td><td class="num">—</td><td class="num">22,50</td><td class="num">22,50</td></tr>
+          <tr><td class="cod">3.3.01 Resultados acumulados</td><td class="num">—</td><td class="num">500,00</td><td class="num">500,00</td></tr>
+        </tbody>
+        <tfoot>
+          <tr><td>Activo</td><td class="num"></td><td class="num"></td><td class="num">1.225,00</td></tr>
+          <tr><td>Pasivo</td><td class="num"></td><td class="num"></td><td class="num">725,00</td></tr>
+          <tr><td>Patrimonio</td><td class="num"></td><td class="num"></td><td class="num">500,00</td></tr>
+          <tr><td>Pasivo + patrimonio</td><td class="num"></td><td class="num"></td><td class="num">1.225,00</td></tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <div class="aviso aviso--verde">
+      <span class="titulo">Cuadra</span>
+      <p>
+        Activo 1.225,00 = Pasivo 725,00 + Patrimonio 500,00. Los 105,00 y 20,00 de retenciones por
+        cobrar son activo: se convierten en crédito tributario o en pago de impuestos cuando se usan.
+      </p>
+    </div>
+
+    <h3>Lo que diría el resumen de IVA</h3>
+    <p>Con estos mismos números, el formulario 104 del período queda:</p>
+    <div class="tabla-caja">
+      <table>
+        <thead><tr><th>Concepto</th><th class="num">Importe</th></tr></thead>
+        <tbody>
+          <tr><td>IVA de ventas</td><td class="num">150,00</td></tr>
+          <tr><td>IVA de compras con derecho a crédito</td><td class="num">− 75,00</td></tr>
+          <tr><td>Retención de IVA que le hicieron (recibida)</td><td class="num">− 105,00</td></tr>
+          <tr><td>Retención de IVA que hizo (efectuada)</td><td class="num">− 22,50</td></tr>
+        </tbody>
+        <tfoot>
+          <tr><td>IVA por pagar del período</td><td class="num">− 52,50</td></tr>
+        </tfoot>
+      </table>
+    </div>
+    <p>
+      El resultado negativo es un <strong>saldo a favor</strong> del contribuyente en ese período: el
+      sistema lo muestra tal cual, sin forzarlo a cero.
+    </p>
+  </section>
+
+  <!-- ============================================================ 15 -->
+  <section id="errores">
+    <h2><span class="n">15</span> Errores típicos y qué hacer</h2>
+    <p class="entrada-sec">
+      Los mensajes están escritos para resolverlos sin adivinar: dicen la cuenta, la fecha o el
+      asiento que hay que corregir.
+    </p>
+
+    <div class="tabla-caja">
+      <table>
+        <thead>
+          <tr><th>Mensaje</th><th>Qué significa</th><th>Qué hacer</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>«No hay configuración contable…»</td>
+            <td>No existe una configuración activa.</td>
+            <td>Cree una en «Configuración contable» y elija las cuentas.</td>
+          </tr>
+          <tr>
+            <td>«Falta elegir la cuenta de «X»…»</td>
+            <td>Esa cuenta del mapa está vacía.</td>
+            <td>Complétela en la misma pantalla; el nombre indica cuál.</td>
+          </tr>
+          <tr>
+            <td>«El período «Marzo de 2026» está cerrado…»</td>
+            <td>La fecha cae en un período ya cerrado.</td>
+            <td>Reábralo en «Cierre contable» o use una fecha abierta.</td>
+          </tr>
+          <tr>
+            <td>«No hay un período contable para el 15/03/2026…»</td>
+            <td>El ajuste automático está en «no» y el período no existe.</td>
+            <td>Cree el período o active <code>contabilidad_periodo_automatico</code>.</td>
+          </tr>
+          <tr>
+            <td>«El asiento no cuadra: debe… y haber…»</td>
+            <td>Las líneas no suman lo mismo.</td>
+            <td>Revise importes y lados; el asiento no entra hasta que cuadre.</td>
+          </tr>
+          <tr>
+            <td>«Un asiento necesita al menos dos líneas…»</td>
+            <td>Falta la contrapartida.</td>
+            <td>Agregue la línea que falta (debe o haber).</td>
+          </tr>
+          <tr>
+            <td>«La cuenta 1.1.02 tiene hijas: use una cuenta de último nivel.»</td>
+            <td>Se intentó mover una cuenta madre.</td>
+            <td>Elija la hoja correspondiente.</td>
+          </tr>
+          <tr>
+            <td>«Un asiento anulado no se puede contabilizar…»</td>
+            <td>Se intentó reutilizar un asiento anulado.</td>
+            <td>Haga uno nuevo.</td>
+          </tr>
+          <tr>
+            <td>«El ejercicio 2026 ya está cerrado.»</td>
+            <td>Ya existe el asiento de cierre de ese año.</td>
+            <td>Reabra el ejercicio antes de agregar movimientos.</td>
+          </tr>
+          <tr>
+            <td>«Ese período tiene asientos en borrador…»</td>
+            <td>No se puede cerrar con borradores.</td>
+            <td>Contabilícelos o bórrelos.</td>
+          </tr>
+          <tr>
+            <td>«La compra … no tiene autorización: el REOC no se puede presentar.»</td>
+            <td>Falta el número de autorización del documento sustento.</td>
+            <td>Complete la compra con su autorización y vuelva a generar.</td>
+          </tr>
+          <tr>
+            <td>«El empleado … no tiene …, el RDEP no se puede generar.»</td>
+            <td>La ficha del empleado está incompleta.</td>
+            <td>Complete los campos que el mensaje enumera.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============================================================ 16 -->
+  <section id="puesta-en-marcha">
+    <h2><span class="n">16</span> Puesta en marcha</h2>
+    <p class="entrada-sec">
+      El orden importa: sin plan de cuentas y sin configuración no hay asientos automáticos; sin
+      período abierto no hay dónde ponerlos.
+    </p>
+
+    <ol>
+      <li><strong>Migrar.</strong> <code>python manage.py migrate</code> crea las tablas, siembra el plan de cuentas, deja las opciones del menú y los dos ajustes.</li>
+      <li><strong>Revisar el plan</strong> en «Plan de cuentas» y ajustar nombres o añadir cuentas propias si el negocio lo pide.</li>
+      <li><strong>Completar la configuración contable</strong>: las 23 cuentas del mapa y los dos datos del RDEP.</li>
+      <li><strong>Abrir el período</strong> del mes en «Cierre contable» (o dejar que se abra solo con el ajuste automático).</li>
+      <li><strong>Abrir la caja del turno</strong> antes de la primera factura: sin caja abierta no se factura.</li>
+      <li><strong>Facturar.</strong> Al autorizarse el comprobante, el asiento se arma solo.</li>
+      <li><strong>Revisar el resumen contable</strong>: comprobantes sin asiento, borradores, resultado del mes e IVA.</li>
+      <li><strong>Cerrar el mes</strong> cuando ya no haya movimientos; generar el ATS, el REOC y los registros.</li>
+      <li><strong>Cerrar el ejercicio</strong> al terminar el año; guardar el estado de situación y el de resultados.</li>
+    </ol>
+
+    <div class="aviso aviso--marca">
+      <span class="titulo">Los dos comandos que conviene conocer</span>
+      <p>
+        <code>python manage.py sembrar_plan_cuentas</code> — crea las cuentas que falten y deja la
+        configuración apuntando a ellas, sin pisar lo existente.<br>
+        <code>python manage.py contabilizar_comprobantes</code> — contabiliza los comprobantes
+        autorizados que quedaron sin asiento e informa los errores.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============================================================ 17 -->
+  <section id="codigo">
+    <h2><span class="n">17</span> Dónde está en el código</h2>
+    <p class="entrada-sec">
+      Por si hay que leerlo o cambiarlo: cada pieza explicada arriba tiene su archivo.
+    </p>
+
+    <div class="tabla-caja">
+      <table>
+        <thead>
+          <tr><th>Qué</th><th>Archivo</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Modelos: cuentas, asientos, líneas, períodos, compras, empleados y configuración</td>
+            <td><a href="https://github.com/jurdin32/conta_ec/blob/main/src/conta_ec/django/models.py">conta_ec/django/models.py</a></td>
+          </tr>
+          <tr>
+            <td>El motor: asientos de cada comprobante, compras, retenciones y cierre</td>
+            <td><a href="https://github.com/jurdin32/conta_ec/blob/main/src/conta_ec/django/servicios.py">conta_ec/django/servicios.py</a></td>
+          </tr>
+          <tr>
+            <td>Libros, estados financieros, IVA y retenciones</td>
+            <td><a href="https://github.com/jurdin32/conta_ec/blob/main/src/conta_ec/django/informes.py">conta_ec/django/informes.py</a></td>
+          </tr>
+          <tr>
+            <td>ATS, REOC, RDEP y CSV</td>
+            <td><a href="https://github.com/jurdin32/conta_ec/blob/main/src/conta_ec/django/anexos.py">conta_ec/django/anexos.py</a></td>
+          </tr>
+          <tr>
+            <td>Plan de cuentas inicial y mapa de cuentas propuesto</td>
+            <td><a href="https://github.com/jurdin32/conta_ec/blob/main/src/conta_ec/django/plan.py">conta_ec/django/plan.py</a></td>
+          </tr>
+          <tr>
+            <td>La señal que contabiliza al autorizar</td>
+            <td><a href="https://github.com/jurdin32/conta_ec/blob/main/src/conta_ec/django/signals.py">conta_ec/django/signals.py</a></td>
+          </tr>
+          <tr>
+            <td>Ajustes declarados por el paquete</td>
+            <td><a href="https://github.com/jurdin32/conta_ec/blob/main/src/conta_ec/django/ajustes.py">conta_ec/django/ajustes.py</a></td>
+          </tr>
+          <tr>
+            <td>Pantallas y direcciones</td>
+            <td><a href="https://github.com/jurdin32/conta_ec/blob/main/src/conta_ec/django/views.py">views.py</a> · <a href="https://github.com/jurdin32/conta_ec/blob/main/src/conta_ec/django/urls.py">urls.py</a></td>
+          </tr>
+          <tr>
+            <td>Dónde se monta el módulo en este proyecto</td>
+            <td><a href="../../facturero/urls_privado.py">facturero/urls_privado.py</a> · <a href="../../facturero/settings.py">facturero/settings.py</a></td>
+          </tr>
+          <tr>
+            <td>Plantillas de las pantallas de contabilidad</td>
+            <td><a href="../../templates/contabilidad/">templates/contabilidad/</a></td>
+          </tr>
+          <tr>
+            <td>Los mismos informes en el módulo de reportes del proyecto</td>
+            <td><a href="../../reportes/consultas.py">reportes/consultas.py</a> · <a href="../../reportes/catalogo.py">reportes/catalogo.py</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============================================================ 18 -->
+  <section id="glosario">
+    <h2><span class="n">18</span> Glosario</h2>
+    <div class="tabla-caja">
+      <table>
+        <thead><tr><th>Término</th><th>Qué es en este sistema</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Partida doble</strong></td><td>Método por el que cada operación se registra en dos lados que suman lo mismo: el debe y el haber.</td></tr>
+          <tr><td><strong>Debe</strong></td><td>Columna izquierda de la cuenta. Aumenta el activo, los costos y los gastos.</td></tr>
+          <tr><td><strong>Haber</strong></td><td>Columna derecha. Aumenta el pasivo, el patrimonio y los ingresos.</td></tr>
+          <tr><td><strong>Asiento</strong></td><td>El conjunto de líneas de una operación, con su fecha, concepto y número.</td></tr>
+          <tr><td><strong>Cuenta hoja</strong></td><td>La de último nivel; es la única que recibe asientos.</td></tr>
+          <tr><td><strong>Período</strong></td><td>Rango de fechas abierto o cerrado; normalmente un mes.</td></tr>
+          <tr><td><strong>Libro diario</strong></td><td>Todos los asientos contabilizados, en orden cronológico.</td></tr>
+          <tr><td><strong>Libro mayor</strong></td><td>Los movimientos de una cuenta, con su saldo corriente.</td></tr>
+          <tr><td><strong>Balance de comprobación</strong></td><td>Sumas y saldos de todas las cuentas; comprueba que el debe y el haber coincidan.</td></tr>
+          <tr><td><strong>ATS</strong></td><td>Anexo Transaccional Simplificado: compras, ventas y retenciones del mes.</td></tr>
+          <tr><td><strong>REOC</strong></td><td>Anexo de Retenciones en la Fuente por Otros Conceptos.</td></tr>
+          <tr><td><strong>RDEP</strong></td><td>Anexo de Retenciones en la Fuente bajo Relación de Dependencia, anual.</td></tr>
+          <tr><td><strong>Sustento</strong></td><td>Código de la tabla 5 del SRI que dice qué documento respalda una compra y si da derecho a crédito de IVA.</td></tr>
+          <tr><td><strong>Crédito tributario</strong></td><td>El IVA de las compras que se descuenta del IVA de las ventas.</td></tr>
+          <tr><td><strong>Idempotente</strong></td><td>Que ejecutarlo dos veces produce el mismo resultado: el asiento no se duplica.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  </main>
+</div>
+
+<footer class="pie">
+  <p>Documento de la instalación de Facturero · escrito a partir del código de <code>conta_ec</code> y de este proyecto.</p>
+  <p>El resto de los procesos del sistema —configuración, catálogos, inventario, caja, tienda y reportes— está en <a href="sistema.html">Cómo funciona el sistema</a>.</p>
+</footer>
+
+</body>
+</html>

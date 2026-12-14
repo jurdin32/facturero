@@ -1,0 +1,27 @@
+{% comment %}Una tarjeta de reporte con su acción principal y las salidas de archivo.{% endcomment %}
+<article class="reporte-tarjeta" data-reporte="{{ reporte.clave }}">
+  <div class="reporte-tarjeta-cabecera">
+    <span class="reporte-tarjeta-icono" aria-hidden="true">
+      <span class="mif-{{ reporte.icono|default:'charts' }}"></span>
+    </span>
+    <div>
+      <h3 class="reporte-tarjeta-titulo">{{ reporte.nombre }}</h3>
+      <span class="reporte-tarjeta-grupo">{{ grupo }}</span>
+    </div>
+  </div>
+  <p class="reporte-tarjeta-texto">{{ reporte.descripcion }}</p>
+  {% if reporte.base %}
+    <p class="reporte-tarjeta-base">{{ reporte.base }}</p>
+  {% endif %}
+  <div class="reporte-tarjeta-acciones">
+    <a class="button primary small" href="{% url 'reportes:reporte' reporte.clave %}?{{ filtro.consulta }}">
+      <span class="mif-charts"></span> Ver reporte
+    </a>
+    <a class="button small outline" href="{% url 'reportes:reporte' reporte.clave %}?{{ filtro.consulta }}&amp;formato=pdf" target="_blank" rel="noopener" title="Abrir en PDF">
+      <span class="mif-description"></span> PDF
+    </a>
+    <a class="button small outline" href="{% url 'reportes:reporte' reporte.clave %}?{{ filtro.consulta }}&amp;formato=xlsx" title="Descargar en Excel">
+      <span class="mif-download"></span> Excel
+    </a>
+  </div>
+</article>

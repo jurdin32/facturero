@@ -1,10 +1,11 @@
 {% extends "tienda/base.html" %}
+{% load tiendas %}
 
 {% block titulo %}Mis pedidos{% endblock %}
 
 {% block contenido %}
 <div class="lienzo">
-  <p class="migas"><a href="{% url 'tienda:portada' %}">Inicio</a> › Mis pedidos</p>
+  <p class="migas"><a href="{% url_tienda 'portada' %}">Inicio</a> › Mis pedidos</p>
 
   <div class="dos-columnas">
     <div class="panel">

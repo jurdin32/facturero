@@ -1,0 +1,327 @@
+"""Pruebas de multitienda: tiendas por dominio, usuarios, dinero y reputación."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+from personalize_options import ajustes
+from personalize_options.models import Opcion
+
+from tienda.models import Pedido, ProductoTienda, Resena
+
+from .models import MiembroTienda, MovimientoMonetario, Tienda
+from .servicios import porcentaje_global, registrar_venta, reputacion_de_tienda
+
+__all__ = [
+    "PruebasDeTiendas",
+    "PruebasDelControlMonetario",
+    "PruebasDeLaReputacion",
+]
+
+
+class PruebasDeTiendas(TestCase):
+    def setUp(self):
+        self.dueno = get_user_model().objects.create_superuser(
+            "dueno", "dueno@example.com", "clave-de-pruebas"
+        )
+        self.client.force_login(self.dueno)
+
+    def _crear_tienda(self, slug="compuventas", porcentaje="20"):
+        return Tienda.objects.create(
+            nombre="Compuventas",
+            slug=slug,
+            administrador=None,
+            porcentaje_ganancia=Decimal(porcentaje) if porcentaje is not None else None,
+        )
+
+    def test_el_dueno_crea_una_tienda_con_su_administrador(self):
+        respuesta = self.client.post(
+            reverse("multitienda:tienda_nueva"),
+            {
+                "nombre": "Compuventas",
+                "slug": "compuventas",
+                "descripcion": "Equipos de cómputo",
+                "color_primario": "#1570ef",
+                "porcentaje_ganancia": "15",
+                "activa": "on",
+                "admin_username": "admin_compuventas",
+                "admin_first_name": "Ana",
+                "admin_last_name": "Torres",
+                "admin_email": "ana@example.com",
+                "admin_password": "Clave-Segura-2026!",
+            },
+        )
+        tienda = Tienda.objects.get(slug="compuventas")
+        self.assertRedirects(respuesta, f"/wadmin/multitienda/tiendas/{tienda.pk}/")
+        self.assertIsNotNone(tienda.administrador)
+        self.assertEqual(tienda.administrador.username, "admin_compuventas")
+        self.assertTrue(tienda.administrador.check_password("Clave-Segura-2026!"))
+        self.assertFalse(tienda.administrador.is_superuser)
+        self.assertTrue(
+            MiembroTienda.objects.filter(
+                tienda=tienda,
+                usuario=tienda.administrador,
+                rol=MiembroTienda.Rol.ADMINISTRADOR,
+            ).exists()
+        )
+
+    def test_la_tienda_tiene_su_direccion_en_el_dominio(self):
+        tienda = self._crear_tienda()
+        productotienda = ProductoTienda.objects.create(
+            codigo_principal="P-100",
+            descripcion="Laptop",
+            titulo="Laptop 14",
+            tienda=tienda,
+            publicado=True,
+            precio_web=Decimal("500.00"),
+        )
+        raiz = self.client.get("/")
+        propia = self.client.get(f"/{tienda.slug}/")
+        ficha = self.client.get(f"/{tienda.slug}/p/{productotienda.slug}/")
+        self.assertEqual(propia.status_code, 200)
+        self.assertContains(propia, "Laptop 14")
+        self.assertNotContains(raiz, "Laptop 14")
+        self.assertEqual(ficha.status_code, 200)
+        self.assertContains(ficha, f"/{tienda.slug}/p/")
+        self.assertEqual(self.client.get("/no-existe-como-tienda/").status_code, 404)
+
+    def test_una_tienda_no_puede_usar_una_direccion_reservada(self):
+        from django.core.exceptions import ValidationError
+
+        tienda = Tienda(nombre="Admin", slug="wadmin")
+        with self.assertRaises(ValidationError):
+            tienda.full_clean()
+
+    def test_el_administrador_de_tienda_crea_sus_usuarios(self):
+        tienda = self._crear_tienda()
+        admin = get_user_model().objects.create_user("admin_tienda", password="clave-admin")
+        MiembroTienda.objects.create(
+            tienda=tienda, usuario=admin, rol=MiembroTienda.Rol.ADMINISTRADOR
+        )
+        tienda.administrador = admin
+        tienda.save()
+        self.client.force_login(admin)
+
+        pantalla = self.client.get(reverse("multitienda:mi_tienda"))
+        self.assertEqual(pantalla.status_code, 200)
+        respuesta = self.client.post(
+            reverse("multitienda:usuario_tienda_nuevo"),
+            {
+                "username": "vendedor1",
+                "first_name": "Luis",
+                "last_name": "Pérez",
+                "email": "luis@example.com",
+                "is_active": "on",
+                "clave": "Clave-Segura-2026!",
+                "clave2": "Clave-Segura-2026!",
+                "rol": MiembroTienda.Rol.VENDEDOR,
+            },
+        )
+        self.assertRedirects(respuesta, reverse("multitienda:usuarios_tienda"))
+        nuevo = get_user_model().objects.get(username="vendedor1")
+        self.assertTrue(nuevo.check_password("Clave-Segura-2026!"))
+        self.assertFalse(nuevo.is_staff)
+        self.assertTrue(
+            MiembroTienda.objects.filter(
+                tienda=tienda, usuario=nuevo, rol=MiembroTienda.Rol.VENDEDOR
+            ).exists()
+        )
+
+    def test_el_administrador_no_toca_usuarios_de_otra_tienda(self):
+        tienda_a = self._crear_tienda("tienda-a")
+        tienda_b = self._crear_tienda("tienda-b")
+        admin = get_user_model().objects.create_user("admin_a", password="clave")
+        ajeno = get_user_model().objects.create_user("ajeno", password="clave")
+        MiembroTienda.objects.create(
+            tienda=tienda_a, usuario=admin, rol=MiembroTienda.Rol.ADMINISTRADOR
+        )
+        MiembroTienda.objects.create(
+            tienda=tienda_b, usuario=ajeno, rol=MiembroTienda.Rol.VENDEDOR
+        )
+        tienda_a.administrador = admin
+        tienda_a.save()
+        self.client.force_login(admin)
+
+        respuesta = self.client.get(
+            reverse("multitienda:usuario_tienda_editar", args=[ajeno.pk])
+        )
+        self.assertEqual(respuesta.status_code, 404)
+
+    def test_el_pedido_de_la_tienda_genera_su_movimiento_y_ganancia(self):
+        tienda = self._crear_tienda(porcentaje="20")
+        producto = ProductoTienda.objects.create(
+            codigo_principal="P-200",
+            descripcion="Mouse",
+            tienda=tienda,
+            publicado=True,
+            precio_web=Decimal("10.00"),
+        )
+        self.client.post(
+            f"/{tienda.slug}/carrito/agregar/",
+            {"producto": producto.pk, "cantidad": "2"},
+        )
+        respuesta = self.client.post(
+            f"/{tienda.slug}/confirmar/",
+            {"nombre": "Ana Pérez", "email": "ana@example.com"},
+        )
+        pedido = Pedido.objects.get(tienda=tienda)
+        self.assertRedirects(
+            respuesta, f"/{tienda.slug}/gracias/{pedido.referencia}/"
+        )
+        movimiento = MovimientoMonetario.objects.get(tienda=tienda)
+        self.assertEqual(movimiento.tipo, MovimientoMonetario.Tipo.VENTA)
+        self.assertEqual(movimiento.monto, pedido.total)
+        self.assertEqual(movimiento.porcentaje_ganancia, Decimal("20.00"))
+        self.assertEqual(
+            movimiento.ganancia,
+            (pedido.total * Decimal("0.20")).quantize(Decimal("0.01")),
+        )
+
+    def test_las_opciones_de_la_plataforma_estan_en_el_menu(self):
+        for clave in ("control_monetario", "tiendas", "mi_tienda", "usuarios_tienda"):
+            self.assertTrue(Opcion.objects.filter(clave=clave, activo=True, en_menu=True).exists())
+
+
+class PruebasDelControlMonetario(TestCase):
+    def setUp(self):
+        self.dueno = get_user_model().objects.create_superuser(
+            "dueno", "dueno@example.com", "clave-de-pruebas"
+        )
+        self.tienda = Tienda.objects.create(nombre="Compuventas", slug="compuventas")
+        self.client.force_login(self.dueno)
+
+    def test_el_dueno_ve_el_control_y_el_admin_de_tienda_no(self):
+        respuesta = self.client.get(reverse("multitienda:control"))
+        self.assertEqual(respuesta.status_code, 200)
+
+        admin = get_user_model().objects.create_user("admin_tienda", password="clave")
+        MiembroTienda.objects.create(
+            tienda=self.tienda, usuario=admin, rol=MiembroTienda.Rol.ADMINISTRADOR
+        )
+        self.tienda.administrador = admin
+        self.tienda.save()
+        from django.test import override_settings
+
+        self.client.force_login(admin)
+        with override_settings(PERSONALIZE_OPTIONS={"MODO": "cerrado", "SUPERUSUARIOS_TODO": True}):
+            self.assertEqual(self.client.get(reverse("multitienda:control")).status_code, 403)
+
+    def test_el_porcentaje_general_se_cambia_desde_el_control(self):
+        anterior = porcentaje_global()
+        try:
+            respuesta = self.client.post(
+                reverse("multitienda:porcentaje_global"), {"porcentaje": "17,5"}
+            )
+            self.assertRedirects(respuesta, reverse("multitienda:control"))
+            self.assertEqual(porcentaje_global(), Decimal("17.50"))
+        finally:
+            ajustes.poner("multitienda_porcentaje_ganancia", str(anterior))
+
+    def test_la_ganancia_usa_el_porcentaje_de_la_tienda_y_guarda_la_foto(self):
+        self.tienda.porcentaje_ganancia = Decimal("20")
+        self.tienda.save()
+        primero = registrar_venta(
+            tienda=self.tienda, monto=Decimal("100.00"), referencia_tipo="prueba", referencia_id=1
+        )
+        self.assertEqual(primero.ganancia, Decimal("20.00"))
+        self.tienda.porcentaje_ganancia = Decimal("25")
+        self.tienda.save()
+        segundo = registrar_venta(
+            tienda=self.tienda, monto=Decimal("100.00"), referencia_tipo="prueba", referencia_id=2
+        )
+        self.assertEqual(segundo.ganancia, Decimal("25.00"))
+        primero.refresh_from_db()
+        self.assertEqual(primero.ganancia, Decimal("20.00"))
+        self.assertEqual(primero.porcentaje_ganancia, Decimal("20.00"))
+
+    def test_registrar_la_misma_venta_dos_veces_no_duplica(self):
+        uno = registrar_venta(
+            tienda=self.tienda, monto=Decimal("50.00"), referencia_tipo="factura", referencia_id=9
+        )
+        dos = registrar_venta(
+            tienda=self.tienda, monto=Decimal("50.00"), referencia_tipo="factura", referencia_id=9
+        )
+        self.assertEqual(uno.pk, dos.pk)
+        self.assertEqual(MovimientoMonetario.objects.count(), 1)
+
+    def test_un_egreso_manual_no_genera_ganancia(self):
+        respuesta = self.client.post(
+            reverse("multitienda:movimiento_nuevo"),
+            {
+                "tienda": self.tienda.pk,
+                "tipo": MovimientoMonetario.Tipo.EGRESO,
+                "monto": "50,00",
+                "fecha": "2026-10-15",
+                "descripcion": "Compra de insumos",
+            },
+        )
+        self.assertRedirects(respuesta, reverse("multitienda:movimientos"))
+        movimiento = MovimientoMonetario.objects.get(descripcion="Compra de insumos")
+        self.assertEqual(movimiento.monto, Decimal("50.00"))
+        self.assertEqual(movimiento.ganancia, Decimal("0.00"))
+
+
+class PruebasDeLaReputacion(TestCase):
+    def setUp(self):
+        self.tienda = Tienda.objects.create(nombre="Compuventas", slug="compuventas")
+        self.producto = ProductoTienda.objects.create(
+            codigo_principal="P-300",
+            descripcion="Teclado",
+            tienda=self.tienda,
+            publicado=True,
+            precio_web=Decimal("20.00"),
+        )
+
+    def _resena(self, calificacion, aprobada=True):
+        return Resena.objects.create(
+            producto=self.producto,
+            nombre="Cliente",
+            calificacion=calificacion,
+            comentario="Opinión",
+            aprobada=aprobada,
+        )
+
+    def test_la_reputacion_sale_de_las_resenas_aprobadas(self):
+        self._resena(5)
+        self._resena(4)
+        self._resena(5)
+        self._resena(1, aprobada=False)
+        datos = reputacion_de_tienda(self.tienda)
+        self.assertEqual(datos["total_resenas"], 3)
+        self.assertEqual(datos["promedio"], 4.7)
+        self.assertEqual(datos["nivel"], "Muy buena")
+        self.assertTrue(datos["visible"])
+        self.assertEqual(datos["puntaje"], 70)
+
+    def test_la_vitrina_ensena_la_reputacion_de_la_tienda(self):
+        self._resena(5)
+        self._resena(4)
+        respuesta = self.client.get(f"/{self.tienda.slug}/")
+        self.assertContains(respuesta, "Reputación de la tienda")
+        self.assertContains(respuesta, "Muy buena")
+
+    def test_la_vitrina_respeta_el_minimo_de_resenas(self):
+        self._resena(5)
+        anterior = ajustes.entero("reputacion_minimo_resenas", 1)
+        try:
+            ajustes.poner("reputacion_minimo_resenas", "5")
+            self.assertFalse(reputacion_de_tienda(self.tienda)["visible"])
+            respuesta = self.client.get(f"/{self.tienda.slug}/")
+            self.assertNotContains(respuesta, "Reputación de la tienda")
+        finally:
+            ajustes.poner("reputacion_minimo_resenas", str(anterior))
+
+    def test_el_dueño_ve_la_reputacion_en_el_panel_de_tiendas(self):
+        self._resena(3)
+        dueno = get_user_model().objects.create_superuser(
+            "dueno", "dueno@example.com", "clave-de-pruebas"
+        )
+        self.client.force_login(dueno)
+        respuesta = self.client.get(
+            reverse("multitienda:tienda_detalle", args=[self.tienda.pk])
+        )
+        self.assertContains(respuesta, "Reputación de Compuventas")
+        self.assertContains(respuesta, "Buena")

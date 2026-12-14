@@ -1,0 +1,9 @@
+{% comment %}Pinta un formulario completo con el estilo de la aplicación.{% endcomment %}
+{% if formulario.non_field_errors %}
+  <div class="aviso aviso-error">{{ formulario.non_field_errors }}</div>
+{% endif %}
+<div class="formulario-rejilla">
+  {% for campo in formulario %}
+    {% include "multitienda/_campo.html" with campo=campo %}
+  {% endfor %}
+</div>

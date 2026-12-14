@@ -26,6 +26,15 @@ class RegistroComprobante(models.Model):
     objeto_id = models.PositiveBigIntegerField("id del comprobante")
     numero = models.CharField("número", max_length=30, blank=True)
     clave_acceso = models.CharField("clave de acceso", max_length=49, blank=True)
+    tienda = models.ForeignKey(
+        "multitienda.Tienda",
+        verbose_name="tienda",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="comprobantes_registrados",
+        help_text="La tienda a la que pertenece el comprobante.",
+    )
     usuario = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         verbose_name="usuario",

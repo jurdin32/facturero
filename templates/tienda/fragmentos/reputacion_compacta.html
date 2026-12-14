@@ -1,0 +1,9 @@
+{% if reputacion_tienda and reputacion_tienda.visible %}
+<p class="vendedor-reputacion">
+  <span class="reputacion-estrellas" aria-hidden="true">
+    {% for i in "12345" %}{% if forloop.counter <= reputacion_tienda.estrellas %}★{% else %}☆{% endif %}{% endfor %}
+  </span>
+  <strong>{{ reputacion_tienda.promedio|floatformat:1 }}</strong>
+  <span>· {{ reputacion_tienda.nivel }} · {{ reputacion_tienda.total_resenas }} reseña{{ reputacion_tienda.total_resenas|pluralize }}</span>
+</p>
+{% endif %}
