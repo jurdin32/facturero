@@ -49,7 +49,7 @@
       {% if logo_empresa %}
         <img src="{{ logo_empresa }}" alt="{{ nombre_tienda }}">
       {% else %}
-        {% imagen_marca "logo-ancho-blanco" "logo-ancho" "logo" "marca" as logo %}
+        {% imagen_marca "logo-ancho" "logo" "marca" "logo-ancho-blanco" as logo %}
         {% if logo %}<img src="{{ logo }}" alt="{{ nombre_tienda }}">{% else %}{{ nombre_tienda }}{% endif %}
       {% endif %}
     </a>
@@ -122,6 +122,7 @@
       <a href="{% url_tienda 'seguimiento' %}">Mis pedidos</a>
     {% else %}
       <a href="{% url_tienda 'portada' %}">Inicio</a>
+      <a href="{% url_tienda 'productos' %}">Productos</a>
       <a href="{% url 'tienda:explorar' %}">Explorar todas las tiendas</a>
       {% for categoria in categorias_del_menu %}
         <a href="{% url_tienda 'categoria' categoria.slug %}">{{ categoria.nombre }}</a>

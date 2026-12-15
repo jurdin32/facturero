@@ -354,6 +354,71 @@
     });
   }
 
+  function pestañasFicha() {
+    var caja = document.querySelector(".ficha-ek-tabs");
+    if (!caja) {
+      return;
+    }
+    var botones = caja.querySelectorAll("[data-ficha-tab]");
+    if (!botones.length) {
+      return;
+    }
+    caja.setAttribute("data-tabs-listas", "1");
+
+    function activar(id) {
+      Array.prototype.forEach.call(botones, function (boton) {
+        var activo = boton.getAttribute("data-ficha-tab") === id;
+        boton.classList.toggle("activa", activo);
+        boton.setAttribute("aria-selected", activo ? "true" : "false");
+        var panel = document.getElementById(boton.getAttribute("data-ficha-tab"));
+        if (panel) {
+          panel.classList.toggle("activa", activo);
+        }
+      });
+    }
+
+    Array.prototype.forEach.call(botones, function (boton) {
+      boton.addEventListener("click", function () {
+        activar(boton.getAttribute("data-ficha-tab"));
+      });
+    });
+    document.querySelectorAll('a[href="#opiniones"]').forEach(function (enlace) {
+      enlace.addEventListener("click", function () {
+        activar("panel-opiniones");
+      });
+    });
+    if (window.location.hash === "#opiniones" || window.location.hash === "#panel-opiniones") {
+      activar("panel-opiniones");
+    }
+  }
+
+  function cantidadFicha() {
+    var caja = document.querySelector(".compra-ficha");
+    if (!caja) {
+      return;
+    }
+    var campo = caja.querySelector("#cantidad");
+    if (!campo) {
+      return;
+    }
+    function ajustar(delta) {
+      var actual = parseFloat(campo.value);
+      if (isNaN(actual)) {
+        actual = 1;
+      }
+      var nuevo = Math.max(0.001, actual + delta);
+      campo.value = String(Math.round(nuevo * 1000) / 1000);
+    }
+    var restar = caja.querySelector("[data-cantidad-restar]");
+    var sumar = caja.querySelector("[data-cantidad-sumar]");
+    if (restar) {
+      restar.addEventListener("click", function () { ajustar(-1); });
+    }
+    if (sumar) {
+      sumar.addEventListener("click", function () { ajustar(1); });
+    }
+  }
+
   function arrancar() {
     escaparate();
     galeria();
@@ -361,6 +426,8 @@
     estrellas();
     carrito();
     whatsapp();
+    pestañasFicha();
+    cantidadFicha();
   }
 
   if (document.readyState === "loading") {

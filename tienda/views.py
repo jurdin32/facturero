@@ -71,6 +71,7 @@ from .servicios import (
 __all__ = [
     "enlace_viejo",
     "portada",
+    "productos",
     "categoria",
     "producto",
     "carrito",
@@ -306,6 +307,19 @@ def _portada_del_mercado(request: HttpRequest) -> HttpResponse:
         "total": len(publicados),
     }
     return render(request, "tienda/portada.html", contexto)
+
+
+def productos(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResponse:
+    """El catálogo completo de una tienda, con su perfil de vendedor."""
+    tienda = _tienda(request, tienda_slug)
+    publicados = (
+        _en_tienda(ProductoTienda.objects.publicadas(), tienda)
+        .select_related("categoria")
+        .prefetch_related("imagenes")
+    )
+    titulo = f"Productos de {tienda.nombre}" if tienda is not None else "Productos"
+    return _listado(request, publicados, titulo=titulo, tienda=tienda)
+
 
 def categoria(request: HttpRequest, slug: str, tienda_slug: Optional[str] = None) -> HttpResponse:
     """Lo publicado en una categoría o en cualquiera de sus subcategorías."""

@@ -32,6 +32,7 @@ urlpatterns = [
     path("buscar/", views.buscar, name="buscar"),
     path("explorar/", views.explorar, name="explorar"),
     path("ofertas/", views.ofertas, name="ofertas"),
+    path("productos/", views.productos, name="productos"),
     path("carrito/", views.carrito, name="carrito"),
     path("carrito/agregar/", views.agregar, name="agregar"),
     path("carrito/actualizar/", views.actualizar_carrito, name="actualizar_carrito"),
@@ -70,6 +71,7 @@ urlpatterns += [
     path("<slug:tienda_slug>/buscar/", views.buscar, name="buscar_tienda"),
     path("<slug:tienda_slug>/explorar/", views.explorar, name="explorar_tienda"),
     path("<slug:tienda_slug>/ofertas/", views.ofertas, name="ofertas_tienda"),
+    path("<slug:tienda_slug>/productos/", views.productos, name="productos_tienda"),
     path("<slug:tienda_slug>/carrito/", views.carrito, name="carrito_tienda"),
     path("<slug:tienda_slug>/carrito/agregar/", views.agregar, name="agregar_tienda"),
     path(

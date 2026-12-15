@@ -4,14 +4,89 @@
 {% block titulo %}{{ titulo }}{% endblock %}
 
 {% block contenido %}
-<div class="lienzo">
-  <p class="migas">
-    <a href="{% url_tienda 'portada' %}">Tienda</a>
-    {% if en_global %} › <a href="{% url_tienda 'explorar' %}">Todas las tiendas</a>{% endif %}
-    {% if categoria %} › <a href="{% url_tienda 'categoria' categoria.slug %}">{{ categoria.ruta }}</a>{% endif %}
-    {% if filtros.q %} › Búsqueda{% endif %}
-    {% if not categoria and not filtros.q and not en_global %} › {{ titulo }}{% endif %}
-  </p>
+<div class="lienzo listado-ek">
+  <nav class="migas migas-ek" aria-label="Ruta de navegación">
+    <a href="{% url_tienda 'portada' %}">Inicio</a>
+    {% if en_global %}
+      <span aria-hidden="true">›</span>
+      <a href="{% url_tienda 'explorar' %}">Todas las tiendas</a>
+    {% elif tienda_pagina %}
+      <span aria-hidden="true">›</span>
+      <a href="{{ tienda_pagina.url_publica }}">{{ tienda_pagina.nombre }}</a>
+    {% endif %}
+    {% if categoria %}
+      <span aria-hidden="true">›</span>
+      <a href="{% url_tienda 'categoria' categoria.slug %}">{{ categoria.ruta }}</a>
+    {% endif %}
+    {% if filtros.q %}
+      <span aria-hidden="true">›</span>
+      <span class="migas-ek-actual">Búsqueda</span>
+    {% elif not categoria and not en_global %}
+      <span aria-hidden="true">›</span>
+      <span class="migas-ek-actual">{{ titulo }}</span>
+    {% endif %}
+  </nav>
+
+  {% if tienda_pagina and not en_global %}
+    <section class="vendor-cabecera" aria-label="Perfil de la tienda">
+      <div class="vendor-perfil">
+        <span class="vendor-avatar" aria-hidden="true">{{ tienda_pagina.nombre|slice:":1"|upper }}</span>
+        <div class="vendor-perfil-datos">
+          <div class="vendor-perfil-titulo">
+            <h1>{{ tienda_pagina.nombre }}</h1>
+            <span class="vendor-estado">Tienda abierta</span>
+          </div>
+          {% if reputacion_tienda and reputacion_tienda.visible %}
+            <div class="vendor-estrellas">
+              <span class="estrellas" aria-hidden="true">
+                {% for i in "12345" %}{% if forloop.counter <= reputacion_tienda.estrellas %}★{% else %}☆{% endif %}{% endfor %}
+              </span>
+              <strong>{{ reputacion_tienda.promedio|floatformat:1 }}</strong>
+              <span>({{ reputacion_tienda.total_resenas }} reseña{{ reputacion_tienda.total_resenas|pluralize }})</span>
+            </div>
+          {% else %}
+            <div class="vendor-estrellas">
+              <span class="estrellas" aria-hidden="true">☆☆☆☆☆</span>
+              <span>Tienda nueva · sin calificaciones todavía</span>
+            </div>
+          {% endif %}
+          {% if tienda_pagina.descripcion %}
+            <p class="vendor-descripcion">{{ tienda_pagina.descripcion }}</p>
+          {% endif %}
+          <ul class="vendor-datos">
+            <li>
+              <span class="vendor-dato-icono" aria-hidden="true">◆</span>
+              {{ total }} producto{{ total|pluralize }} disponible{{ total|pluralize }}
+            </li>
+            {% if tienda_pagina.whatsapp %}
+              <li>
+                <span class="vendor-dato-icono" aria-hidden="true">☎</span>
+                {{ tienda_pagina.whatsapp }}
+              </li>
+            {% endif %}
+            <li>
+              <span class="vendor-dato-icono" aria-hidden="true">✓</span>
+              Factura electrónica SRI
+            </li>
+          </ul>
+        </div>
+        <a class="boton vendor-visitar" href="{{ tienda_pagina.url_publica }}">Visitar tienda</a>
+      </div>
+      <div class="vendor-promo">
+        <span class="vendor-promo-etiqueta">Catálogo en línea</span>
+        <h2>Todo lo que necesita, en un solo lugar</h2>
+        <p>Productos publicados con factura electrónica y atención directa.</p>
+        <a class="vendor-promo-enlace" href="{{ tienda_pagina.url_publica }}">Ir a la vitrina <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+  {% elif en_global %}
+    <div class="listado-ek-cabecera">
+      <p class="seccion-eyebrow">Mercado Factiz</p>
+      <h1>{{ titulo }}</h1>
+    </div>
+  {% else %}
+    <h1 class="listado-ek-titulo">{{ titulo }}</h1>
+  {% endif %}
 
   {% if enlace_todas or enlace_tienda %}
     <nav class="alcance-busqueda" aria-label="Dónde buscar">
@@ -25,79 +100,103 @@
   {% endif %}
 
   <div class="listado-caja">
-    <aside class="filtros">
+    <aside class="filtros listado-ek-filtros">
       {% if en_global %}
-        <h2>Tiendas</h2>
-        <ul class="tiendas-filtro">
-          <li>
-            <a href="{% url 'tienda:explorar' %}{% if filtros.q %}?q={{ filtros.q|urlencode }}{% endif %}"
-               class="activa">Todas las tiendas</a>
-          </li>
-          {% for tienda in tiendas_publicas %}
+        <section class="filtros-bloque">
+          <h2>Tiendas</h2>
+          <ul class="tiendas-filtro">
             <li>
-              <a href="{{ tienda.enlace_busqueda }}">
-                {{ tienda.nombre }}
-                {% if tienda.total_publicados %}<small>({{ tienda.total_publicados }})</small>{% endif %}
-              </a>
+              <a href="{% url 'tienda:explorar' %}{% if filtros.q %}?q={{ filtros.q|urlencode }}{% endif %}"
+                 class="activa">Todas las tiendas</a>
             </li>
-          {% endfor %}
-        </ul>
+            {% for tienda in tiendas_publicas %}
+              <li>
+                <a href="{{ tienda.enlace_busqueda }}">
+                  {{ tienda.nombre }}
+                  {% if tienda.total_publicados %}<small>({{ tienda.total_publicados }})</small>{% endif %}
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
       {% else %}
-        <h2>Categorías</h2>
-        <ul>
-          <li><a href="{% url_tienda 'portada' %}" class="{% if not categoria %}activa{% endif %}">Todas</a></li>
-          {% for raiz in categorias_del_menu %}
+        <section class="filtros-bloque">
+          <h2>{% if tienda_pagina %}Categorías de la tienda{% else %}Categorías{% endif %}</h2>
+          <ul class="categorias-check">
             <li>
-              <a href="{% url_tienda 'categoria' raiz.slug %}"
-                 class="{% if categoria.pk == raiz.pk %}activa{% endif %}">{{ raiz.nombre }}</a>
-              {% if raiz.hijas.all %}
-                <ul>
-                  {% for hija in raiz.hijas.all %}
-                    {% if hija.activa %}
-                      <li>
-                        <a href="{% url_tienda 'categoria' hija.slug %}"
-                           class="{% if categoria.pk == hija.pk %}activa{% endif %}">{{ hija.nombre }}</a>
-                      </li>
-                    {% endif %}
-                  {% endfor %}
-                </ul>
-              {% endif %}
+              <a href="{% if tienda_pagina %}{% url_tienda 'productos' %}{% else %}{% url_tienda 'portada' %}{% endif %}"
+                 class="{% if not categoria %}activa{% endif %}">Todas</a>
             </li>
-          {% endfor %}
-        </ul>
+            {% for raiz in categorias_del_menu %}
+              <li>
+                <a href="{% url_tienda 'categoria' raiz.slug %}"
+                   class="{% if categoria.pk == raiz.pk %}activa{% endif %}">{{ raiz.nombre }}</a>
+                {% if raiz.hijas.all %}
+                  <ul>
+                    {% for hija in raiz.hijas.all %}
+                      {% if hija.activa %}
+                        <li>
+                          <a href="{% url_tienda 'categoria' hija.slug %}"
+                             class="{% if categoria.pk == hija.pk %}activa{% endif %}">{{ hija.nombre }}</a>
+                        </li>
+                      {% endif %}
+                    {% endfor %}
+                  </ul>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
       {% endif %}
 
-      <form method="get" action="">
-        {% if filtros.q %}<input type="hidden" name="q" value="{{ filtros.q }}">{% endif %}
-        {% if filtros.orden != "relevantes" %}<input type="hidden" name="orden" value="{{ filtros.orden }}">{% endif %}
-        {% if alcance == "todas" %}<input type="hidden" name="alcance" value="todas">{% else %}<input type="hidden" name="alcance" value="tienda">{% endif %}
+      {% if tienda_pagina and not en_global %}
+        <section class="filtros-bloque filtros-contacto">
+          <h2>Contactar al vendedor</h2>
+          <p>Resuelva sus dudas antes de comprar.</p>
+          <div class="filtros-contacto-acciones">
+            <a class="boton claro pequeno" href="{% url_tienda 'mensajes' %}">Escribir al vendedor</a>
+            {% if tienda_pagina.whatsapp %}
+              <a class="boton whatsapp pequeno" href="https://wa.me/{{ tienda_pagina.whatsapp_digitos }}"
+                 target="_blank" rel="noopener">WhatsApp</a>
+            {% endif %}
+          </div>
+        </section>
+      {% endif %}
 
-        <h2>Precio</h2>
-        <div class="rango">
-          <input type="number" name="min" value="{{ filtros.min }}" min="0" step="0.01"
-                 placeholder="Mín." aria-label="Precio mínimo">
-          <span>a</span>
-          <input type="number" name="max" value="{{ filtros.max }}" min="0" step="0.01"
-                 placeholder="Máx." aria-label="Precio máximo">
-        </div>
+      <section class="filtros-bloque filtros-precio">
+        <h2>Filtrar productos</h2>
+        <form method="get" action="">
+          {% if filtros.q %}<input type="hidden" name="q" value="{{ filtros.q }}">{% endif %}
+          {% if filtros.orden != "relevantes" %}<input type="hidden" name="orden" value="{{ filtros.orden }}">{% endif %}
+          {% if alcance == "todas" %}<input type="hidden" name="alcance" value="todas">{% else %}<input type="hidden" name="alcance" value="tienda">{% endif %}
 
-        <h2>Filtros</h2>
-        <label class="opcion">
-          <input type="checkbox" name="stock" value="1" {% if filtros.stock %}checked{% endif %}>
-          Solo con stock
-        </label>
-        <label class="opcion">
-          <input type="checkbox" name="oferta" value="1" {% if filtros.oferta %}checked{% endif %}>
-          Solo en oferta
-        </label>
+          <h3>Precio</h3>
+          <div class="rango">
+            <input type="number" name="min" value="{{ filtros.min }}" min="0" step="0.01"
+                   placeholder="Mín." aria-label="Precio mínimo">
+            <span>a</span>
+            <input type="number" name="max" value="{{ filtros.max }}" min="0" step="0.01"
+                   placeholder="Máx." aria-label="Precio máximo">
+          </div>
 
-        <button class="boton pequeno" type="submit">Aplicar</button>
-        {% if not sin_filtros %}<a class="enlace" href="{{ request.path }}" style="font-size:.82rem">Limpiar</a>{% endif %}
-      </form>
+          <h3>Filtros</h3>
+          <label class="opcion">
+            <input type="checkbox" name="stock" value="1" {% if filtros.stock %}checked{% endif %}>
+            Solo con stock
+          </label>
+          <label class="opcion">
+            <input type="checkbox" name="oferta" value="1" {% if filtros.oferta %}checked{% endif %}>
+            Solo en oferta
+          </label>
+
+          <button class="boton pequeno" type="submit">Aplicar</button>
+          {% if not sin_filtros %}<a class="enlace" href="{{ request.path }}" style="font-size:.82rem">Limpiar</a>{% endif %}
+        </form>
+      </section>
     </aside>
 
-    <section class="resultados">
-      <div class="resultados-cabecera">
+    <section class="resultados resultados-ek">
+      <div class="resultados-cabecera resultados-ek-cabecera">
         <p>
           {{ total }} resultado{{ total|pluralize }}
           {% if en_global and total %} en {{ total_tiendas_resultados }} tienda{{ total_tiendas_resultados|pluralize }}{% endif %}
@@ -136,22 +235,24 @@
         </div>
       {% endif %}
 
-      {% for producto in productos %}
-        {% include "tienda/fragmentos/fila.html" with producto=producto mostrar_tienda=mostrar_tienda %}
-      {% empty %}
-        <div class="vacio">
-          {% if en_global %}
-            <p>No encontramos productos en las tiendas con esos filtros.</p>
-            <p><a class="enlace" href="{% url 'tienda:explorar' %}">Explorar todas las tiendas</a></p>
-          {% elif enlace_todas %}
-            <p>No encontramos nada en {{ nombre_tienda }} con esos filtros.</p>
-            <p><a class="enlace" href="{{ enlace_todas }}">Buscar en todas las tiendas</a></p>
-          {% else %}
-            <p>No encontramos nada con esos filtros.</p>
-            <p><a class="enlace" href="{% url_tienda 'portada' %}">ver todo el catálogo</a></p>
-          {% endif %}
-        </div>
-      {% endfor %}
+      <div class="rejilla resultados-rejilla">
+        {% for producto in productos %}
+          {% include "tienda/fragmentos/tarjeta.html" with producto=producto mostrar_tienda=mostrar_tienda %}
+        {% empty %}
+          <div class="vacio">
+            {% if en_global %}
+              <p>No encontramos productos en las tiendas con esos filtros.</p>
+              <p><a class="enlace" href="{% url 'tienda:explorar' %}">Explorar todas las tiendas</a></p>
+            {% elif enlace_todas %}
+              <p>No encontramos nada en {{ nombre_tienda }} con esos filtros.</p>
+              <p><a class="enlace" href="{{ enlace_todas }}">Buscar en todas las tiendas</a></p>
+            {% else %}
+              <p>No encontramos nada con esos filtros.</p>
+              <p><a class="enlace" href="{% url_tienda 'portada' %}">ver todo el catálogo</a></p>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
 
       {% if pagina.paginator.num_pages > 1 %}
         <nav class="paginacion" aria-label="Páginas">

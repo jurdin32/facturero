@@ -138,7 +138,7 @@
       </div>
       <div class="tiendas-directorio">
         {% for tienda in tiendas %}
-          <a class="tienda-directorio-tarjeta" href="{{ tienda.url_publica }}">
+          <a class="tienda-directorio-tarjeta" href="{% url 'tienda:productos_tienda' tienda.slug %}">
             <span class="tienda-directorio-avatar" aria-hidden="true">{{ tienda.nombre|slice:":1"|upper }}</span>
             <span class="tienda-directorio-cuerpo">
               <strong>{{ tienda.nombre }}</strong>

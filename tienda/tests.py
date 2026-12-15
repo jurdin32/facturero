@@ -684,6 +684,16 @@ class PruebasDelLogoDeLaEmpresa(TestCase):
         self.assertEqual(respuesta.status_code, 200)
         self.assertNotContains(respuesta, "/media/logos/")
 
+    def test_sin_logo_propio_la_cabecera_usa_el_logo_visible(self):
+        self.logo.delete()
+
+        respuesta = self.client.get(
+            reverse("tienda:portada_tienda", args=["principal"])
+        )
+
+        self.assertContains(respuesta, "logo-ancho.png")
+        self.assertNotContains(respuesta, "logo-ancho-blanco.png")
+
 
 class PruebasDeLasDirecciones(TestCase):
     """La tienda en la raíz y lo de la empresa detrás de ``/panel_usuario/``."""
@@ -1351,6 +1361,32 @@ class PruebasDeExplorarTodasLasTiendas(TestCase):
         self.assertContains(respuesta, 'class="marca" href="/"')
         for url in ("/orvique/", "/cristhian-jr/explorar/"):
             self.assertContains(self.client.get(url), 'class="marca" href="/"')
+
+    def test_el_catalogo_del_vendedor_muestra_solo_sus_productos(self):
+        respuesta = self.client.get(f"/{self.otra.slug}/productos/")
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(
+            [producto.nombre for producto in respuesta.context["productos"]],
+            ["Mouse gamer"],
+        )
+        self.assertContains(respuesta, self.otra.nombre)
+        self.assertContains(respuesta, "Perfil de la tienda")
+        self.assertNotContains(respuesta, "Mouse inalámbrico")
+
+    def test_el_catalogo_del_vendedor_no_muestra_tiendas_cerradas(self):
+        respuesta = self.client.get(f"/{self.inactiva.slug}/productos/")
+
+        self.assertEqual(respuesta.status_code, 404)
+
+    def test_la_ficha_tiene_pestanas_y_selector_de_cantidad(self):
+        respuesta = self.client.get(f"/{self.principal.slug}/p/{self.de_principal.slug}/")
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'data-ficha-tab="panel-detalles"')
+        self.assertContains(respuesta, 'data-ficha-tab="panel-informacion"')
+        self.assertContains(respuesta, 'data-ficha-tab="panel-opiniones"')
+        self.assertContains(respuesta, "data-cantidad-sumar")
 
 
 class PruebasDelChat(TestCase):

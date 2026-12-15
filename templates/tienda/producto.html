@@ -12,65 +12,71 @@
 {% endblock %}
 
 {% block contenido %}
-<div class="lienzo">
-  <p class="migas">
-    <a href="{% url_tienda 'portada' %}">Tienda</a>
+<div class="lienzo ficha-ek">
+  <nav class="migas migas-ek" aria-label="Ruta de navegación">
+    <a href="{% url_tienda 'portada' %}">Inicio</a>
     {% if producto.categoria %}
-      › <a href="{% url_tienda 'categoria' producto.categoria.slug %}">{{ producto.categoria.ruta }}</a>
+      <span aria-hidden="true">›</span>
+      <a href="{% url_tienda 'categoria' producto.categoria.slug %}">{{ producto.categoria.ruta }}</a>
     {% endif %}
-    › {{ producto.nombre }}
-  </p>
+    <span aria-hidden="true">›</span>
+    <span class="migas-ek-actual">{{ producto.nombre }}</span>
+  </nav>
 
-  <div class="producto-layout">
+  <div class="producto-layout producto-ek">
     <div class="producto-principal">
 
-  <div class="ficha-caja">
-    <div class="ficha">
-      <div class="galeria{% if producto.imagenes.all|length < 2 %} sin-miniaturas{% endif %}">
-        {% if producto.imagenes.all|length > 1 %}
-          <div class="miniaturas">
-            {% for foto in producto.imagenes.all %}
-              {% if foto.es_video %}
-                <button type="button" class="miniatura-video" data-foto="{{ foto.imagen.url }}"
-                        data-video="1" aria-label="Ver el video: {{ foto.alt|default:producto.nombre }}">
-                  <video src="{{ foto.imagen.url }}#t=0.1" muted playsinline preload="metadata"
-                         aria-hidden="true"></video>
-                  <span class="marca-video" aria-hidden="true">▶</span>
-                </button>
-              {% else %}
-                <img src="{{ foto.imagen.url }}" alt="{{ foto.alt|default:producto.nombre }}"
-                     data-foto="{{ foto.imagen.url }}" loading="lazy">
-              {% endif %}
-            {% endfor %}
-          </div>
-        {% endif %}
-        <div class="galeria-principal" id="foto-principal-caja">
-          {% with principal=producto.imagen_principal|default:producto.videos.first %}
-            {% if principal %}
-              {% if principal.es_video %}
-                <video id="foto-principal" src="{{ principal.imagen.url }}" controls playsinline
-                       preload="metadata" aria-label="{{ principal.alt|default:producto.nombre }}"></video>
-              {% else %}
-                <img id="foto-principal" src="{{ principal.imagen.url }}"
-                     alt="{{ principal.alt|default:producto.nombre }}">
-              {% endif %}
-            {% else %}
-              <span class="sin-foto sin-foto-grande">
-                <span class="sin-foto-icono" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="9" cy="10" r="1.6"></circle><path d="m21 15-5-5-9 9"></path></svg>
-                </span>
-                <span>Sin foto</span>
-              </span>
+      <section class="ficha-caja ficha-ek-caja">
+        <div class="ficha ficha-ek-grid">
+          <div class="galeria{% if producto.imagenes.all|length < 2 %} sin-miniaturas{% endif %}">
+            {% if producto.imagenes.all|length > 1 %}
+              <div class="miniaturas">
+                {% for foto in producto.imagenes.all %}
+                  {% if foto.es_video %}
+                    <button type="button" class="miniatura-video" data-foto="{{ foto.imagen.url }}"
+                            data-video="1" aria-label="Ver el video: {{ foto.alt|default:producto.nombre }}">
+                      <video src="{{ foto.imagen.url }}#t=0.1" muted playsinline preload="metadata"
+                             aria-hidden="true"></video>
+                      <span class="marca-video" aria-hidden="true">▶</span>
+                    </button>
+                  {% else %}
+                    <img src="{{ foto.imagen.url }}" alt="{{ foto.alt|default:producto.nombre }}"
+                         data-foto="{{ foto.imagen.url }}" loading="lazy">
+                  {% endif %}
+                {% endfor %}
+              </div>
             {% endif %}
-          {% endwith %}
-        </div>
-      </div>
+            <div class="galeria-principal" id="foto-principal-caja">
+              {% with principal=producto.imagen_principal|default:producto.videos.first %}
+                {% if principal %}
+                  {% if principal.es_video %}
+                    <video id="foto-principal" src="{{ principal.imagen.url }}" controls playsinline
+                           preload="metadata" aria-label="{{ principal.alt|default:producto.nombre }}"></video>
+                  {% else %}
+                    <img id="foto-principal" src="{{ principal.imagen.url }}"
+                         alt="{{ principal.alt|default:producto.nombre }}">
+                  {% endif %}
+                {% else %}
+                  <span class="sin-foto sin-foto-grande">
+                    <span class="sin-foto-icono" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="9" cy="10" r="1.6"></circle><path d="m21 15-5-5-9 9"></path></svg>
+                    </span>
+                    <span>Sin foto</span>
+                  </span>
+                {% endif %}
+              {% endwith %}
+            </div>
+          </div>
 
-      <div class="ficha-datos">
-        <p class="meta">
-          {% if producto.categoria %}{{ producto.categoria.nombre }} · {% endif %}
-          Código {{ producto.codigo_principal }}
-        </p>
+      <div class="ficha-datos ficha-ek-datos">
+        <div class="ficha-ek-superior">
+          <div class="ficha-ek-etiquetas">
+            {% if producto.categoria %}
+              <a class="ficha-categoria" href="{% url_tienda 'categoria' producto.categoria.slug %}">{{ producto.categoria.nombre }}</a>
+            {% endif %}
+            <span class="ficha-codigo">Código {{ producto.codigo_principal }}</span>
+          </div>
+        </div>
         <h1>{{ producto.nombre }}</h1>
         {% if producto.resumen %}<div class="meta resumen-producto">{{ producto.resumen_html }}</div>{% endif %}
 
@@ -94,192 +100,164 @@
             {% if producto.oferta_hasta %}al {{ producto.oferta_hasta|date:"j \d\e F" }}{% endif %}.</p>
         {% endif %}
         <div class="estrellas-linea">
-          <span class="estrellas" aria-hidden="true">
-            {% for i in "12345" %}{% if forloop.counter <= promedio|default:0 %}★{% else %}☆{% endif %}{% endfor %}
+          <span class="ficha-ek-valoracion">
+            <span class="estrellas" aria-hidden="true">
+              {% for i in "12345" %}{% if forloop.counter <= promedio|default:0 %}★{% else %}☆{% endif %}{% endfor %}
+            </span>
+            {% if promedio %}
+              <a href="#opiniones"><strong>{{ promedio|floatformat:1 }}</strong> · {{ resenas|length }} opinión{{ resenas|length|pluralize:"es" }}</a>
+            {% else %}
+              <span class="estrellas-resumen">Sin opiniones todavía</span>
+            {% endif %}
           </span>
-          {% if promedio %}
-            <span class="estrellas-resumen"><strong>{{ promedio|floatformat:1 }}</strong> · {{ resenas|length }} opinión{{ resenas|length|pluralize:"es" }}</span>
+        </div>
+        <div class="ficha-ek-compra-caja">
+          <p class="{% if producto.con_stock %}disponible{% else %}agotado{% endif %}">
+            {% if producto.con_stock %}Disponible · entrega a coordinar{% else %}Agotado por ahora{% endif %}
+          </p>
+
+          {% if producto.con_stock %}
+            <form class="compra compra-ficha" method="post" action="{% url_tienda 'agregar' %}">
+              {% csrf_token %}
+              <input type="hidden" name="producto" value="{{ producto.pk }}">
+
+              <div class="compra-fila">
+                <label class="sr-only" for="cantidad">Cantidad</label>
+                <div class="cantidad-caja">
+                  <button type="button" class="cantidad-paso" data-cantidad-restar aria-label="Quitar una unidad">−</button>
+                  <input class="cantidad" id="cantidad" name="cantidad" type="number"
+                         value="1" min="0.001" step="0.001" inputmode="decimal" aria-label="Cantidad">
+                  <button type="button" class="cantidad-paso" data-cantidad-sumar aria-label="Agregar una unidad">+</button>
+                </div>
+              </div>
+
+              <button class="boton compra-agregar" type="submit" name="seguir" value="1">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="9" cy="20" r="1.4"></circle>
+                  <circle cx="18" cy="20" r="1.4"></circle>
+                  <path d="M2 3h3l2.6 12h11L21 7H6"></path>
+                </svg>
+                Agregar al carrito
+              </button>
+              <button class="boton compra-ya" type="submit" name="comprar" value="1">
+                Comprar ahora
+              </button>
+            </form>
           {% else %}
-            <span class="estrellas-resumen">Sin opiniones todavía</span>
+            <p class="meta">Vuelva a mirar más adelante: se repone.</p>
           {% endif %}
         </div>
-        {% if reputacion_tienda and reputacion_tienda.mostrar %}
-          <div class="estrellas-linea estrellas-tienda">
-            <span class="estrellas-tienda-nombre">Tienda {{ nombre_tienda }}</span>
-            {% if reputacion_tienda.visible %}
-              <span class="estrellas" aria-hidden="true">
-                {% for i in "12345" %}{% if forloop.counter <= reputacion_tienda.estrellas %}★{% else %}☆{% endif %}{% endfor %}
-              </span>
-              <span class="estrellas-resumen"><strong>{{ reputacion_tienda.promedio|floatformat:1 }}</strong> · {{ reputacion_tienda.nivel }} · {{ reputacion_tienda.total_resenas }} reseña{{ reputacion_tienda.total_resenas|pluralize }}</span>
-            {% else %}
-              <span class="estrellas" aria-hidden="true">☆☆☆☆☆</span>
-              <span class="estrellas-resumen">{% if reputacion_tienda.total_resenas %}Aún sin calificaciones suficientes{% else %}Sin calificaciones todavía{% endif %}</span>
-            {% endif %}
-          </div>
-        {% endif %}
-        <p class="{% if producto.con_stock %}disponible{% else %}agotado{% endif %}">
-          {% if producto.con_stock %}Disponible · entrega a coordinar{% else %}Agotado por ahora{% endif %}
-        </p>
 
-        {% if producto.con_stock %}
-          <form class="compra" method="post" action="{% url_tienda 'agregar' %}">
-            {% csrf_token %}
-            <input type="hidden" name="producto" value="{{ producto.pk }}">
+        <ul class="ficha-ek-atributos">
+          <li><span>Código</span><strong class="cifra">{{ producto.codigo_principal }}</strong></li>
+          {% if producto.categoria %}
+            <li><span>Categoría</span><strong>{{ producto.categoria.ruta }}</strong></li>
+          {% endif %}
+          <li><span>Tipo</span><strong>{{ producto.get_tipo_display|default:producto.tipo }}</strong></li>
+          <li><span>Unidad</span><strong>{{ producto.get_unidad_medida_display|default:producto.unidad_medida }}</strong></li>
+          {% if producto.peso %}
+            <li><span>Peso</span><strong>{{ producto.peso|floatformat:"-3" }} kg</strong></li>
+          {% endif %}
+        </ul>
 
-            <div class="compra-fila">
-              <label class="sr-only" for="cantidad">Cantidad</label>
-              <input class="cantidad" id="cantidad" name="cantidad" type="number"
-                     value="1" min="0.001" step="0.001" inputmode="decimal" aria-label="Cantidad">
-              <span class="meta">Cantidad</span>
-            </div>
-
-            <button class="boton compra-ya grande" type="submit" name="comprar" value="1">
-              Comprar ahora
-            </button>
-            <button class="boton claro" type="submit" name="seguir" value="1">
-              Agregar al carrito
-            </button>
-          </form>
-        {% else %}
-          <p class="meta">Vuelva a mirar más adelante: se repone.</p>
-        {% endif %}
-
-        {% if producto.peso %}
-          <p class="meta">Peso: {{ producto.peso|floatformat:"-3" }} kg</p>
-        {% endif %}
-
-        <div class="vendedor">
+        <div class="vendedor ficha-ek-vendedor">
           <p class="vendedor-titulo">
             <span class="vendedor-icono" aria-hidden="true">✓</span>
             Vendido por <strong>{% if emisor.nombre_comercial %}{{ emisor.nombre_comercial }}{% elif emisor %}{{ emisor.razon_social }}{% else %}la casa{% endif %}</strong>
           </p>
-          {% include "tienda/fragmentos/reputacion_compacta.html" %}
+          {% if reputacion_tienda and reputacion_tienda.mostrar %}
+            <div class="estrellas-linea estrellas-tienda">
+              <span class="estrellas-tienda-nombre">Tienda {{ nombre_tienda }}</span>
+              {% if reputacion_tienda.visible %}
+                <span class="estrellas" aria-hidden="true">
+                  {% for i in "12345" %}{% if forloop.counter <= reputacion_tienda.estrellas %}★{% else %}☆{% endif %}{% endfor %}
+                </span>
+                <span class="estrellas-resumen"><strong>{{ reputacion_tienda.promedio|floatformat:1 }}</strong> · {{ reputacion_tienda.nivel }} · {{ reputacion_tienda.total_resenas }} reseña{{ reputacion_tienda.total_resenas|pluralize }}</span>
+              {% else %}
+                <span class="estrellas" aria-hidden="true">☆☆☆☆☆</span>
+                <span class="estrellas-resumen">{% if reputacion_tienda.total_resenas %}Aún sin calificaciones suficientes{% else %}Sin calificaciones todavía{% endif %}</span>
+              {% endif %}
+            </div>
+          {% endif %}
           <p class="vendedor-linea">Factura electrónica autorizada por el SRI a su nombre.</p>
           <p class="vendedor-linea">Garantía directa con el vendedor · Entrega a coordinar.</p>
-          <a class="vendedor-enlace" href="#preguntas">Hacer una pregunta al vendedor</a>
         </div>
 
-        <p class="compartir">
+        <div class="ficha-ek-acciones">
           <button class="boton claro pequeno" type="button" data-compartir="{{ request.build_absolute_uri }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="18" cy="5" r="2.5"></circle>
+              <circle cx="6" cy="12" r="2.5"></circle>
+              <circle cx="18" cy="19" r="2.5"></circle>
+              <path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"></path>
+            </svg>
             Compartir
           </button>
-        </p>
+          <a class="vendedor-enlace" href="#preguntas">Hacer una pregunta al vendedor</a>
+        </div>
       </div>
     </div>
-  </div>
+      </section>
 
-  <div class="descripcion">
-    <h2>Características principales</h2>
-    <table class="caracteristicas">
-      <tbody>
-        <tr><th>Código</th><td class="cifra">{{ producto.codigo_principal }}</td></tr>
-        {% if producto.categoria %}
-          <tr><th>Categoría</th><td>{{ producto.categoria.ruta }}</td></tr>
-        {% endif %}
-        <tr><th>Tipo</th><td>{{ producto.get_tipo_display|default:producto.tipo }}</td></tr>
-        <tr><th>Unidad</th><td>{{ producto.get_unidad_medida_display|default:producto.unidad_medida }}</td></tr>
-        {% if producto.peso %}
-          <tr><th>Peso</th><td>{{ producto.peso|floatformat:"-3" }} kg</td></tr>
-        {% endif %}
-        {% if producto.precio_anterior %}
-          <tr><th>Precio normal</th><td class="cifra">$ {{ producto.precio_anterior|floatformat:2 }}</td></tr>
-          <tr><th>Precio de oferta</th><td class="cifra">$ {{ producto.precio|floatformat:2 }} (IVA incluido)</td></tr>
-        {% else %}
-          <tr><th>Precio</th><td class="cifra">$ {{ producto.precio|floatformat:2 }} (IVA incluido)</td></tr>
-        {% endif %}
-        <tr>
-          <th>Disponibilidad</th>
-          <td>{% if producto.con_stock %}Disponible{% else %}Agotado por ahora{% endif %}</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+      <section class="ficha-ek-tabs" id="ficha-detalles">
+        <div class="ficha-ek-tab-botones" role="tablist" aria-label="Información del producto">
+          <button type="button" class="ficha-ek-tab activa" role="tab" id="tab-detalles"
+                  aria-selected="true" aria-controls="panel-detalles" data-ficha-tab="panel-detalles">
+            Detalles del producto
+          </button>
+          <button type="button" class="ficha-ek-tab" role="tab" id="tab-informacion"
+                  aria-selected="false" aria-controls="panel-informacion" data-ficha-tab="panel-informacion">
+            Información adicional
+          </button>
+          <button type="button" class="ficha-ek-tab" role="tab" id="opiniones"
+                  aria-selected="false" aria-controls="panel-opiniones" data-ficha-tab="panel-opiniones">
+            Opiniones ({{ resenas|length }})
+          </button>
+        </div>
 
-  <div class="descripcion">
-    <h2>Descripción</h2>
-    {% if producto.descripcion_html %}
-      <div class="descripcion-texto">{{ producto.descripcion_html }}</div>
-    {% else %}
-      <div class="descripcion-texto">{{ producto.descripcion }}</div>
-    {% endif %}
-    {% if producto.datos_adicionales %}
-      <p class="detalles-lista" style="margin-top:1rem">{{ producto.datos_adicionales }}</p>
-    {% endif %}
-  </div>
+        <div class="ficha-ek-tab-panel activa" role="tabpanel" id="panel-detalles" aria-labelledby="tab-detalles">
+          <h2>Descripción</h2>
+          {% if producto.descripcion_html %}
+            <div class="descripcion-texto">{{ producto.descripcion_html }}</div>
+          {% else %}
+            <div class="descripcion-texto">{{ producto.descripcion }}</div>
+          {% endif %}
+          {% if producto.datos_adicionales %}
+            <p class="detalles-lista">{{ producto.datos_adicionales }}</p>
+          {% endif %}
+        </div>
 
-  <div class="descripcion" id="preguntas">
-    <h2>Preguntas y respuestas
-      {% if preguntas %}<span class="contador">{{ preguntas|length }}</span>{% endif %}
-    </h2>
-    {% if preguntas %}
-      <ul class="preguntas">
-        {% for pregunta in preguntas %}
-          <li>
-            <p class="pregunta"><strong>{{ pregunta.nombre }}</strong> preguntó:</p>
-            <p>{{ pregunta.texto }}</p>
-            {% for respuesta in pregunta.respuestas.all %}
-              <div class="respuesta{% if not respuesta.es_vendedor %} respuesta-comprador{% endif %}">
-                <span class="etiqueta-vendedor">
-                  {% if respuesta.es_vendedor %}Respuesta del vendedor{% else %}Respuesta de {{ respuesta.nombre }}{% endif %}
-                </span>
-                {{ respuesta.texto }}
-              </div>
-            {% empty %}
-              {% if pregunta.respuesta %}
-                <p class="respuesta"><span class="etiqueta-vendedor">Respuesta del vendedor</span>
-                  {{ pregunta.respuesta }}</p>
+        <div class="ficha-ek-tab-panel" role="tabpanel" id="panel-informacion" aria-labelledby="tab-informacion">
+          <h2>Características principales</h2>
+          <table class="caracteristicas">
+            <tbody>
+              <tr><th>Código</th><td class="cifra">{{ producto.codigo_principal }}</td></tr>
+              {% if producto.categoria %}
+                <tr><th>Categoría</th><td>{{ producto.categoria.ruta }}</td></tr>
               {% endif %}
-            {% endfor %}
-            {% if request.user.is_authenticated and request.user.pk == pregunta.usuario_id %}
-              <details class="formulario-plegable respuesta-comprador-form">
-                <summary>Responder al vendedor</summary>
-                <form method="post" action="{% url_tienda 'responder_pregunta' producto.slug pregunta.pk %}">
-                  {% csrf_token %}
-                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                  <div class="campo">
-                    <label for="id_respuesta_pregunta_{{ pregunta.pk }}">Su respuesta</label>
-                    <textarea id="id_respuesta_pregunta_{{ pregunta.pk }}" name="texto" rows="2"
-                              maxlength="2000" required placeholder="Escriba su respuesta"></textarea>
-                  </div>
-                  <button class="boton" type="submit">Enviar respuesta</button>
-                </form>
-              </details>
-            {% endif %}
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p class="meta">Todavía no hay preguntas sobre este producto.</p>
-    {% endif %}
+              <tr><th>Tipo</th><td>{{ producto.get_tipo_display|default:producto.tipo }}</td></tr>
+              <tr><th>Unidad</th><td>{{ producto.get_unidad_medida_display|default:producto.unidad_medida }}</td></tr>
+              {% if producto.peso %}
+                <tr><th>Peso</th><td>{{ producto.peso|floatformat:"-3" }} kg</td></tr>
+              {% endif %}
+              {% if producto.precio_anterior %}
+                <tr><th>Precio normal</th><td class="cifra">$ {{ producto.precio_anterior|floatformat:2 }}</td></tr>
+                <tr><th>Precio de oferta</th><td class="cifra">$ {{ producto.precio|floatformat:2 }} (IVA incluido)</td></tr>
+              {% else %}
+                <tr><th>Precio</th><td class="cifra">$ {{ producto.precio|floatformat:2 }} (IVA incluido)</td></tr>
+              {% endif %}
+              <tr>
+                <th>Disponibilidad</th>
+                <td>{% if producto.con_stock %}Disponible{% else %}Agotado por ahora{% endif %}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
-    {% if request.user.is_authenticated %}
-      <details class="formulario-plegable">
-        <summary>Hacer una pregunta</summary>
-        <p class="tarjeta-meta">
-          Preguntando como <strong>{{ request.user.get_full_name|default:request.user.email }}</strong>.
-        </p>
-        <form method="post" action="{% url_tienda 'preguntar' producto.slug %}">
-          {% csrf_token %}
-          {{ formulario_pregunta.trampa }}
-          <div class="campo">
-            <label for="id_pregunta_texto">Su pregunta</label>
-            <textarea id="id_pregunta_texto" name="texto" rows="3" maxlength="1000" required
-                      placeholder="¿Qué quiere saber del producto?"></textarea>
-          </div>
-          <button class="boton" type="submit">Enviar la pregunta</button>
-        </form>
-      </details>
-    {% else %}
-      <p class="tarjeta-meta">
-        <a href="{% url_tienda 'entrar' %}?next={{ request.get_full_path|urlencode }}">Inicie sesión</a>
-        o <a href="{% url_tienda 'registrar' %}?next={{ request.get_full_path|urlencode }}">cree una cuenta</a>
-        para hacer una pregunta al vendedor.
-      </p>
-    {% endif %}
-  </div>
-
-  <div class="descripcion" id="opiniones">
-    <h2>Opiniones del producto</h2>
+        <div class="ficha-ek-tab-panel" role="tabpanel" id="panel-opiniones" aria-labelledby="opiniones">
+          <h2>Opiniones del producto</h2>
     {% if promedio %}
       <div class="resumen-opiniones">
         <div class="nota-grande">
@@ -362,30 +340,104 @@
         para dejar su opinión. Cada persona puede calificar un producto una sola vez.
       </p>
     {% endif %}
-  </div>
+        </div>
+      </section>
 
-  {% if relacionados %}
-    <section class="seccion">
-      <div class="seccion-cabecera">
-        <h2>También te puede interesar</h2>
-      </div>
-      <div class="rejilla">
-        {% for otro in relacionados %}
-          {% include "tienda/fragmentos/tarjeta.html" with producto=otro %}
-        {% endfor %}
-      </div>
-    </section>
-  {% endif %}
+      <section class="ficha-ek-caja ficha-ek-panel" id="preguntas">
+        <h2>Preguntas y respuestas
+          {% if preguntas %}<span class="contador">{{ preguntas|length }}</span>{% endif %}
+        </h2>
+        {% if preguntas %}
+          <ul class="preguntas">
+            {% for pregunta in preguntas %}
+              <li>
+                <p class="pregunta"><strong>{{ pregunta.nombre }}</strong> preguntó:</p>
+                <p>{{ pregunta.texto }}</p>
+                {% for respuesta in pregunta.respuestas.all %}
+                  <div class="respuesta{% if not respuesta.es_vendedor %} respuesta-comprador{% endif %}">
+                    <span class="etiqueta-vendedor">
+                      {% if respuesta.es_vendedor %}Respuesta del vendedor{% else %}Respuesta de {{ respuesta.nombre }}{% endif %}
+                    </span>
+                    {{ respuesta.texto }}
+                  </div>
+                {% empty %}
+                  {% if pregunta.respuesta %}
+                    <p class="respuesta"><span class="etiqueta-vendedor">Respuesta del vendedor</span>
+                      {{ pregunta.respuesta }}</p>
+                  {% endif %}
+                {% endfor %}
+                {% if request.user.is_authenticated and request.user.pk == pregunta.usuario_id %}
+                  <details class="formulario-plegable respuesta-comprador-form">
+                    <summary>Responder al vendedor</summary>
+                    <form method="post" action="{% url_tienda 'responder_pregunta' producto.slug pregunta.pk %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                      <div class="campo">
+                        <label for="id_respuesta_pregunta_{{ pregunta.pk }}">Su respuesta</label>
+                        <textarea id="id_respuesta_pregunta_{{ pregunta.pk }}" name="texto" rows="2"
+                                  maxlength="2000" required placeholder="Escriba su respuesta"></textarea>
+                      </div>
+                      <button class="boton" type="submit">Enviar respuesta</button>
+                    </form>
+                  </details>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="meta">Todavía no hay preguntas sobre este producto.</p>
+        {% endif %}
+
+        {% if request.user.is_authenticated %}
+          <details class="formulario-plegable">
+            <summary>Hacer una pregunta</summary>
+            <p class="tarjeta-meta">
+              Preguntando como <strong>{{ request.user.get_full_name|default:request.user.email }}</strong>.
+            </p>
+            <form method="post" action="{% url_tienda 'preguntar' producto.slug %}">
+              {% csrf_token %}
+              {{ formulario_pregunta.trampa }}
+              <div class="campo">
+                <label for="id_pregunta_texto">Su pregunta</label>
+                <textarea id="id_pregunta_texto" name="texto" rows="3" maxlength="1000" required
+                          placeholder="¿Qué quiere saber del producto?"></textarea>
+              </div>
+              <button class="boton" type="submit">Enviar la pregunta</button>
+            </form>
+          </details>
+        {% else %}
+          <p class="tarjeta-meta">
+            <a href="{% url_tienda 'entrar' %}?next={{ request.get_full_path|urlencode }}">Inicie sesión</a>
+            o <a href="{% url_tienda 'registrar' %}?next={{ request.get_full_path|urlencode }}">cree una cuenta</a>
+            para hacer una pregunta al vendedor.
+          </p>
+        {% endif %}
+      </section>
+
+      {% if relacionados %}
+        <section class="ficha-ek-caja ficha-ek-relacionados">
+          <div class="seccion-cabecera">
+            <h2>También te puede interesar</h2>
+          </div>
+          <div class="rejilla">
+            {% for otro in relacionados %}
+              {% include "tienda/fragmentos/tarjeta.html" with producto=otro %}
+            {% endfor %}
+          </div>
+        </section>
+      {% endif %}
     </div>
 
-    <aside class="producto-lateral">
-  <section class="contacto-vendedor{% if not whatsapp_url %} contacto-vendedor-solo-chat{% endif %}" id="contacto-vendedor">
-    {% if whatsapp_url %}
-      <div>
-        <h2>¿Le interesa este producto?</h2>
+    <aside class="producto-lateral ficha-ek-lateral">
+  <section class="contacto-vendedor ficha-ek-ofertas{% if not whatsapp_url %} contacto-vendedor-solo-chat{% endif %}" id="contacto-vendedor">
+    <div class="ficha-ek-lateral-cabecera">
+      <h2>{% if whatsapp_url %}¿Le interesa este producto?{% else %}Contacte al vendedor{% endif %}</h2>
+      {% if whatsapp_url %}
         <p>Escriba a la tienda para confirmar stock, entrega o cualquier detalle.</p>
-      </div>
-    {% endif %}
+      {% else %}
+        <p>Escríbanos por el chat para confirmar stock, entrega o cualquier detalle.</p>
+      {% endif %}
+    </div>
     <div class="contacto-vendedor-acciones">
       {% if whatsapp_url %}
         <a class="boton whatsapp" href="{{ whatsapp_url }}" target="_blank" rel="noopener"
@@ -410,10 +462,34 @@
     </div>
   </section>
 
-      <section class="categorias-tienda-lateral">
+      <section class="ficha-ek-segura" aria-label="Compra segura">
+        <h2>Compra segura</h2>
+        <ul>
+          <li>
+            <span class="ficha-ek-segura-icono" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path><path d="M8 13h8"></path><path d="M8 17h5"></path></svg>
+            </span>
+            <span><strong>Factura electrónica SRI</strong><small>Emitida a su nombre al confirmar el pedido.</small></span>
+          </li>
+          <li>
+            <span class="ficha-ek-segura-icono" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v10H3z"></path><path d="M14 10h4l3 3v4h-7z"></path><circle cx="7.5" cy="17.5" r="1.8"></circle><circle cx="17.5" cy="17.5" r="1.8"></circle></svg>
+            </span>
+            <span><strong>Entrega coordinada</strong><small>Acuerde los detalles con el vendedor.</small></span>
+          </li>
+          <li>
+            <span class="ficha-ek-segura-icono" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m9 12 2 2 4-4"></path></svg>
+            </span>
+            <span><strong>Garantía directa</strong><small>Respaldo del vendedor en cada compra.</small></span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="categorias-tienda-lateral ficha-ek-categorias">
         <div class="categorias-laterales-cabecera">
           <h2>Categorías de la tienda</h2>
-          <a class="enlace" href="{% url_tienda 'portada' %}">Ver todo</a>
+          <a class="enlace" href="{% url_tienda 'productos' %}">Ver todo</a>
         </div>
         {% if categorias_del_menu %}
           <ul>
