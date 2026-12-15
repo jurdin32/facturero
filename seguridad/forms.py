@@ -135,11 +135,17 @@ class FormularioPermisos(forms.Form):
                 required=False,
                 label="Leer",
                 initial=nivel in (Nivel.LECTURA.value, Nivel.ESCRITURA.value),
+                widget=forms.CheckboxInput(
+                    attrs={"aria-label": f"Leer {opcion.nombre}"}
+                ),
             )
             self.fields[ESCRIBIR + opcion.clave] = forms.BooleanField(
                 required=False,
                 label="Escribir",
                 initial=nivel == Nivel.ESCRITURA.value,
+                widget=forms.CheckboxInput(
+                    attrs={"aria-label": f"Escribir {opcion.nombre}"}
+                ),
             )
 
     def clean(self) -> Dict[str, Any]:

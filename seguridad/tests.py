@@ -128,7 +128,8 @@ class PruebasDelAsistenteDelRol(TestCase):
         for opcion in todas(solo_activas=True):
             self.assertIn(f'name="leer_{opcion.clave}"', pagina, opcion.clave)
             self.assertIn(f'name="escribir_{opcion.clave}"', pagina, opcion.clave)
-        self.assertEqual(pagina.count('type="checkbox"'), len(todas(solo_activas=True)) * 2)
+        self.assertEqual(pagina.count('name="leer_'), len(todas(solo_activas=True)))
+        self.assertEqual(pagina.count('name="escribir_'), len(todas(solo_activas=True)))
 
     def test_lo_que_se_marca_queda_guardado(self) -> None:
         rol = Rol.objects.create(nombre="Facturador")

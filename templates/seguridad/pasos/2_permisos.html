@@ -1,48 +1,55 @@
-<section class="bloque">
+<section class="bloque permisos-bloque">
   <h2 class="bloque-titulo">Qué puede hacer</h2>
   <p class="subtitulo">
-    Marque, opción por opción, qué puede este rol. <strong>Leer</strong> es entrar a
-    mirar; <strong>escribir</strong> es además guardar, anular y emitir (y ya incluye
-    leer). Lo que no marque, no se puede.
+    Cada apartado es un grupo de opciones. Marque con los interruptores qué puede
+    este rol: <strong>Leer</strong> es entrar a mirar; <strong>Escribir</strong> es
+    además guardar, anular y emitir (y ya incluye leer). Lo que no marque, no se puede.
   </p>
 
-  <div class="tabla-envoltura">
-    <table class="datos datos-permisos">
-      <thead>
-        <tr>
-          <th>Opción de la aplicación</th>
-          <th class="col-casilla">Leer</th>
-          <th class="col-casilla">Escribir</th>
-          <th class="col-estado">Queda</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for grupo, opciones in grupos %}
-          <tr class="fila-grupo">
-            <td colspan="4">
-              <span class="grupo-nombre">{{ grupo }}</span>
-              <span class="grupo-acciones">
-                <button type="button" class="button small outline primary" data-grupo="{{ forloop.counter0 }}:leer">Todo leer</button>
-                <button type="button" class="button small outline success" data-grupo="{{ forloop.counter0 }}:escribir">Todo escribir</button>
-                <button type="button" class="button small outline dark" data-grupo="{{ forloop.counter0 }}:nada">Nada</button>
-              </span>
-            </td>
-          </tr>
+  <div class="permisos-grupos">
+    {% for grupo, opciones in grupos %}
+      <article class="permiso-grupo" data-grupo="{{ forloop.counter0 }}">
+        <header class="permiso-grupo-cabecera">
+          <div>
+            <h3 class="permiso-grupo-titulo">{{ grupo }}</h3>
+            <p class="permiso-grupo-meta">
+              {% if opciones|length == 1 %}1 opción{% else %}{{ opciones|length }} opciones{% endif %}
+            </p>
+          </div>
+          <div class="permiso-grupo-acciones">
+            <label class="switch switch-permiso" for="grupo-{{ forloop.counter0 }}-leer">
+              <input type="checkbox" id="grupo-{{ forloop.counter0 }}-leer"
+                     data-grupo-leer="{{ forloop.counter0 }}"
+                     aria-label="Leer todo en {{ grupo }}">
+              <span class="caption-append">Todo leer</span>
+            </label>
+            <label class="switch switch-permiso" for="grupo-{{ forloop.counter0 }}-escribir">
+              <input type="checkbox" id="grupo-{{ forloop.counter0 }}-escribir"
+                     data-grupo-escribir="{{ forloop.counter0 }}"
+                     aria-label="Escribir todo en {{ grupo }}">
+              <span class="caption-append">Todo escribir</span>
+            </label>
+          </div>
+        </header>
+        <ul class="permisos-lista">
           {% for opcion, leer, escribir in opciones %}
-            <tr data-opcion="{{ opcion.clave }}">
-              <td>
-                {{ opcion.nombre }}
-                <span class="listado-meta">{{ grupo }}</span>
-              </td>
-              <td class="col-casilla">{{ leer }}</td>
-              <td class="col-casilla">{{ escribir }}</td>
-              <td class="col-estado">
+            <li class="permiso-fila" data-opcion="{{ opcion.clave }}">
+              <span class="permiso-nombre">{{ opcion.nombre }}</span>
+              <div class="permiso-controles">
+                <label class="switch switch-permiso" for="{{ leer.id_for_label }}">
+                  {{ leer }}
+                  <span class="caption-append">Leer</span>
+                </label>
+                <label class="switch switch-permiso" for="{{ escribir.id_for_label }}">
+                  {{ escribir }}
+                  <span class="caption-append">Escribir</span>
+                </label>
                 <span class="chip" data-estado><span class="label">Sin acceso</span></span>
-              </td>
-            </tr>
+              </div>
+            </li>
           {% endfor %}
-        {% endfor %}
-      </tbody>
-    </table>
+        </ul>
+      </article>
+    {% endfor %}
   </div>
 </section>

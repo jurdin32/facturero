@@ -324,16 +324,64 @@ class PruebasDeTiendas(TestCase):
         self.client.force_login(admin)
         ficha = crear_rol_de_tienda(tienda, "Vendedor")
 
+        ficha.rol.descripcion = "Atiende el mostrador"
+        ficha.rol.save(update_fields=["descripcion"])
         listado = self.client.get(reverse("multitienda:roles_tienda", args=[tienda.slug]))
         self.assertContains(
             listado,
             reverse("multitienda:rol_tienda_editar", args=[tienda.slug, ficha.pk]),
         )
+        self.assertContains(listado, "Atiende el mostrador")
+        self.assertContains(listado, "activo")
+        self.assertNotContains(listado, "inactivo")
         edicion = self.client.get(
             reverse("multitienda:rol_tienda_editar", args=[tienda.slug, ficha.pk])
         )
         self.assertEqual(edicion.status_code, 200)
         self.assertContains(edicion, "Vendedor")
+        self.assertContains(edicion, 'name="activo"')
+        self.assertContains(edicion, "checked")
+        self.assertContains(edicion, 'class="permiso-grupo"')
+        self.assertContains(edicion, 'data-grupo-leer="0"')
+        self.assertContains(edicion, 'class="switch switch-permiso"')
+
+    def test_el_administrador_guarda_un_rol_con_sus_permisos(self):
+        tienda = self._crear_tienda()
+        admin = get_user_model().objects.create_user("admin_rol_nuevo", password="clave-admin")
+        MiembroTienda.objects.create(
+            tienda=tienda, usuario=admin, rol=MiembroTienda.Rol.ADMINISTRADOR
+        )
+        tienda.administrador = admin
+        tienda.save()
+        self.client.force_login(admin)
+
+        respuesta = self.client.post(
+            reverse("multitienda:rol_tienda_nuevo", args=[tienda.slug]),
+            {
+                "nombre": "Facturador",
+                "descripcion": "Emite facturas",
+                "activo": "on",
+                "leer_facturar": "on",
+                "escribir_facturar": "on",
+            },
+        )
+        self.assertRedirects(
+            respuesta, reverse("multitienda:roles_tienda", args=[tienda.slug])
+        )
+        from personalize_options.models import Permiso
+
+        from .models import RolTienda
+
+        ficha = RolTienda.objects.get(tienda=tienda, nombre="Facturador")
+        self.assertTrue(ficha.rol.activo)
+        self.assertTrue(
+            Permiso.objects.filter(
+                rol=ficha.rol, opcion="facturar", nivel="escritura"
+            ).exists()
+        )
+        listado = self.client.get(reverse("multitienda:roles_tienda", args=[tienda.slug]))
+        self.assertContains(listado, "activo")
+        self.assertNotContains(listado, "inactivo")
 
     def test_el_administrador_no_toca_usuarios_de_otra_tienda(self):
         tienda_a = self._crear_tienda("tienda-a")

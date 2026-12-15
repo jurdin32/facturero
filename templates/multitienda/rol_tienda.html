@@ -22,12 +22,19 @@
       <section class="bloque">
         <h2 class="bloque-titulo">Datos del rol</h2>
         <div class="formulario-rejilla">
-          {% for campo in formulario_rol %}
-            {% include "multitienda/_campo.html" with campo=campo %}
-          {% endfor %}
+          {% include "multitienda/_campo.html" with campo=formulario_rol.nombre %}
+          {% include "multitienda/_campo.html" with campo=formulario_rol.descripcion %}
+          <div class="campo-caja campo-switch{% if formulario_rol.activo.errors %} campo-error{% endif %}">
+            <span class="etiqueta">{{ formulario_rol.activo.label }}</span>
+            <label class="switch switch-campo" for="{{ formulario_rol.activo.id_for_label }}">
+              {{ formulario_rol.activo }}
+              <span class="caption-append">Rol encendido</span>
+            </label>
+            {% if formulario_rol.activo.help_text %}<p class="ayuda">{{ formulario_rol.activo.help_text }}</p>{% endif %}
+            {% for error in formulario_rol.activo.errors %}<p class="error-campo">{{ error }}</p>{% endfor %}
+          </div>
         </div>
       </section>
-      {% include "seguridad/pasos/2_permisos.html" %}
     </div>
     <aside class="columna-lateral">
       <div class="resumen">
@@ -53,6 +60,7 @@
       </div>
     </aside>
   </div>
+  {% include "seguridad/pasos/2_permisos.html" %}
 </form>
 {% endblock %}
 {% block scripts %}{% include "seguridad/_script_permisos.html" %}{% endblock %}

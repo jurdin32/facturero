@@ -36,12 +36,12 @@
           {% for rol in roles %}
             <tr>
               <td><span class="listado-titulo">{{ rol.etiqueta }}</span></td>
-              <td>{{ rol.rol.descripcion|default:"—" }}</td>
+              <td>{{ rol.descripcion|default:"—" }}</td>
               <td class="col-num cifra">{{ rol.cuantas_opciones }}</td>
               <td class="col-num cifra">{{ rol.con_escritura }}</td>
               <td class="col-num cifra">{{ rol.cuantos_usuarios }}</td>
               <td>
-                {% if rol.rol.activo %}
+                {% if rol.activo %}
                   <span class="chip small success soft"><span class="label">activo</span></span>
                 {% else %}
                   <span class="chip small warning soft"><span class="label">inactivo</span></span>

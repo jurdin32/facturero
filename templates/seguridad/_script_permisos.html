@@ -6,22 +6,43 @@
   document.querySelectorAll("[data-todo]").forEach(function (boton) {
     boton.addEventListener("click", function () {
       var que = boton.dataset.todo;
-      document.querySelectorAll("tr[data-opcion]").forEach(function (fila) {
+      document.querySelectorAll("[data-opcion]").forEach(function (fila) {
         marcar(fila, que);
       });
     });
   });
 
-  document.querySelectorAll("[data-grupo]").forEach(function (boton) {
-    boton.addEventListener("click", function () {
-      var que = boton.dataset.grupo.endsWith(":nada") ? "nada" : boton.dataset.grupo.split(":")[1];
-      filasDelGrupo(boton.dataset.grupo.split(":")[0]).forEach(function (fila) {
-        marcar(fila, que);
+  document.querySelectorAll("input[data-grupo-leer]").forEach(function (control) {
+    control.addEventListener("change", function () {
+      var encendido = control.checked;
+      var filas = filasDelGrupo(control.dataset.grupoLeer);
+      filas.forEach(function (fila) {
+        if (encendido) {
+          casilla(fila, "leer").checked = true;
+        } else {
+          casilla(fila, "leer").checked = false;
+          casilla(fila, "escribir").checked = false;
+        }
+        pintar(fila, true);
       });
+      if (filas.length) pintarGrupo(filas[0]);
     });
   });
 
-  document.querySelectorAll("tr[data-opcion]").forEach(function (fila) {
+  document.querySelectorAll("input[data-grupo-escribir]").forEach(function (control) {
+    control.addEventListener("change", function () {
+      var encendido = control.checked;
+      var filas = filasDelGrupo(control.dataset.grupoEscribir);
+      filas.forEach(function (fila) {
+        casilla(fila, "escribir").checked = encendido;
+        if (encendido) casilla(fila, "leer").checked = true;
+        pintar(fila, true);
+      });
+      if (filas.length) pintarGrupo(filas[0]);
+    });
+  });
+
+  document.querySelectorAll("[data-opcion]").forEach(function (fila) {
     ["leer", "escribir"].forEach(function (cual) {
       casilla(fila, cual).addEventListener("change", function (evento) {
         if (cual === "escribir" && evento.target.checked) {
@@ -46,23 +67,29 @@
     pintar(fila);
   }
 
-  function pintar(fila) {
+  function pintar(fila, sinGrupo) {
     var estado = fila.querySelector("[data-estado]");
-    if (!estado) return;
     var lee = casilla(fila, "leer").checked;
     var escribe = casilla(fila, "escribir").checked;
-    estado.className = "chip " + (escribe ? "success" : lee ? "primary" : "");
-    estado.firstElementChild.textContent = escribe ? "Lee y escribe" : lee ? "Lee" : "Sin acceso";
+    if (estado) {
+      estado.className = "chip " + (escribe ? "success" : lee ? "primary" : "");
+      estado.firstElementChild.textContent = escribe ? "Lee y escribe" : lee ? "Lee" : "Sin acceso";
+    }
+    if (!sinGrupo) pintarGrupo(fila);
+  }
+
+  function pintarGrupo(fila) {
+    var contenedor = fila.closest("[data-grupo]");
+    if (!contenedor) return;
+    var grupo = contenedor.dataset.grupo;
+    var filas = filasDelGrupo(grupo);
+    var leer = document.querySelector('input[data-grupo-leer="' + grupo + '"]');
+    var escribir = document.querySelector('input[data-grupo-escribir="' + grupo + '"]');
+    if (leer) leer.checked = filas.length > 0 && filas.every(function (f) { return casilla(f, "leer").checked; });
+    if (escribir) escribir.checked = filas.length > 0 && filas.every(function (f) { return casilla(f, "escribir").checked; });
   }
 
   function filasDelGrupo(grupo) {
-    var titulo = document.querySelector('tr[data-grupo="' + grupo + '"]');
-    var filas = [];
-    var nodo = titulo ? titulo.nextElementSibling : null;
-    while (nodo && nodo.hasAttribute("data-opcion")) {
-      filas.push(nodo);
-      nodo = nodo.nextElementSibling;
-    }
-    return filas;
+    return Array.from(document.querySelectorAll('[data-grupo="' + grupo + '"] [data-opcion]'));
   }
 </script>
