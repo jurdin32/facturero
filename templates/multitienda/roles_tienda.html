@@ -48,7 +48,7 @@
                 {% endif %}
               </td>
               <td class="col-acciones">
-                <a class="button small square outline primary" href="{% url 'multitienda:rol_tienda_editar' tienda.slug rol.pk %}"
+                <a class="button small square outline primary" href="{% url 'multitienda:rol_tienda_editar' tienda.slug rol.de_tienda.pk %}"
                    title="Editar {{ rol.etiqueta }}" aria-label="Editar {{ rol.etiqueta }}">
                   <span class="mif-pencil"></span>
                 </a>

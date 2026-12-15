@@ -311,6 +311,30 @@ class PruebasDeTiendas(TestCase):
             fetch_redirect_response=False,
         )
 
+    def test_el_listado_de_roles_abre_la_edicion_del_rol_de_la_tienda(self):
+        from .servicios import crear_rol_de_tienda
+
+        tienda = self._crear_tienda()
+        admin = get_user_model().objects.create_user("admin_roles", password="clave-admin")
+        MiembroTienda.objects.create(
+            tienda=tienda, usuario=admin, rol=MiembroTienda.Rol.ADMINISTRADOR
+        )
+        tienda.administrador = admin
+        tienda.save()
+        self.client.force_login(admin)
+        ficha = crear_rol_de_tienda(tienda, "Vendedor")
+
+        listado = self.client.get(reverse("multitienda:roles_tienda", args=[tienda.slug]))
+        self.assertContains(
+            listado,
+            reverse("multitienda:rol_tienda_editar", args=[tienda.slug, ficha.pk]),
+        )
+        edicion = self.client.get(
+            reverse("multitienda:rol_tienda_editar", args=[tienda.slug, ficha.pk])
+        )
+        self.assertEqual(edicion.status_code, 200)
+        self.assertContains(edicion, "Vendedor")
+
     def test_el_administrador_no_toca_usuarios_de_otra_tienda(self):
         tienda_a = self._crear_tienda("tienda-a")
         tienda_b = self._crear_tienda("tienda-b")
