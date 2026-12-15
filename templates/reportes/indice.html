@@ -37,7 +37,7 @@
     <div class="cell-12 cell-md-3 cell-lg-2">
       <div class="filtro">
         <label class="etiqueta" for="periodo">Período</label>
-        <select class="select" name="periodo" id="periodo" data-role="select" data-prepend="<span class='mif-calendar'></span>">
+        <select name="periodo" id="periodo" data-role="select" data-prepend="<span class='mif-calendar'></span>">
           {% for clave, nombre in periodos %}
             <option value="{{ clave }}"{% if clave == filtro.clave %} selected{% endif %}>{{ nombre }}</option>
           {% endfor %}

@@ -11,11 +11,11 @@
 <form class="filtros" method="get">
   <div class="row">
     <div class="cell-12 cell-md-3"><div class="filtro"><label class="etiqueta" for="periodo">Período</label>
-      <select class="select" name="periodo" id="periodo" data-role="select">{% for clave, nombre in periodos %}<option value="{{ clave }}"{% if clave == filtro.clave %} selected{% endif %}>{{ nombre }}</option>{% endfor %}</select></div></div>
+      <select name="periodo" id="periodo" data-role="select">{% for clave, nombre in periodos %}<option value="{{ clave }}"{% if clave == filtro.clave %} selected{% endif %}>{{ nombre }}</option>{% endfor %}</select></div></div>
     <div class="cell-12 cell-md-3"><div class="filtro"><label class="etiqueta" for="desde">Desde</label><input type="date" class="campo" name="desde" id="desde" value="{{ filtro.desde|date:'Y-m-d' }}"></div></div>
     <div class="cell-12 cell-md-3"><div class="filtro"><label class="etiqueta" for="hasta">Hasta</label><input type="date" class="campo" name="hasta" id="hasta" value="{{ filtro.hasta|date:'Y-m-d' }}"></div></div>
     <div class="cell-12 cell-md-2"><div class="filtro"><label class="etiqueta" for="tipo">Tipo</label>
-      <select class="select" name="tipo" id="tipo" data-role="select"><option value="">Todos</option>{% for clave, nombre in tipos %}<option value="{{ clave }}"{% if clave == tipo_elegido %} selected{% endif %}>{{ nombre }}</option>{% endfor %}</select></div></div>
+      <select name="tipo" id="tipo" data-role="select"><option value="">Todos</option>{% for clave, nombre in tipos %}<option value="{{ clave }}"{% if clave == tipo_elegido %} selected{% endif %}>{{ nombre }}</option>{% endfor %}</select></div></div>
     <div class="cell-12 cell-md-1"><div class="filtro filtro-boton"><button type="submit" class="button primary"><span class="mif-search"></span></button></div></div>
   </div>
 </form>

@@ -960,10 +960,15 @@ select { padding-right: var(--e6); }
 /* En una sola columna se lee en el orden del documento: el cliente primero,
  * luego las líneas y al final el resumen. */
 @media (max-width: 1100px) {
-  .columnas { grid-template-columns: minmax(0, 1fr); }
+  .columnas,
+  .columnas.columnas-paso,
+  .columnas:has(> .columna-cliente) { grid-template-columns: minmax(0, 1fr); }
   .columnas > .columna-principal,
   .columnas > .columna-cliente,
-  .columnas > .columna-lateral { grid-column: 1; grid-row: auto; }
+  .columnas > .columna-lateral,
+  .columnas:has(> .columna-cliente) > .columna-principal,
+  .columnas:has(> .columna-cliente) > .columna-cliente,
+  .columnas:has(> .columna-cliente) > .columna-lateral { grid-column: 1; grid-row: auto; }
 }
 
 /* Sin columna lateral (una hoja que no tiene resumen) el contenido ocupa todo el

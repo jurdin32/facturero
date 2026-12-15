@@ -18,7 +18,7 @@
     <div class="cell-12 cell-md-3 cell-lg-2">
       <div class="filtro">
         <label class="etiqueta" for="periodo">Período</label>
-        <select class="select" name="periodo" id="periodo" data-role="select">
+        <select name="periodo" id="periodo" data-role="select">
           {% for clave, nombre in periodos %}<option value="{{ clave }}"{% if clave == filtro.clave %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
         </select>
       </div>
@@ -38,7 +38,7 @@
     <div class="cell-12 cell-md-3 cell-lg-2">
       <div class="filtro">
         <label class="etiqueta" for="tienda">Tienda</label>
-        <select class="select" name="tienda" id="tienda" data-role="select">
+        <select name="tienda" id="tienda" data-role="select">
           <option value="">Todas</option>
           {% for t in tiendas %}<option value="{{ t.pk }}"{% if elegida == t.pk|stringformat:'s' %} selected{% endif %}>{{ t.nombre }}</option>{% endfor %}
         </select>
@@ -47,7 +47,7 @@
     <div class="cell-12 cell-md-3 cell-lg-2">
       <div class="filtro">
         <label class="etiqueta" for="tipo">Tipo</label>
-        <select class="select" name="tipo" id="tipo" data-role="select">
+        <select name="tipo" id="tipo" data-role="select">
           <option value="">Todos</option>
           {% for clave, nombre in tipos %}<option value="{{ clave }}"{% if clave == tipo_elegido %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
         </select>

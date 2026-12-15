@@ -9,7 +9,7 @@ búsqueda y la cuenta que se estén mirando.
     <div class="cell-12 cell-md-4 cell-lg-3">
       <div class="filtro">
         <label class="etiqueta" for="periodo">Período</label>
-        <select class="select" name="periodo" id="periodo" data-role="select" data-prepend="<span class='mif-calendar'></span>">
+        <select name="periodo" id="periodo" data-role="select" data-prepend="<span class='mif-calendar'></span>">
           {% for clave, nombre in periodos %}
             <option value="{{ clave }}"{% if clave == filtro.clave %} selected{% endif %}>{{ nombre }}</option>
           {% endfor %}
@@ -32,7 +32,7 @@ búsqueda y la cuenta que se estén mirando.
       <div class="cell-12 cell-md-4 cell-lg-3">
         <div class="filtro">
           <label class="etiqueta" for="cuenta">Cuenta</label>
-          <select class="select" name="cuenta" id="cuenta" data-role="select" data-prepend="<span class='mif-books'></span>">
+          <select name="cuenta" id="cuenta" data-role="select" data-prepend="<span class='mif-books'></span>">
             {% if not cuenta_actual %}<option value="">Todas las cuentas</option>{% endif %}
             {% for cuenta in cuentas %}
               <option value="{{ cuenta.pk }}"{% if cuenta_actual == cuenta.pk %} selected{% endif %}>{{ cuenta.codigo }} · {{ cuenta.nombre }}</option>
