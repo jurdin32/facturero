@@ -4,128 +4,242 @@
 {% block titulo %}Mi cuenta{% endblock %}
 
 {% block contenido %}
-<div class="lienzo">
-  <p class="migas"><a href="{% url_tienda 'portada' %}">Tienda</a> › Mi cuenta</p>
-  <div class="cuenta-caja">
-    <div class="panel cuenta-panel">
-      <p class="cuenta-eyebrow">Mi cuenta</p>
-      <h1>{{ request.user.get_full_name|default:request.user.first_name|default:request.user.email }}</h1>
-      <p class="tarjeta-meta">{{ request.user.email }}</p>
+<div class="lienzo cuenta-ek">
+  {% firstof request.user.get_full_name request.user.first_name request.user.email as nombre_cuenta %}
+  <nav class="migas migas-ek" aria-label="Ruta de navegación">
+    <a href="{% url_tienda 'portada' %}">Inicio</a>
+    <span aria-hidden="true">›</span>
+    <span class="migas-ek-actual">Mi cuenta</span>
+  </nav>
 
-      <h2>Mis pedidos</h2>
-      {% if pedidos %}
-        <ul class="cuenta-pedidos">
-          {% for pedido in pedidos %}
-            <li>
-              <div>
-                <strong>{{ pedido.numero }}</strong>
-                <span class="tarjeta-meta">{{ pedido.creado|date:"d/m/Y" }} · {{ pedido.estado }}</span>
-              </div>
-              <div class="cuenta-pedido-derecha">
-                <span class="cifra">$ {{ pedido.total|floatformat:2 }}</span>
-                <a href="{% url_tienda 'gracias' pedido.referencia %}">Ver</a>
-                <a href="{% url_tienda 'mensajes' %}?pedido={{ pedido.pk }}">Chatear</a>
-              </div>
-            </li>
-          {% endfor %}
-        </ul>
-      {% else %}
-        <p class="tarjeta-meta">Todavía no hay pedidos con el correo de esta cuenta.</p>
-      {% endif %}
-
-      <h2>Mis preguntas</h2>
-      {% if preguntas %}
-        <div class="cuenta-preguntas">
-          {% for pregunta in preguntas %}
-            <div class="cuenta-pregunta">
-              <div class="cuenta-pregunta-cabecera">
-                <strong>{{ pregunta.producto.nombre }}</strong>
-                <a href="{% url_tienda 'producto' pregunta.producto.slug %}">Ver producto</a>
-              </div>
-              <p class="tarjeta-meta">{{ pregunta.creada|date:"d/m/Y H:i" }}</p>
-              <p class="cuenta-pregunta-texto">{{ pregunta.texto }}</p>
-
-              {% for respuesta in pregunta.respuestas.all %}
-                <div class="respuesta{% if not respuesta.es_vendedor %} respuesta-comprador{% endif %}">
-                  <span class="etiqueta-vendedor">
-                    {% if respuesta.es_vendedor %}Vendedor{% else %}Usted{% endif %} ·
-                    {{ respuesta.creada|date:"d/m/Y H:i" }}
-                  </span>
-                  {{ respuesta.texto }}
-                </div>
-              {% empty %}
-                {% if pregunta.respuesta %}
-                  <div class="respuesta">
-                    <span class="etiqueta-vendedor">Vendedor</span>
-                    {{ pregunta.respuesta }}
-                  </div>
-                {% elif not pregunta.publicada %}
-                  <p class="tarjeta-meta">Esta pregunta está oculta en la tienda.</p>
-                {% else %}
-                  <p class="tarjeta-meta">Esperando la respuesta del vendedor.</p>
-                {% endif %}
-              {% endfor %}
-
-              {% if pregunta.publicada and pregunta.respuesta %}
-                <details class="formulario-plegable respuesta-comprador-form"{% if pregunta.respuestas.all %} open{% endif %}>
-                  <summary>Responder al vendedor</summary>
-                  <form method="post" action="{% url_tienda 'responder_pregunta' pregunta.producto.slug pregunta.pk %}">
-                    {% csrf_token %}
-                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                    <div class="campo">
-                      <label for="id_cuenta_respuesta_{{ pregunta.pk }}">Su respuesta</label>
-                      <textarea id="id_cuenta_respuesta_{{ pregunta.pk }}" name="texto" rows="2"
-                                maxlength="2000" required placeholder="Escriba su respuesta"></textarea>
-                    </div>
-                    <button class="boton pequeno" type="submit">Enviar respuesta</button>
-                  </form>
-                </details>
-              {% endif %}
-            </div>
-          {% endfor %}
-        </div>
-      {% else %}
-        <p class="tarjeta-meta">Todavía no ha hecho preguntas sobre productos.</p>
-      {% endif %}
-
-      <h2>Mis conversaciones</h2>
-      {% if conversaciones %}
-        <ul class="cuenta-pedidos">
-          {% for c in conversaciones %}
-            <li>
-              <div>
-                <strong>{{ c.tienda.nombre }}</strong>
-                <span class="tarjeta-meta">{{ c.actualizada|date:"d/m/Y H:i" }}</span>
-              </div>
-              <div class="cuenta-pedido-derecha">
-                {% if c.no_leidos_para_cliente %}
-                  <span class="chat-contador">{{ c.no_leidos_para_cliente }} nuevo{{ c.no_leidos_para_cliente|pluralize }}</span>
-                {% endif %}
-                <a href="{% url 'tienda:mensaje' c.pk %}">Abrir chat</a>
-              </div>
-            </li>
-          {% endfor %}
-        </ul>
-      {% else %}
-        <p class="tarjeta-meta">Todavía no tiene conversaciones con tiendas.</p>
-      {% endif %}
-
-      <div class="cuenta-acciones">
-        <a class="boton claro" href="{% url_tienda 'cambiar_clave' %}">Cambiar mi clave</a>
-        <a class="boton claro" href="{% url_tienda 'portada' %}">Seguir comprando</a>
-        <form method="post" action="{% url_tienda 'salir' %}">
-          {% csrf_token %}
-          <button class="boton claro" type="submit">Cerrar sesión</button>
-        </form>
-      </div>
-    </div>
-
-    <aside class="cuenta-lateral">
-      <h2>Datos de la cuenta</h2>
-      <p><strong>Nombre</strong><br>{{ request.user.get_full_name|default:request.user.first_name|default:"—" }}</p>
-      <p><strong>Correo</strong><br>{{ request.user.email }}</p>
-      <p class="tarjeta-meta">Sus pedidos se guardan con el correo de su cuenta.</p>
+  <div class="cuenta-caja cuenta-ek-caja">
+    <aside class="cuenta-ek-menu" aria-label="Secciones de mi cuenta">
+      <button type="button" class="cuenta-ek-opcion activa" data-cuenta-tab="panel-panel" aria-controls="panel-panel" aria-selected="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V9"></path><path d="M10 19V5"></path><path d="M16 19v-7"></path><path d="M22 19H2"></path></svg>
+        <span>Panel</span>
+      </button>
+      <button type="button" class="cuenta-ek-opcion" data-cuenta-tab="panel-pedidos" aria-controls="panel-pedidos" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><path d="M3 6h18"></path><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+        <span>Mis pedidos</span>
+        <em>{{ pedidos|length }}</em>
+      </button>
+      <button type="button" class="cuenta-ek-opcion" data-cuenta-tab="panel-preguntas" aria-controls="panel-preguntas" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-5a8 8 0 0 1 8-8h2a8 8 0 0 1 8 2z"></path><path d="M9.5 9a2.5 2.5 0 0 1 5 .5c0 1.5-2.5 2-2.5 3.5"></path><path d="M12 16h.01"></path></svg>
+        <span>Mis preguntas</span>
+        <em>{{ preguntas|length }}</em>
+      </button>
+      <button type="button" class="cuenta-ek-opcion" data-cuenta-tab="panel-conversaciones" aria-controls="panel-conversaciones" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H8l-5 3v-5.5A8.5 8.5 0 1 1 21 11.5z"></path><path d="M8 10h8"></path><path d="M8 14h5"></path></svg>
+        <span>Mis conversaciones</span>
+        <em>{{ conversaciones|length }}</em>
+      </button>
+      <a class="cuenta-ek-opcion" href="{% url_tienda 'seguimiento' %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v10H3z"></path><path d="M14 10h4l3 3v4h-7z"></path><circle cx="7.5" cy="17.5" r="1.8"></circle><circle cx="17.5" cy="17.5" r="1.8"></circle></svg>
+        <span>Seguir mi pedido</span>
+      </a>
+      <button type="button" class="cuenta-ek-opcion" data-cuenta-tab="panel-datos" aria-controls="panel-datos" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>
+        <span>Datos de la cuenta</span>
+      </button>
+      <form class="cuenta-ek-salir-form" method="post" action="{% url_tienda 'salir' %}">
+        {% csrf_token %}
+        <button type="submit" class="cuenta-ek-opcion cuenta-ek-salir">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><path d="m16 17 5-5-5-5"></path><path d="M21 12H9"></path></svg>
+          <span>Cerrar sesión</span>
+        </button>
+      </form>
     </aside>
+
+    <section class="cuenta-ek-contenido">
+      <div class="cuenta-ek-panel activa" id="panel-panel" role="tabpanel">
+        <h1>¡Hola, {{ nombre_cuenta }}!</h1>
+        <p class="cuenta-ek-bajada">
+          Desde su cuenta puede revisar sus pedidos, seguir sus preguntas y conversaciones, y actualizar sus datos.
+        </p>
+        <div class="cuenta-ek-tarjetas">
+          <a class="cuenta-ek-tarjeta" href="#panel-pedidos" data-cuenta-ir="panel-pedidos">
+            <span class="cuenta-ek-tarjeta-icono" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><path d="M3 6h18"></path><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+            </span>
+            <strong>{{ pedidos|length }}</strong>
+            <span>Pedido{{ pedidos|length|pluralize }}</span>
+            <small>Ver mis pedidos</small>
+          </a>
+          <a class="cuenta-ek-tarjeta" href="#panel-preguntas" data-cuenta-ir="panel-preguntas">
+            <span class="cuenta-ek-tarjeta-icono" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-5a8 8 0 0 1 8-8h2a8 8 0 0 1 8 2z"></path><path d="M9.5 9a2.5 2.5 0 0 1 5 .5c0 1.5-2.5 2-2.5 3.5"></path><path d="M12 16h.01"></path></svg>
+            </span>
+            <strong>{{ preguntas|length }}</strong>
+            <span>Pregunta{{ preguntas|length|pluralize }}</span>
+            <small>Ver mis preguntas</small>
+          </a>
+          <a class="cuenta-ek-tarjeta" href="#panel-conversaciones" data-cuenta-ir="panel-conversaciones">
+            <span class="cuenta-ek-tarjeta-icono" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H8l-5 3v-5.5A8.5 8.5 0 1 1 21 11.5z"></path><path d="M8 10h8"></path><path d="M8 14h5"></path></svg>
+            </span>
+            <strong>{{ conversaciones|length }}</strong>
+            <span>{% if conversaciones|length == 1 %}Conversación{% else %}Conversaciones{% endif %}</span>
+            <small>Ver mis chats</small>
+          </a>
+        </div>
+        <div class="cuenta-ek-destacado">
+          <div>
+            <h2>Compra con factura electrónica</h2>
+            <p>Todos sus pedidos se guardan con el correo <strong>{{ request.user.email }}</strong> y se facturan a su nombre.</p>
+          </div>
+          <a class="boton claro" href="{% url_tienda 'seguimiento' %}">Seguir un pedido</a>
+        </div>
+      </div>
+
+      <div class="cuenta-ek-panel" id="panel-pedidos" role="tabpanel">
+        <div class="cuenta-ek-panel-cabecera">
+          <div>
+            <p class="seccion-eyebrow">Historial</p>
+            <h2>Mis pedidos</h2>
+          </div>
+          <span class="cuenta-ek-contador">{{ pedidos|length }}</span>
+        </div>
+        {% if pedidos %}
+          <ul class="cuenta-pedidos">
+            {% for pedido in pedidos %}
+              <li>
+                <div>
+                  <strong>{{ pedido.numero }}</strong>
+                  <span class="tarjeta-meta">{{ pedido.creado|date:"d/m/Y" }} · {{ pedido.estado }}</span>
+                </div>
+                <div class="cuenta-pedido-derecha">
+                  <span class="cifra">$ {{ pedido.total|floatformat:2 }}</span>
+                  <a href="{% url_tienda 'gracias' pedido.referencia %}">Ver</a>
+                  <a href="{% url_tienda 'mensajes' %}?pedido={{ pedido.pk }}">Chatear</a>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="tarjeta-meta">Todavía no hay pedidos con el correo de esta cuenta.</p>
+        {% endif %}
+      </div>
+
+      <div class="cuenta-ek-panel" id="panel-preguntas" role="tabpanel">
+        <div class="cuenta-ek-panel-cabecera">
+          <div>
+            <p class="seccion-eyebrow">Actividad</p>
+            <h2>Mis preguntas</h2>
+          </div>
+          <span class="cuenta-ek-contador">{{ preguntas|length }}</span>
+        </div>
+        {% if preguntas %}
+          <div class="cuenta-preguntas">
+            {% for pregunta in preguntas %}
+              <div class="cuenta-pregunta">
+                <div class="cuenta-pregunta-cabecera">
+                  <strong>{{ pregunta.producto.nombre }}</strong>
+                  <a href="{% url_tienda 'producto' pregunta.producto.slug %}">Ver producto</a>
+                </div>
+                <p class="tarjeta-meta">{{ pregunta.creada|date:"d/m/Y H:i" }}</p>
+                <p class="cuenta-pregunta-texto">{{ pregunta.texto }}</p>
+
+                {% for respuesta in pregunta.respuestas.all %}
+                  <div class="respuesta{% if not respuesta.es_vendedor %} respuesta-comprador{% endif %}">
+                    <span class="etiqueta-vendedor">
+                      {% if respuesta.es_vendedor %}Vendedor{% else %}Usted{% endif %} ·
+                      {{ respuesta.creada|date:"d/m/Y H:i" }}
+                    </span>
+                    {{ respuesta.texto }}
+                  </div>
+                {% empty %}
+                  {% if pregunta.respuesta %}
+                    <div class="respuesta">
+                      <span class="etiqueta-vendedor">Vendedor</span>
+                      {{ pregunta.respuesta }}
+                    </div>
+                  {% elif not pregunta.publicada %}
+                    <p class="tarjeta-meta">Esta pregunta está oculta en la tienda.</p>
+                  {% else %}
+                    <p class="tarjeta-meta">Esperando la respuesta del vendedor.</p>
+                  {% endif %}
+                {% endfor %}
+
+                {% if pregunta.publicada and pregunta.respuesta %}
+                  <details class="formulario-plegable respuesta-comprador-form"{% if pregunta.respuestas.all %} open{% endif %}>
+                    <summary>Responder al vendedor</summary>
+                    <form method="post" action="{% url_tienda 'responder_pregunta' pregunta.producto.slug pregunta.pk %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                      <div class="campo">
+                        <label for="id_cuenta_respuesta_{{ pregunta.pk }}">Su respuesta</label>
+                        <textarea id="id_cuenta_respuesta_{{ pregunta.pk }}" name="texto" rows="2"
+                                  maxlength="2000" required placeholder="Escriba su respuesta"></textarea>
+                      </div>
+                      <button class="boton pequeno" type="submit">Enviar respuesta</button>
+                    </form>
+                  </details>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="tarjeta-meta">Todavía no ha hecho preguntas sobre productos.</p>
+        {% endif %}
+      </div>
+
+      <div class="cuenta-ek-panel" id="panel-conversaciones" role="tabpanel">
+        <div class="cuenta-ek-panel-cabecera">
+          <div>
+            <p class="seccion-eyebrow">Mensajes</p>
+            <h2>Mis conversaciones</h2>
+          </div>
+          <span class="cuenta-ek-contador">{{ conversaciones|length }}</span>
+        </div>
+        {% if conversaciones %}
+          <ul class="cuenta-pedidos">
+            {% for c in conversaciones %}
+              <li>
+                <div>
+                  <strong>{{ c.tienda.nombre }}</strong>
+                  <span class="tarjeta-meta">{{ c.actualizada|date:"d/m/Y H:i" }}</span>
+                </div>
+                <div class="cuenta-pedido-derecha">
+                  {% if c.no_leidos_para_cliente %}
+                    <span class="chat-contador">{{ c.no_leidos_para_cliente }} nuevo{{ c.no_leidos_para_cliente|pluralize }}</span>
+                  {% endif %}
+                  <a href="{% url 'tienda:mensaje' c.pk %}">Abrir chat</a>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="tarjeta-meta">Todavía no tiene conversaciones con tiendas.</p>
+        {% endif %}
+      </div>
+
+      <div class="cuenta-ek-panel" id="panel-datos" role="tabpanel">
+        <div class="cuenta-ek-panel-cabecera">
+          <div>
+            <p class="seccion-eyebrow">Perfil</p>
+            <h2>Datos de la cuenta</h2>
+          </div>
+        </div>
+        <dl class="cuenta-ek-ficha">
+          <div>
+            <dt>Nombre</dt>
+            <dd>{{ nombre_cuenta }}</dd>
+          </div>
+          <div>
+            <dt>Correo</dt>
+            <dd>{{ request.user.email }}</dd>
+          </div>
+          <div>
+            <dt>Pedidos y facturas</dt>
+            <dd>Sus pedidos se guardan con el correo de su cuenta y se facturan a su nombre.</dd>
+          </div>
+        </dl>
+        <div class="cuenta-acciones">
+          <a class="boton claro" href="{% url_tienda 'cambiar_clave' %}">Cambiar mi clave</a>
+          <a class="boton claro" href="{% url_tienda 'portada' %}">Seguir comprando</a>
+        </div>
+      </div>
+    </section>
   </div>
 </div>
 {% endblock %}

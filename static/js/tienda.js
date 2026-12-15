@@ -419,6 +419,77 @@
     }
   }
 
+  function pasosCarrito() {
+    var caja = document.querySelector("[data-carrito]");
+    if (!caja) {
+      return;
+    }
+    caja.addEventListener("click", function (evento) {
+      var boton = evento.target.closest("[data-carrito-restar], [data-carrito-sumar]");
+      if (!boton) {
+        return;
+      }
+      var fila = boton.closest("tr");
+      var campo = fila ? fila.querySelector("[data-cantidad]") : null;
+      if (!campo) {
+        return;
+      }
+      var actual = parseFloat(campo.value);
+      if (isNaN(actual)) {
+        actual = 1;
+      }
+      var delta = boton.hasAttribute("data-carrito-sumar") ? 1 : -1;
+      campo.value = String(Math.max(1, Math.round((actual + delta) * 1000) / 1000));
+      campo.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+
+  function cuentaTabs() {
+    var caja = document.querySelector(".cuenta-ek");
+    if (!caja) {
+      return;
+    }
+    var botones = caja.querySelectorAll("[data-cuenta-tab]");
+    var paneles = caja.querySelectorAll(".cuenta-ek-panel");
+    if (!botones.length || !paneles.length) {
+      return;
+    }
+    caja.setAttribute("data-tabs-listas", "1");
+
+    function activar(id) {
+      Array.prototype.forEach.call(botones, function (boton) {
+        var activo = boton.getAttribute("data-cuenta-tab") === id;
+        boton.classList.toggle("activa", activo);
+        if (boton.hasAttribute("aria-selected")) {
+          boton.setAttribute("aria-selected", activo ? "true" : "false");
+        }
+      });
+      Array.prototype.forEach.call(paneles, function (panel) {
+        panel.classList.toggle("activa", panel.id === id);
+      });
+    }
+
+    Array.prototype.forEach.call(botones, function (boton) {
+      boton.addEventListener("click", function () {
+        activar(boton.getAttribute("data-cuenta-tab"));
+      });
+    });
+    Array.prototype.forEach.call(caja.querySelectorAll("[data-cuenta-ir]"), function (enlace) {
+      enlace.addEventListener("click", function (evento) {
+        evento.preventDefault();
+        activar(enlace.getAttribute("data-cuenta-ir"));
+      });
+    });
+    var hash = window.location.hash.replace("#", "");
+    if (hash) {
+      Array.prototype.forEach.call(paneles, function (panel) {
+        if (panel.id === hash) {
+          activar(panel.id);
+        }
+      });
+    }
+  }
+
   function arrancar() {
     escaparate();
     galeria();
@@ -428,6 +499,8 @@
     whatsapp();
     pestañasFicha();
     cantidadFicha();
+    pasosCarrito();
+    cuentaTabs();
   }
 
   if (document.readyState === "loading") {

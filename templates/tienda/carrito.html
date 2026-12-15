@@ -4,95 +4,147 @@
 {% block titulo %}Carrito{% endblock %}
 
 {% block contenido %}
-<div class="lienzo">
-  <p class="migas"><a href="{% url_tienda 'portada' %}">Tienda</a> › Carrito</p>
-</div>
-
-<section class="lienzo" style="padding-bottom:2.5rem">
-  <h1>Tu carrito</h1>
+<div class="lienzo carrito-ek">
+  <nav class="migas migas-ek" aria-label="Ruta de navegación">
+    <a href="{% url_tienda 'portada' %}">Inicio</a>
+    <span aria-hidden="true">›</span>
+    <span class="migas-ek-actual">Carrito</span>
+  </nav>
 
   {% if lineas %}
-    <div class="carrito-caja" data-carrito data-url="{% url_tienda 'linea_carrito' %}">
-      <form method="post" action="{% url_tienda 'actualizar_carrito' %}">
+    <div class="carrito-ek-cabecera">
+      <div>
+        <p class="seccion-eyebrow">Su compra</p>
+        <h1>Carrito de compras</h1>
+      </div>
+      <span class="carrito-ek-unidades">
+        {{ carrito_unidades|floatformat:"-3" }} producto{{ carrito_unidades|pluralize }} en el carrito
+      </span>
+    </div>
+
+    <div class="carrito-caja carrito-ek-caja" data-carrito data-url="{% url_tienda 'linea_carrito' %}">
+      <form class="carrito-ek-principal" method="post" action="{% url_tienda 'actualizar_carrito' %}">
         {% csrf_token %}
+        <div class="carrito-ek-aviso">
+          <span class="carrito-ek-aviso-icono" aria-hidden="true">✓</span>
+          <p>Los precios incluyen IVA. La factura electrónica se emite al confirmar el pedido.</p>
+        </div>
+
         <div class="desliza">
-          <table class="carrito-tabla">
+          <table class="carrito-tabla carrito-ek-tabla">
             <thead>
               <tr>
                 <th>Producto</th>
-                <th>Cantidad</th>
                 <th>Precio</th>
+                <th>Cantidad</th>
                 <th>Subtotal</th>
-                <th></th>
               </tr>
             </thead>
             <tbody>
               {% for linea in lineas %}
                 <tr data-linea="{{ linea.producto.pk }}">
                   <td>
-                    <div class="carrito-producto">
-                      {% with foto=linea.producto.imagen_principal %}
-                        {% if foto %}
-                          <img src="{{ foto.imagen.url }}" alt="{{ foto.alt|default:linea.producto.nombre }}">
-                        {% else %}
-                          <span class="sin-foto">Sin foto</span>
-                        {% endif %}
-                      {% endwith %}
-                      <div>
+                    <div class="carrito-producto carrito-ek-producto">
+                      <div class="carrito-ek-foto">
+                        {% with foto=linea.producto.imagen_principal %}
+                          {% if foto %}
+                            <img src="{{ foto.imagen.url }}" alt="{{ foto.alt|default:linea.producto.nombre }}">
+                          {% else %}
+                            <span class="sin-foto">Sin foto</span>
+                          {% endif %}
+                        {% endwith %}
+                        <button class="carrito-ek-quitar" type="submit" name="quitar"
+                                value="{{ linea.producto.pk }}" data-quitar="{{ linea.producto.pk }}"
+                                aria-label="Quitar {{ linea.producto.nombre }} del carrito">×</button>
+                      </div>
+                      <div class="carrito-ek-producto-datos">
                         <a class="fila-titulo" href="{% url_tienda 'producto' linea.producto.slug %}">
                           {{ linea.producto.nombre }}
                         </a>
-                        <div class="meta">$ {{ linea.producto.precio|floatformat:2 }} con IVA</div>
+                        <span class="carrito-ek-sku">Código {{ linea.producto.codigo_principal }}</span>
+                        {% if linea.producto.categoria %}
+                          <span class="carrito-ek-categoria">{{ linea.producto.categoria.nombre }}</span>
+                        {% endif %}
+                        <span class="carrito-ek-unitario">$ {{ linea.producto.precio|floatformat:2 }} con IVA</span>
                       </div>
                     </div>
                   </td>
-                  <td data-titulo="Cantidad">
-                    <input class="cantidad" type="number" name="cantidad_{{ linea.producto.pk }}"
-                           value="{{ linea.cantidad|floatformat:'-3' }}" min="1" step="1"
-                           inputmode="decimal" aria-label="Cantidad de {{ linea.producto.nombre }}"
-                           data-cantidad data-producto="{{ linea.producto.pk }}">
-                  </td>
-                  <td data-titulo="Precio" class="cifra">
-                    $ {{ linea.producto.precio|floatformat:2 }}
+                  <td data-titulo="Precio" class="cifra carrito-ek-precio">
+                    <strong>$ {{ linea.producto.precio|floatformat:2 }}</strong>
                     {% if linea.producto.precio_anterior %}
                       <span class="precio-antes">$ {{ linea.producto.precio_anterior|floatformat:2 }}</span>
                     {% endif %}
                   </td>
-                  <td data-titulo="Subtotal" class="cifra" data-subtotal>$ {{ linea.total|floatformat:2 }}</td>
-                  <td>
-                    <button class="boton claro pequeno" type="submit" name="quitar"
-                            value="{{ linea.producto.pk }}" data-quitar="{{ linea.producto.pk }}">Quitar</button>
+                  <td data-titulo="Cantidad" class="carrito-ek-cantidad">
+                    <div class="cantidad-caja">
+                      <button type="button" class="cantidad-paso" data-carrito-restar
+                              aria-label="Quitar una unidad de {{ linea.producto.nombre }}">−</button>
+                      <input class="cantidad" type="number" name="cantidad_{{ linea.producto.pk }}"
+                             value="{{ linea.cantidad|floatformat:'-3' }}" min="1" step="1"
+                             inputmode="decimal" aria-label="Cantidad de {{ linea.producto.nombre }}"
+                             data-cantidad data-producto="{{ linea.producto.pk }}">
+                      <button type="button" class="cantidad-paso" data-carrito-sumar
+                              aria-label="Agregar una unidad de {{ linea.producto.nombre }}">+</button>
+                    </div>
                   </td>
+                  <td data-titulo="Subtotal" class="cifra carrito-ek-subtotal" data-subtotal>$ {{ linea.total|floatformat:2 }}</td>
                 </tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
 
-        <div class="carrito-abajo">
-          <div style="display:flex;gap:.6rem;flex-wrap:wrap">
-            <a class="boton claro" href="{% url_tienda 'portada' %}">Seguir mirando</a>
-            {# Solo se ve si el navegador no corre el carrito en vivo. #}
-            <button class="boton claro solo-sin-js" type="submit">Actualizar cantidades</button>
-          </div>
-          <div class="resumen-compra">
-            <dl>
-              <dt>Subtotal</dt><dd data-subtotal-resumen>$ {{ subtotal|floatformat:2 }}</dd>
-              <dt>IVA</dt><dd data-iva>$ {{ iva|floatformat:2 }}</dd>
-              <dt class="total">Total</dt><dd class="total" data-total>$ {{ total|floatformat:2 }}</dd>
-            </dl>
-            <a class="boton" style="width:100%;margin-top:1rem" href="{% url_tienda 'confirmar' %}">
-              Continuar con el pedido
-            </a>
-          </div>
+        <div class="carrito-ek-pie">
+          <a class="boton claro" href="{% url_tienda 'portada' %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 12H5"></path><path d="m12 19-7-7 7-7"></path>
+            </svg>
+            Seguir mirando
+          </a>
+          {# Solo se ve si el navegador no corre el carrito en vivo. #}
+          <button class="boton claro solo-sin-js" type="submit">Actualizar cantidades</button>
         </div>
       </form>
+
+      <aside class="resumen-compra carrito-ek-resumen" aria-label="Totales del carrito">
+        <h2>Totales del carrito</h2>
+        <dl>
+          <dt>Subtotal</dt><dd data-subtotal-resumen>$ {{ subtotal|floatformat:2 }}</dd>
+          <dt>IVA</dt><dd data-iva>$ {{ iva|floatformat:2 }}</dd>
+          <dt class="total">Total</dt><dd class="total" data-total>$ {{ total|floatformat:2 }}</dd>
+        </dl>
+        <p class="carrito-ek-nota">
+          La entrega se coordina con el vendedor y los datos de facturación se confirman en el siguiente paso.
+        </p>
+        <a class="boton carrito-ek-checkout" href="{% url_tienda 'confirmar' %}">
+          Continuar con el pedido
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path>
+          </svg>
+        </a>
+        <ul class="carrito-ek-garantias">
+          <li><span aria-hidden="true">✓</span> Factura electrónica SRI</li>
+          <li><span aria-hidden="true">✓</span> Entrega coordinada</li>
+          <li><span aria-hidden="true">✓</span> Compra segura</li>
+        </ul>
+      </aside>
     </div>
   {% else %}
-    <div class="vacio">
-      <p>El carrito está vacío.</p>
-      <p><a class="boton" href="{% url_tienda 'portada' %}">Ver la tienda</a></p>
+    <div class="vacio carrito-ek-vacio">
+      <span class="carrito-ek-vacio-icono" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+             stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="9" cy="20" r="1.4"></circle>
+          <circle cx="18" cy="20" r="1.4"></circle>
+          <path d="M2 3h3l2.6 12h11L21 7H6"></path>
+        </svg>
+      </span>
+      <h1>Carrito de compras</h1>
+      <p class="meta">El carrito está vacío. Explore los productos de la tienda y agregue lo que necesite.</p>
+      <a class="boton" href="{% url_tienda 'portada' %}">Ver la tienda</a>
     </div>
   {% endif %}
-</section>
+</div>
 {% endblock %}
