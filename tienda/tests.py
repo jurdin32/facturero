@@ -46,6 +46,7 @@ __all__ = [
     "PruebasDeLosPedidos",
     "PruebasDeLasCategorias",
     "PruebasDelListado",
+    "PruebasDeExplorarTodasLasTiendas",
     "PruebasDelTextoEnriquecido",
     "PruebasDeLasPreguntas",
     "PruebasDeLasResenas",
@@ -655,14 +656,18 @@ class PruebasDelLogoDeLaEmpresa(TestCase):
         )
 
     def test_la_cabecera_lleva_el_logo_de_la_empresa(self):
-        respuesta = self.client.get(reverse("tienda:portada"))
+        respuesta = self.client.get(
+            reverse("tienda:portada_tienda", args=["principal"])
+        )
 
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, self.logo.url)
         self.assertContains(respuesta, 'alt="ORVIQUE"')
 
     def test_el_pie_lleva_el_nombre_del_negocio_no_el_de_la_persona(self):
-        respuesta = self.client.get(reverse("tienda:portada"))
+        respuesta = self.client.get(
+            reverse("tienda:portada_tienda", args=["principal"])
+        )
 
         self.assertContains(respuesta, "ORVIQUE")
         self.assertNotContains(respuesta, "URDIN GONZALEZ JOHNNY EDGAR")
@@ -670,7 +675,9 @@ class PruebasDelLogoDeLaEmpresa(TestCase):
     def test_sin_logo_propio_la_tienda_sigue_saliendo(self):
         self.logo.delete()
 
-        respuesta = self.client.get(reverse("tienda:portada"))
+        respuesta = self.client.get(
+            reverse("tienda:portada_tienda", args=["principal"])
+        )
 
         self.assertEqual(respuesta.status_code, 200)
         self.assertNotContains(respuesta, "/media/logos/")
@@ -683,7 +690,7 @@ class PruebasDeLasDirecciones(TestCase):
         respuesta = self.client.get("/")
 
         self.assertEqual(respuesta.status_code, 200)
-        self.assertContains(respuesta, "Tienda en línea")
+        self.assertContains(respuesta, "Mercado en línea")
 
     def test_la_trastienda_queda_detras_de_panel_usuario(self):
         self.assertEqual(reverse("gestion_tienda:pedidos"), "/panel_usuario/tienda/pedidos/")
@@ -1064,6 +1071,156 @@ class PruebasDelListado(TestCase):
             {"producto": self.barato.pk, "cantidad": "1", "comprar": "1"},
         )
         self.assertRedirects(respuesta, "/confirmar/")
+
+
+class PruebasDeExplorarTodasLasTiendas(TestCase):
+    """Buscar y explorar como en un mercado: se ven todas las tiendas activas."""
+
+    def setUp(self):
+        from multitienda.models import Tienda
+
+        Tienda.objects.all().delete()
+        self.principal = Tienda.objects.create(nombre="ORVIQUE", slug="orvique")
+        self.otra = Tienda.objects.create(nombre="CRISTHIAN JR", slug="cristhian-jr")
+        self.inactiva = Tienda.objects.create(
+            nombre="Cerrada", slug="cerrada", activa=False
+        )
+        self.de_principal = crear_en_tienda(
+            codigo="P-001",
+            descripcion="Mouse inalámbrico",
+            tienda=self.principal,
+            publicado=True,
+            precio_web=Decimal("10.00"),
+        )
+        self.de_otra = crear_en_tienda(
+            codigo="P-002",
+            descripcion="Mouse gamer",
+            tienda=self.otra,
+            publicado=True,
+            precio_web=Decimal("20.00"),
+        )
+        self.oculto = crear_en_tienda(
+            codigo="P-003",
+            descripcion="Mouse oculto",
+            tienda=self.otra,
+            publicado=False,
+            precio_web=Decimal("30.00"),
+        )
+        self.de_inactiva = crear_en_tienda(
+            codigo="P-004",
+            descripcion="Mouse de tienda cerrada",
+            tienda=self.inactiva,
+            publicado=True,
+            precio_web=Decimal("40.00"),
+        )
+        self.categoria = Categoria.objects.create(
+            nombre="Periféricos", tienda=self.otra
+        )
+
+    def test_desde_una_tienda_se_encuentran_productos_de_todas(self):
+        respuesta = self.client.get("/cristhian-jr/buscar/", {"q": "mouse"})
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertCountEqual(
+            [producto.nombre for producto in respuesta.context["productos"]],
+            ["Mouse inalámbrico", "Mouse gamer"],
+        )
+        self.assertEqual(respuesta.context["alcance"], "todas")
+        self.assertContains(respuesta, f"/{self.otra.slug}/p/{self.de_otra.slug}/")
+        self.assertContains(respuesta, f"/{self.principal.slug}/")
+        self.assertNotContains(respuesta, "Mouse oculto")
+        self.assertNotContains(respuesta, "Mouse de tienda cerrada")
+
+    def test_los_enlaces_de_tienda_en_la_busqueda_la_acotan_a_esa_tienda(self):
+        respuesta = self.client.get("/buscar/", {"q": "mouse"})
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(
+            respuesta, f"/{self.principal.slug}/buscar/?q=mouse&amp;alcance=tienda"
+        )
+        self.assertContains(
+            respuesta, f"/{self.otra.slug}/buscar/?q=mouse&amp;alcance=tienda"
+        )
+        self.assertNotContains(respuesta, "Solo en ORVIQUE")
+
+    def test_la_busqueda_de_una_tienda_solo_muestra_esa_tienda(self):
+        respuesta = self.client.get(
+            "/cristhian-jr/buscar/", {"q": "mouse", "alcance": "tienda"}
+        )
+
+        self.assertContains(respuesta, "Solo en CRISTHIAN JR")
+        self.assertNotContains(respuesta, "Solo en ORVIQUE")
+        self.assertContains(respuesta, "/buscar/?q=mouse")
+        self.assertEqual(
+            [producto.nombre for producto in respuesta.context["productos"]],
+            ["Mouse gamer"],
+        )
+
+    def test_la_pestana_de_la_tienda_acota_la_busqueda_a_su_catalogo(self):
+        respuesta = self.client.get(
+            "/cristhian-jr/buscar/", {"q": "mouse", "alcance": "tienda"}
+        )
+
+        self.assertEqual(
+            [producto.nombre for producto in respuesta.context["productos"]],
+            ["Mouse gamer"],
+        )
+        self.assertEqual(respuesta.context["alcance"], "tienda")
+        self.assertEqual(respuesta.context["nombre_tienda"], "CRISTHIAN JR")
+
+    def test_buscar_dentro_de_una_tienda_encuentra_lo_de_otra(self):
+        respuesta = self.client.get("/cristhian-jr/buscar/", {"q": "inalámbrico"})
+
+        self.assertEqual(
+            [producto.nombre for producto in respuesta.context["productos"]],
+            ["Mouse inalámbrico"],
+        )
+        self.assertContains(respuesta, f"/{self.principal.slug}/")
+
+    def test_explorar_muestra_solo_tiendas_activas_y_con_marca_factiz(self):
+        respuesta = self.client.get("/cristhian-jr/explorar/")
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertCountEqual(
+            [producto.nombre for producto in respuesta.context["productos"]],
+            ["Mouse inalámbrico", "Mouse gamer"],
+        )
+        self.assertNotContains(respuesta, "Mouse de tienda cerrada")
+        self.assertTrue(respuesta.context["mercado"])
+        self.assertEqual(respuesta.context["nombre_tienda"], "Factiz")
+        self.assertEqual(respuesta.context["logo_empresa"], "")
+        self.assertEqual(respuesta.context["categorias_del_menu"], [])
+        self.assertCountEqual(
+            [tienda.slug for tienda in respuesta.context["tiendas_publicas"]],
+            ["cristhian-jr", "orvique"],
+        )
+
+    def test_la_busqueda_en_todas_las_tiendas_usa_la_marca_factiz(self):
+        respuesta = self.client.get("/cristhian-jr/buscar/", {"q": "mouse"})
+
+        self.assertEqual(respuesta.context["nombre_tienda"], "Factiz")
+        self.assertEqual(respuesta.context["logo_empresa"], "")
+        self.assertEqual(respuesta.context["categorias_del_menu"], [])
+        self.assertContains(respuesta, "Todas las tiendas")
+        self.assertContains(respuesta, "Solo en CRISTHIAN JR")
+
+    def test_explorar_en_la_raiz_tambien_es_del_mercado(self):
+        respuesta = self.client.get("/explorar/")
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.context["nombre_tienda"], "Factiz")
+        self.assertEqual(respuesta.context["logo_empresa"], "")
+
+    def test_la_raiz_es_el_mercado_y_el_logo_lleva_a_ella(self):
+        respuesta = self.client.get("/")
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTrue(respuesta.context["mercado"])
+        self.assertEqual(respuesta.context["nombre_tienda"], "Factiz")
+        self.assertEqual(respuesta.context["logo_empresa"], "")
+        self.assertContains(respuesta, 'class="marca" href="/"')
+        for url in ("/orvique/", "/cristhian-jr/explorar/"):
+            self.assertContains(self.client.get(url), 'class="marca" href="/"')
 
 
 class PruebasDelTextoEnriquecido(TestCase):

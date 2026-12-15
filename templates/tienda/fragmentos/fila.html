@@ -1,7 +1,7 @@
 {% load tiendas %}
 {# Una fila del listado: la foto a la izquierda, como en los mercados en línea. #}
 <article class="fila">
-  <a class="fila-foto" href="{% url_tienda 'producto' producto.slug %}">
+  <a class="fila-foto" href="{{ producto.url_publica }}">
     {% with foto=producto.imagen_principal %}
       {% if foto %}
         <img src="{{ foto.imagen.url }}" alt="{{ foto.alt|default:producto.nombre }}" loading="lazy">
@@ -12,7 +12,16 @@
   </a>
 
   <div>
-    <a class="fila-titulo" href="{% url_tienda 'producto' producto.slug %}">{{ producto.nombre }}</a>
+    {% if mostrar_tienda %}
+      <p class="fila-tienda">
+        {% if producto.tienda %}
+          <a href="{{ producto.enlace_tienda|default:producto.tienda.url_publica }}">{{ producto.tienda.nombre }}</a>
+        {% else %}
+          {{ nombre_tienda }}
+        {% endif %}
+      </p>
+    {% endif %}
+    <a class="fila-titulo" href="{{ producto.url_publica }}">{{ producto.nombre }}</a>
     {% if producto.resumen %}<div class="fila-meta">{{ producto.resumen_html }}</div>{% endif %}
     <span class="precio">
       $ {{ producto.precio|floatformat:2 }}
@@ -26,5 +35,5 @@
     {% endif %}
   </div>
 
-  <a class="boton" href="{% url_tienda 'producto' producto.slug %}">Ver</a>
+  <a class="boton" href="{{ producto.url_publica }}">Ver</a>
 </article>

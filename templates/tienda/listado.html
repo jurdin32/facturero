@@ -7,39 +7,70 @@
 <div class="lienzo">
   <p class="migas">
     <a href="{% url_tienda 'portada' %}">Tienda</a>
+    {% if en_global %} › <a href="{% url_tienda 'explorar' %}">Todas las tiendas</a>{% endif %}
     {% if categoria %} › <a href="{% url_tienda 'categoria' categoria.slug %}">{{ categoria.ruta }}</a>{% endif %}
     {% if filtros.q %} › Búsqueda{% endif %}
-    {% if not categoria and not filtros.q %} › {{ titulo }}{% endif %}
+    {% if not categoria and not filtros.q and not en_global %} › {{ titulo }}{% endif %}
   </p>
+
+  {% if enlace_todas or enlace_tienda %}
+    <nav class="alcance-busqueda" aria-label="Dónde buscar">
+      <a class="{% if alcance == 'todas' %}activa{% endif %}" href="{{ enlace_todas }}">
+        Todas las tiendas
+      </a>
+      <a class="{% if alcance == 'tienda' %}activa{% endif %}" href="{{ enlace_tienda }}">
+        Solo en {{ nombre_tienda_pagina|default:"esta tienda" }}
+      </a>
+    </nav>
+  {% endif %}
 
   <div class="listado-caja">
     <aside class="filtros">
-      <h2>Categorías</h2>
-      <ul>
-        <li><a href="{% url_tienda 'portada' %}" class="{% if not categoria %}activa{% endif %}">Todas</a></li>
-        {% for raiz in categorias_del_menu %}
+      {% if en_global %}
+        <h2>Tiendas</h2>
+        <ul class="tiendas-filtro">
           <li>
-            <a href="{% url_tienda 'categoria' raiz.slug %}"
-               class="{% if categoria.pk == raiz.pk %}activa{% endif %}">{{ raiz.nombre }}</a>
-            {% if raiz.hijas.all %}
-              <ul>
-                {% for hija in raiz.hijas.all %}
-                  {% if hija.activa %}
-                    <li>
-                      <a href="{% url_tienda 'categoria' hija.slug %}"
-                         class="{% if categoria.pk == hija.pk %}activa{% endif %}">{{ hija.nombre }}</a>
-                    </li>
-                  {% endif %}
-                {% endfor %}
-              </ul>
-            {% endif %}
+            <a href="{% url 'tienda:explorar' %}{% if filtros.q %}?q={{ filtros.q|urlencode }}{% endif %}"
+               class="activa">Todas las tiendas</a>
           </li>
-        {% endfor %}
-      </ul>
+          {% for tienda in tiendas_publicas %}
+            <li>
+              <a href="{{ tienda.enlace_busqueda }}">
+                {{ tienda.nombre }}
+                {% if tienda.total_publicados %}<small>({{ tienda.total_publicados }})</small>{% endif %}
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <h2>Categorías</h2>
+        <ul>
+          <li><a href="{% url_tienda 'portada' %}" class="{% if not categoria %}activa{% endif %}">Todas</a></li>
+          {% for raiz in categorias_del_menu %}
+            <li>
+              <a href="{% url_tienda 'categoria' raiz.slug %}"
+                 class="{% if categoria.pk == raiz.pk %}activa{% endif %}">{{ raiz.nombre }}</a>
+              {% if raiz.hijas.all %}
+                <ul>
+                  {% for hija in raiz.hijas.all %}
+                    {% if hija.activa %}
+                      <li>
+                        <a href="{% url_tienda 'categoria' hija.slug %}"
+                           class="{% if categoria.pk == hija.pk %}activa{% endif %}">{{ hija.nombre }}</a>
+                      </li>
+                    {% endif %}
+                  {% endfor %}
+                </ul>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
 
       <form method="get" action="">
         {% if filtros.q %}<input type="hidden" name="q" value="{{ filtros.q }}">{% endif %}
         {% if filtros.orden != "relevantes" %}<input type="hidden" name="orden" value="{{ filtros.orden }}">{% endif %}
+        {% if alcance == "todas" %}<input type="hidden" name="alcance" value="todas">{% else %}<input type="hidden" name="alcance" value="tienda">{% endif %}
 
         <h2>Precio</h2>
         <div class="rango">
@@ -67,15 +98,19 @@
 
     <section class="resultados">
       <div class="resultados-cabecera">
-        <p>{{ total }} resultado{{ total|pluralize }}</p>
+        <p>
+          {{ total }} resultado{{ total|pluralize }}
+          {% if en_global and total %} en {{ total_tiendas_resultados }} tienda{{ total_tiendas_resultados|pluralize }}{% endif %}
+        </p>
         <form method="get" action="">
           {% if filtros.q %}<input type="hidden" name="q" value="{{ filtros.q }}">{% endif %}
           {% if filtros.min %}<input type="hidden" name="min" value="{{ filtros.min }}">{% endif %}
           {% if filtros.max %}<input type="hidden" name="max" value="{{ filtros.max }}">{% endif %}
           {% if filtros.stock %}<input type="hidden" name="stock" value="1">{% endif %}
           {% if filtros.oferta %}<input type="hidden" name="oferta" value="1">{% endif %}
+          {% if alcance == "todas" %}<input type="hidden" name="alcance" value="todas">{% else %}<input type="hidden" name="alcance" value="tienda">{% endif %}
           <label for="orden">Ordenar por</label>
-          <select id="orden" name="orden" onchange="this.form.submit()">
+          <select id="orden" name="orden" data-role="select" onchange="this.form.submit()">
             <option value="relevantes" {% if filtros.orden == 'relevantes' %}selected{% endif %}>Más relevantes</option>
             <option value="menor" {% if filtros.orden == 'menor' %}selected{% endif %}>Menor precio</option>
             <option value="mayor" {% if filtros.orden == 'mayor' %}selected{% endif %}>Mayor precio</option>
@@ -84,12 +119,37 @@
         </form>
       </div>
 
+      {% if tiendas_resultados %}
+        <div class="tiendas-resultados" aria-label="Tiendas con resultados">
+          <span class="tiendas-resultados-titulo">Tiendas con resultados</span>
+          <div class="tiendas-resultados-lista">
+            {% for fila in tiendas_resultados %}
+              {% if fila.tienda %}
+                <a class="tienda-chip" href="{{ fila.enlace }}">
+                  {{ fila.tienda.nombre }} <strong>{{ fila.total }}</strong>
+                </a>
+              {% else %}
+                <span class="tienda-chip">{{ nombre_tienda }} <strong>{{ fila.total }}</strong></span>
+              {% endif %}
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+
       {% for producto in productos %}
-        {% include "tienda/fragmentos/fila.html" with producto=producto %}
+        {% include "tienda/fragmentos/fila.html" with producto=producto mostrar_tienda=mostrar_tienda %}
       {% empty %}
         <div class="vacio">
-          <p>No encontramos nada con esos filtros.</p>
-          <p><a class="enlace" href="{% url_tienda 'portada' %}">ver todo el catálogo</a></p>
+          {% if en_global %}
+            <p>No encontramos productos en las tiendas con esos filtros.</p>
+            <p><a class="enlace" href="{% url 'tienda:explorar' %}">Explorar todas las tiendas</a></p>
+          {% elif enlace_todas %}
+            <p>No encontramos nada en {{ nombre_tienda }} con esos filtros.</p>
+            <p><a class="enlace" href="{{ enlace_todas }}">Buscar en todas las tiendas</a></p>
+          {% else %}
+            <p>No encontramos nada con esos filtros.</p>
+            <p><a class="enlace" href="{% url_tienda 'portada' %}">ver todo el catálogo</a></p>
+          {% endif %}
         </div>
       {% endfor %}
 

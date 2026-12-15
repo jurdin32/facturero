@@ -1501,3 +1501,151 @@ input[type="checkbox"]::before {
 input[type="checkbox"]:checked { background: var(--tienda-acento, var(--marca)); }
 input[type="checkbox"]:checked::before { transform: translate(24px); }
 input[type="checkbox"]:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--marca-tinte); }
+
+/* --------------------------------------------------- explorar todas las tiendas */
+
+.banner-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+}
+
+.alcance-busqueda {
+  display: inline-flex;
+  align-items: center;
+  gap: .2rem;
+  margin: .6rem 0 .2rem;
+  padding: .25rem;
+  border-radius: 999px;
+  background: var(--blanco);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, .06);
+}
+
+.alcance-busqueda a {
+  padding: .42rem .9rem;
+  border-radius: 999px;
+  color: var(--tinta-2);
+  font-size: .86rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.alcance-busqueda a:hover { color: var(--marca-osc); }
+
+.alcance-busqueda a.activa {
+  background: var(--marca);
+  color: var(--marca-texto);
+}
+
+.tiendas-filtro small { color: var(--tinta-3); font-size: .75rem; }
+
+.tiendas-resultados {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem;
+  background: var(--blanco);
+  border-radius: var(--radio);
+  padding: .7rem 1rem;
+  margin-bottom: .7rem;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, .06);
+}
+
+.tiendas-resultados-titulo {
+  color: var(--tinta-3);
+  font-size: .76rem;
+  font-weight: 800;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+
+.tiendas-resultados-lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+
+.tienda-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .25rem .65rem;
+  border-radius: 999px;
+  background: var(--marca-tinte);
+  color: var(--marca-osc);
+  font-size: .82rem;
+  font-weight: 600;
+}
+
+.tienda-chip strong {
+  background: var(--blanco);
+  border-radius: 999px;
+  padding: 0 .35rem;
+  font-size: .74rem;
+}
+
+.fila-tienda {
+  margin: 0 0 .2rem;
+  color: var(--marca-osc);
+  font-size: .75rem;
+  font-weight: 800;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+
+.fila-tienda a:hover { text-decoration: underline; }
+
+@media (max-width: 640px) {
+  .alcance-busqueda { display: flex; }
+  .alcance-busqueda a { flex: 1; text-align: center; }
+}
+
+/* -------------------------------------------------------- directorio de tiendas */
+
+.tiendas-directorio {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: .8rem;
+}
+
+.tienda-directorio-tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: .25rem;
+  padding: 1rem;
+  border-radius: var(--radio);
+  background: var(--blanco);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, .06);
+  color: var(--tinta);
+}
+
+.tienda-directorio-tarjeta:hover {
+  box-shadow: var(--sombra);
+  color: var(--marca-osc);
+}
+
+.tienda-directorio-tarjeta strong {
+  font-size: 1rem;
+  color: var(--tinta-2);
+}
+
+.tienda-directorio-tarjeta span {
+  color: var(--marca-osc);
+  font-size: .82rem;
+  font-weight: 700;
+}
+
+.tienda-directorio-tarjeta p {
+  margin: .15rem 0 0;
+  color: var(--tinta-3);
+  font-size: .84rem;
+}
+
+.tarjeta-tienda {
+  color: var(--marca-osc);
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}

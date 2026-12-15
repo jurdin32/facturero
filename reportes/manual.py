@@ -172,6 +172,26 @@ SECCIONES: tuple[dict[str, Any], ...] = (
         ),
     },
     {
+        "clave": "explorar_tiendas",
+        "titulo": "Explorar todas las tiendas",
+        "capturas": (),
+        "resumen": (
+            "El mercado de Factiz reúne lo publicado por todas las tiendas activas en "
+            "dominio.com/. Cada tienda conserva su vitrina propia en dominio.com/<dirección>/."
+        ),
+        "pasos": (
+            "Abra dominio.com/ o pulse el logo de Factiz: la portada muestra las tiendas "
+            "activas y sus productos publicados.",
+            "Escriba en la barra de búsqueda aunque esté dentro de una tienda: los "
+            "resultados muestran todas las tiendas que tienen ese producto.",
+            "Use las pestañas «Todas las tiendas» y «Solo en <tienda>» para ampliar o "
+            "acotar la búsqueda; el botón «Explorar todas las tiendas» del menú abre el "
+            "mercado completo.",
+            "Cada resultado indica la tienda que lo vende; al abrirlo pasa a la vitrina de "
+            "esa tienda, con su propio carrito y su factura.",
+        ),
+    },
+    {
         "clave": "categorias_tienda",
         "titulo": "Categorías de la tienda",
         "capturas": (),
@@ -337,7 +357,8 @@ SECCIONES: tuple[dict[str, Any], ...] = (
         "titulo": "Tiendas, control monetario y reputación",
         "capturas": (),
         "resumen": (
-            "Cada tienda sale en dominio.com/<dirección>/, con su administrador y sus "
+            "La raíz dominio.com/ es el mercado de Factiz, con todas las tiendas activas; "
+            "cada tienda sale en dominio.com/<dirección>/ con su administrador y sus "
             "usuarios. El dueño de la plataforma ve todos los movimientos de dinero y la "
             "ganancia de cada venta concretada, con el porcentaje que él fija."
         ),
@@ -446,8 +467,14 @@ CATEGORIAS: tuple[dict[str, Any], ...] = (
     {
         "clave": "tienda-en-linea",
         "titulo": "Tienda en línea",
-        "resumen": "La vitrina pública: categorías, pedidos, preguntas y reseñas.",
-        "claves": ("categorias_tienda", "pedidos", "preguntas_tienda", "resenas_tienda"),
+        "resumen": "La vitrina pública y el mercado: explorar tiendas, categorías, pedidos y reseñas.",
+        "claves": (
+            "explorar_tiendas",
+            "categorias_tienda",
+            "pedidos",
+            "preguntas_tienda",
+            "resenas_tienda",
+        ),
     },
     {
         "clave": "dinero",

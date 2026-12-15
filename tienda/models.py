@@ -529,7 +529,7 @@ class ProductoTienda(Producto):
     @property
     def url_publica(self) -> str:
         """La dirección de la ficha en la vitrina de su tienda."""
-        if self.tienda_id and not self.tienda.es_principal:
+        if self.tienda_id:
             return f"{self.tienda.url_publica}p/{self.slug}/"
         return f"/p/{self.slug}/"
 

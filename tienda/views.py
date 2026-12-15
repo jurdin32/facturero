@@ -70,6 +70,7 @@ __all__ = [
     "actualizar_carrito",
     "linea_carrito",
     "buscar",
+    "explorar",
     "ofertas",
     "confirmar",
     "gracias",
@@ -167,7 +168,9 @@ def enlace_viejo(request: HttpRequest, resto: str = "") -> HttpResponse:
 
 
 def portada(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResponse:
-    """Lo que se ve al entrar: las ofertas, los destacados y las categorías."""
+    """La portada: el mercado (Factiz) en la raíz y la vitrina en cada tienda."""
+    if tienda_slug is None:
+        return _portada_del_mercado(request)
     tienda = _tienda(request, tienda_slug)
     publicados = list(
         _en_tienda(ProductoTienda.objects.publicadas(), tienda)
@@ -220,6 +223,55 @@ def portada(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResp
     return render(request, "tienda/portada.html", contexto)
 
 
+def _portada_del_mercado(request: HttpRequest) -> HttpResponse:
+    """La portada de Factiz: lo publicado por todas las tiendas activas."""
+    _tienda(request, None)
+    publicados = list(
+        _publicados_en_todas_las_tiendas()
+        .select_related("tienda", "categoria")
+        .prefetch_related("imagenes")
+    )
+    ofertas = [producto for producto in publicados if producto.oferta_vigente][:6]
+    destacados = [producto for producto in publicados if producto.destacado][:8]
+    son_destacados = bool(destacados)
+    if not destacados:
+        destacados = publicados[:8]
+
+    vendidos = (
+        _publicados_en_todas_las_tiendas()
+        .annotate(ventas=Sum("lineas_de_pedido__cantidad"))
+        .filter(ventas__gt=0)
+        .select_related("tienda", "categoria")
+        .prefetch_related("imagenes")
+        .order_by("-ventas")[:6]
+    )
+
+    con_foto = [
+        producto for producto in destacados + publicados if producto.imagen_principal
+    ]
+    diapositivas = []
+    vistos_en_el_slider = set()
+    for producto in con_foto:
+        if producto.pk in vistos_en_el_slider:
+            continue
+        vistos_en_el_slider.add(producto.pk)
+        diapositivas.append(producto)
+        if len(diapositivas) == 6:
+            break
+
+    contexto = {
+        **_publico(None, mercado=True),
+        "tiendas": _tiendas_publicas(),
+        "ofertas": ofertas,
+        "destacados": destacados,
+        "vendidos": list(vendidos),
+        "diapositivas": diapositivas,
+        "son_destacados": son_destacados,
+        "vistos": _ultimos_vistos(request, None),
+        "total": len(publicados),
+    }
+    return render(request, "tienda/portada.html", contexto)
+
 def categoria(request: HttpRequest, slug: str, tienda_slug: Optional[str] = None) -> HttpResponse:
     """Lo publicado en una categoría o en cualquiera de sus subcategorías."""
     tienda = _tienda(request, tienda_slug)
@@ -240,28 +292,149 @@ def categoria(request: HttpRequest, slug: str, tienda_slug: Optional[str] = None
     )
 
 
+def _publicados_en_todas_las_tiendas() -> Any:
+    """Lo publicado por las tiendas activas, sin mezclar tiendas inactivas.
+
+    Los productos históricos sin tienda asignada cuentan como de la tienda
+    principal, igual que en el catálogo de la raíz.
+    """
+    return ProductoTienda.objects.publicadas().filter(
+        Q(tienda__activa=True) | Q(tienda__isnull=True)
+    )
+
+
+def _filtrar_por_texto(productos: Any, texto: str) -> Any:
+    """Busca el texto en los mismos campos que el buscador de la tienda."""
+    return productos.filter(
+        Q(titulo__icontains=texto)
+        | Q(descripcion__icontains=texto)
+        | Q(resumen__icontains=texto)
+        | Q(descripcion_larga__icontains=texto)
+        | Q(codigo_principal__icontains=texto)
+        | Q(codigo_auxiliar__icontains=texto)
+    )
+
+
+def _tiendas_publicas() -> List[Tienda]:
+    """Las tiendas activas, con cuántos productos publicados tiene cada una."""
+    return list(
+        Tienda.objects.filter(activa=True)
+        .annotate(
+            total_publicados=Count(
+                "productos",
+                filter=Q(productos__publicado=True, productos__activo=True),
+                distinct=True,
+            )
+        )
+        .order_by("nombre", "pk")
+    )
+
+
+def _enlace_busqueda_en_tienda(request: HttpRequest, tienda: Tienda) -> str:
+    """La búsqueda actual acotada a una tienda concreta, conservando q y filtros."""
+    parametros = request.GET.copy()
+    parametros.pop("page", None)
+    parametros["alcance"] = "tienda"
+    return (
+        f"{reverse('tienda:buscar_tienda', kwargs={'tienda_slug': tienda.slug})}"
+        f"?{parametros.urlencode()}"
+    )
+
+
+def _enlace_todas(request: HttpRequest) -> str:
+    """La pestaña «Todas las tiendas» conserva la búsqueda y los filtros."""
+    parametros = request.GET.copy()
+    parametros.pop("page", None)
+    parametros.pop("alcance", None)
+    consulta = parametros.urlencode()
+    base = reverse("tienda:buscar")
+    return f"{base}?{consulta}" if consulta else base
+
+
+def _enlace_tienda(request: HttpRequest) -> str:
+    """La pestaña de la tienda actual busca solo en su catálogo."""
+    parametros = request.GET.copy()
+    parametros.pop("page", None)
+    parametros["alcance"] = "tienda"
+    return f"{_url(request, 'buscar')}?{parametros.urlencode()}"
+
+
+def _contexto_de_alcance(request: HttpRequest, dentro_de_tienda: bool) -> Dict[str, str]:
+    if not dentro_de_tienda:
+        return {"enlace_todas": "", "enlace_tienda": ""}
+    return {
+        "enlace_todas": _enlace_todas(request),
+        "enlace_tienda": _enlace_tienda(request),
+    }
+
+
 def buscar(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResponse:
-    """Los resultados de la barra de búsqueda."""
+    """Los resultados de la barra de búsqueda.
+
+    Como en un mercado en línea, la búsqueda mira todas las tiendas activas aunque
+    se haya escrito desde la vitrina de una tienda concreta. La pestaña «Solo en
+    esta tienda» permite acotarla cuando se quiere comprar solo ahí.
+    """
+    tienda = _tienda(request, tienda_slug)
+    texto = (request.GET.get("q") or "").strip()
+    solo_tienda = request.GET.get("alcance") == "tienda"
+    if solo_tienda:
+        productos = _en_tienda(ProductoTienda.objects.publicadas(), tienda)
+        alcance = "tienda"
+        mostrar_tienda = False
+        titulo = f"Resultados para «{texto}»" if texto else "Explorar la tienda"
+    else:
+        productos = _publicados_en_todas_las_tiendas()
+        alcance = "todas"
+        mostrar_tienda = True
+        titulo = (
+            f"Resultados para «{texto}»"
+            if texto
+            else "Explorar todas las tiendas"
+        )
+    productos = productos.select_related("tienda", "categoria").prefetch_related(
+        "imagenes"
+    )
+    if texto:
+        productos = _filtrar_por_texto(productos, texto)
+    return _listado(
+        request,
+        productos,
+        titulo=titulo,
+        q=texto,
+        tienda=tienda,
+        alcance=alcance,
+        mostrar_tienda=mostrar_tienda,
+        tiendas_publicas=_tiendas_publicas() if mostrar_tienda else None,
+        mercado=not solo_tienda,
+        **_contexto_de_alcance(request, tienda_slug is not None),
+    )
+
+
+def explorar(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResponse:
+    """El mercado completo: productos publicados por todas las tiendas activas."""
     tienda = _tienda(request, tienda_slug)
     texto = (request.GET.get("q") or "").strip()
     productos = (
-        _en_tienda(ProductoTienda.objects.publicadas(), tienda)
-        .select_related("categoria")
+        _publicados_en_todas_las_tiendas()
+        .select_related("tienda", "categoria")
         .prefetch_related("imagenes")
     )
     if texto:
-        productos = productos.filter(
-            Q(titulo__icontains=texto)
-            | Q(descripcion__icontains=texto)
-            | Q(resumen__icontains=texto)
-            | Q(descripcion_larga__icontains=texto)
-            | Q(codigo_principal__icontains=texto)
-            | Q(codigo_auxiliar__icontains=texto)
-        )
-    else:
-        productos = productos.none()
-    titulo = f"Resultados para «{texto}»" if texto else "Buscar en la tienda"
-    return _listado(request, productos, titulo=titulo, q=texto, tienda=tienda)
+        productos = _filtrar_por_texto(productos, texto)
+    titulo = f"Resultados para «{texto}»" if texto else "Explorar todas las tiendas"
+    return _listado(
+        request,
+        productos,
+        titulo=titulo,
+        q=texto,
+        tienda=tienda,
+        alcance="todas",
+        mostrar_tienda=True,
+        tiendas_publicas=_tiendas_publicas(),
+        mercado=True,
+        **_contexto_de_alcance(request, tienda_slug is not None),
+    )
 
 
 def ofertas(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResponse:
@@ -383,6 +556,12 @@ def _listado(
     categoria: Optional[Categoria] = None,
     q: str = "",
     tienda: Optional[Tienda] = None,
+    alcance: str = "tienda",
+    mostrar_tienda: bool = False,
+    tiendas_publicas: Optional[List[Tienda]] = None,
+    enlace_todas: str = "",
+    enlace_tienda: str = "",
+    mercado: bool = False,
 ) -> HttpResponse:
     """Pinta un listado con sus filtros, su orden y su paginación.
 
@@ -416,12 +595,48 @@ def _listado(
     elif orden == "nombre":
         filtrados.sort(key=lambda producto: producto.nombre.lower())
 
+    enlaces_por_tienda: Dict[Any, str] = {}
+    if mostrar_tienda:
+        for tienda_publica in tiendas_publicas or []:
+            enlace = _enlace_busqueda_en_tienda(request, tienda_publica)
+            enlaces_por_tienda[tienda_publica.pk] = enlace
+            tienda_publica.enlace_busqueda = enlace
+        for producto in filtrados:
+            tienda_del_producto = getattr(producto, "tienda", None)
+            if tienda_del_producto is not None:
+                producto.enlace_tienda = enlaces_por_tienda.get(
+                    tienda_del_producto.pk
+                ) or _enlace_busqueda_en_tienda(request, tienda_del_producto)
+
+    tiendas_resultados: List[Dict[str, Any]] = []
+    if mostrar_tienda:
+        agrupadas: Dict[Any, Dict[str, Any]] = {}
+        for producto in filtrados:
+            tienda_del_producto = getattr(producto, "tienda", None)
+            clave = tienda_del_producto.pk if tienda_del_producto is not None else None
+            if clave not in agrupadas:
+                agrupadas[clave] = {
+                    "tienda": tienda_del_producto,
+                    "total": 0,
+                    "enlace": getattr(producto, "enlace_tienda", ""),
+                }
+            agrupadas[clave]["total"] += 1
+        tiendas_resultados = sorted(
+            agrupadas.values(),
+            key=lambda fila: (
+                -fila["total"],
+                (fila["tienda"].nombre if fila["tienda"] else "").lower(),
+            ),
+        )
+
     pagina = Paginator(filtrados, 24).get_page(request.GET.get("page"))
     parametros = request.GET.copy()
     parametros.pop("page", None)
 
     contexto = {
-        **_publico(tienda),
+        **_publico(tienda, mercado=mercado),
+        "tienda_pagina": tienda,
+        "nombre_tienda_pagina": tienda.nombre if tienda is not None else "",
         "titulo": titulo,
         "categoria": categoria,
         "productos": pagina.object_list,
@@ -442,6 +657,16 @@ def _listado(
             or solo_stock
             or solo_oferta
         ),
+        "alcance": alcance,
+        "en_global": mostrar_tienda and alcance == "todas",
+        "mostrar_tienda": mostrar_tienda,
+        "tiendas_publicas": tiendas_publicas or [],
+        "tiendas_resultados": tiendas_resultados,
+        "total_tiendas_resultados": len(tiendas_resultados),
+        "enlace_todas": enlace_todas,
+        "enlace_tienda": enlace_tienda,
+        "busqueda_solo_tienda": alcance == "tienda"
+        and bool(enlace_todas or enlace_tienda),
     }
     return render(request, "tienda/listado.html", contexto)
 
@@ -1071,8 +1296,22 @@ def anular(request: HttpRequest, pk: int) -> HttpResponse:
 # ------------------------------------------------------------------ ayudas
 
 
-def _publico(tienda: Optional[Tienda] = None) -> Dict[str, Any]:
-    """Lo que lleva la cabecera y el pie de la tienda en todas sus pantallas."""
+def _publico(tienda: Optional[Tienda] = None, *, mercado: bool = False) -> Dict[str, Any]:
+    """Lo que lleva la cabecera y el pie de la tienda en todas sus pantallas.
+
+    En las pantallas del mercado —explorar todas las tiendas y la búsqueda que mira
+    todas— la marca es la de Factiz, no la del emisor de una tienda concreta.
+    """
+    if mercado:
+        return {
+            "emisor": None,
+            "logo_empresa": "",
+            "tienda_actual": None,
+            "nombre_tienda": "Factiz",
+            "reputacion_tienda": None,
+            "categorias_del_menu": [],
+            "mercado": True,
+        }
     emisor = conf.configuracion_activa()
     reputacion = None
     if tienda is not None:
@@ -1099,6 +1338,7 @@ def _publico(tienda: Optional[Tienda] = None) -> Dict[str, Any]:
         "categorias_del_menu": _en_tienda(
             Categoria.objects.filter(activa=True, padre__isnull=True), tienda
         ).prefetch_related("hijas"),
+        "mercado": False,
     }
 
 

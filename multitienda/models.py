@@ -54,6 +54,8 @@ SLUGS_RESERVADOS = {
     "cuenta",
     "t",
     "control",
+    "buscar",
+    "explorar",
     "facturar",
     "facturas",
     "comprobantes",

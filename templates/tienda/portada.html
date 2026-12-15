@@ -1,19 +1,35 @@
 {% extends "tienda/base.html" %}
 {% load tiendas %}
 
-{% block titulo %}Tienda{% endblock %}
+{% block titulo %}{% if mercado %}Mercado en línea · Factiz{% else %}Tienda{% endif %}{% endblock %}
 
 {% block contenido %}
 <section class="banner">
   <div class="lienzo banner-caja">
     <div>
-      <p class="banner-etiqueta">Tienda en línea</p>
-      <h1>Lo que busca, al mejor precio</h1>
-      <p>
-        Elija lo que necesita, déjenos su pedido y le emitimos la factura.
-        Sin cuenta y sin vueltas.
-      </p>
-      <a class="boton grande" href="{% url_tienda 'ofertas' %}">Ver las ofertas</a>
+      {% if mercado %}
+        <p class="banner-etiqueta">Mercado en línea</p>
+        <h1>Todo de todas las tiendas, en un solo lugar</h1>
+        <p>
+          Busque un producto y vea qué tiendas lo tienen. Cada tienda factura su pedido
+          y usted compra con la misma cuenta.
+        </p>
+        <div class="banner-acciones">
+          <a class="boton grande" href="{% url 'tienda:explorar' %}">Explorar productos</a>
+          <a class="boton grande claro" href="#tiendas">Ver las tiendas</a>
+        </div>
+      {% else %}
+        <p class="banner-etiqueta">Tienda en línea</p>
+        <h1>Lo que busca, al mejor precio</h1>
+        <p>
+          Elija lo que necesita, déjenos su pedido y le emitimos la factura.
+          Sin cuenta y sin vueltas.
+        </p>
+        <div class="banner-acciones">
+          <a class="boton grande" href="{% url_tienda 'ofertas' %}">Ver las ofertas</a>
+          <a class="boton grande claro" href="{% url 'tienda:explorar' %}">Explorar todas las tiendas</a>
+        </div>
+      {% endif %}
     </div>
     <div class="banner-foto">
       {% if diapositivas %}
@@ -25,7 +41,7 @@
           {% for producto in diapositivas %}
             {% with foto=producto.imagen_principal %}
               <a class="slide{% if forloop.first %} activa{% endif %}"
-                 href="{% url_tienda 'producto' producto.slug %}"
+                 href="{{ producto.url_publica }}"
                  data-slide{% if forloop.first %} aria-current="true"{% endif %}>
                 <img src="{{ foto.imagen.url }}" alt="{{ foto.alt|default:producto.nombre }}"
                      {% if not forloop.first %}loading="lazy"{% endif %}>
@@ -61,17 +77,37 @@
 
 {% include "tienda/fragmentos/reputacion.html" %}
 
+{% if tiendas %}
+  <section class="seccion" id="tiendas">
+    <div class="lienzo">
+      <div class="seccion-cabecera">
+        <h2>Tiendas</h2>
+        <a class="enlace" href="{% url 'tienda:explorar' %}">Ver todos los productos</a>
+      </div>
+      <div class="tiendas-directorio">
+        {% for tienda in tiendas %}
+          <a class="tienda-directorio-tarjeta" href="{{ tienda.url_publica }}">
+            <strong>{{ tienda.nombre }}</strong>
+            <span>{{ tienda.total_publicados }} producto{{ tienda.total_publicados|pluralize }}</span>
+            {% if tienda.descripcion %}<p>{{ tienda.descripcion }}</p>{% endif %}
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+{% endif %}
+
 {% if total %}
   {% if ofertas %}
     <section class="seccion">
       <div class="lienzo">
         <div class="seccion-cabecera">
           <h2>Ofertas</h2>
-          <a class="enlace" href="{% url_tienda 'ofertas' %}">Ver todas</a>
+          <a class="enlace" href="{% if mercado %}{% url 'tienda:explorar' %}?oferta=1{% else %}{% url_tienda 'ofertas' %}{% endif %}">Ver todas</a>
         </div>
         <div class="rejilla">
           {% for producto in ofertas %}
-            {% include "tienda/fragmentos/tarjeta.html" with producto=producto %}
+            {% include "tienda/fragmentos/tarjeta.html" with producto=producto mostrar_tienda=mercado %}
           {% endfor %}
         </div>
       </div>
@@ -86,7 +122,7 @@
         </div>
         <div class="rejilla">
           {% for producto in vistos %}
-            {% include "tienda/fragmentos/tarjeta.html" with producto=producto %}
+            {% include "tienda/fragmentos/tarjeta.html" with producto=producto mostrar_tienda=mercado %}
           {% endfor %}
         </div>
       </div>
@@ -117,7 +153,7 @@
         </div>
         <div class="rejilla">
           {% for producto in vendidos %}
-            {% include "tienda/fragmentos/tarjeta.html" with producto=producto %}
+            {% include "tienda/fragmentos/tarjeta.html" with producto=producto mostrar_tienda=mercado %}
           {% endfor %}
         </div>
       </div>
@@ -131,7 +167,7 @@
       </div>
       <div class="rejilla">
         {% for producto in destacados %}
-          {% include "tienda/fragmentos/tarjeta.html" with producto=producto %}
+          {% include "tienda/fragmentos/tarjeta.html" with producto=producto mostrar_tienda=mercado %}
         {% endfor %}
       </div>
     </div>
@@ -140,7 +176,8 @@
   <section class="seccion">
     <div class="lienzo">
       <div class="vacio">
-        <p>Todavía no hay nada publicado en la tienda.</p>
+        <p>Todavía no hay nada publicado en esta tienda.</p>
+        <p><a class="boton" href="{% url_tienda 'explorar' %}">Explorar todas las tiendas</a></p>
       </div>
     </div>
   </section>
