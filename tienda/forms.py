@@ -223,11 +223,22 @@ class FormularioCategoria(forms.ModelForm):
 
     class Meta:
         model = Categoria
-        fields = ["nombre", "padre", "descripcion", "orden", "activa", "slug"]
+        fields = [
+            "nombre",
+            "padre",
+            "descripcion",
+            "icono",
+            "imagen_icono",
+            "orden",
+            "activa",
+            "slug",
+        ]
         labels = {
             "nombre": "Nombre",
             "padre": "Categoría de arriba",
             "descripcion": "Descripción",
+            "icono": "Icono",
+            "imagen_icono": "Icono como imagen",
             "orden": "Orden",
             "activa": "Activa",
             "slug": "Dirección",
@@ -240,6 +251,8 @@ class FormularioCategoria(forms.ModelForm):
             "descripcion": forms.TextInput(
                 attrs=caja(placeholder="Opcional: lo que se lee en la cabecera")
             ),
+            "icono": forms.Select(attrs=desplegable(icono="star")),
+            "imagen_icono": forms.ClearableFileInput(attrs={"accept": "image/*"}),
             "slug": forms.TextInput(
                 attrs=caja(icono="link", placeholder="Si se deja vacío, se arma con el nombre")
             ),

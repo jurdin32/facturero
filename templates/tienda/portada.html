@@ -167,7 +167,7 @@
           {% for categoria in categorias %}
             <a class="categoria-tarjeta" href="{% url_tienda 'categoria' categoria.slug %}">
               <span class="categoria-tarjeta-icono" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 11.4 4.2A2 2 0 0 0 10 3.6H4.6a1 1 0 0 0-1 1V10a2 2 0 0 0 .6 1.4l9.2 9.2a2 2 0 0 0 2.8 0l4.4-4.4a2 2 0 0 0 0-2.8z"></path><circle cx="7.5" cy="7.5" r="1.2"></circle></svg>
+                {% icono_categoria categoria %}
               </span>
               <span class="categoria-tarjeta-texto">
                 <strong>{{ categoria.nombre }}</strong>

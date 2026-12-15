@@ -1323,7 +1323,7 @@ def categoria_form(request: HttpRequest, pk: Optional[int] = None) -> HttpRespon
     _exigir_categorias_globales(request)
     objeto = get_object_or_404(Categoria, pk=pk) if pk else Categoria()
     if request.method == "POST":
-        formulario = FormularioCategoria(request.POST, instance=objeto)
+        formulario = FormularioCategoria(request.POST, request.FILES, instance=objeto)
         if formulario.is_valid():
             guardada = formulario.save()
             messages.success(request, f"«{guardada.nombre}» quedó guardada.")

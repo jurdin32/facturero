@@ -1189,6 +1189,48 @@ class PruebasDeLasCategorias(TestCase):
         ropa.refresh_from_db()
         self.assertIsNone(ropa.padre_id)
 
+    def test_la_categoria_guarda_su_icono_predefinido(self):
+        respuesta = self.client.post(
+            "/panel_usuario/tienda/categorias/nueva/",
+            {"nombre": "Tecnología", "padre": "", "descripcion": "",
+             "icono": "tecnologia", "orden": "0", "activa": "on", "slug": ""},
+        )
+        self.assertRedirects(respuesta, "/panel_usuario/tienda/categorias/")
+        self.assertEqual(Categoria.objects.get().icono, "tecnologia")
+        listado = self.client.get("/panel_usuario/tienda/categorias/")
+        self.assertContains(listado, 'data-icono="tecnologia"')
+
+    def test_la_categoria_acepta_un_icono_como_imagen(self):
+        from io import BytesIO
+
+        from PIL import Image
+
+        carpeta = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, carpeta, True)
+        salida = BytesIO()
+        Image.new("RGB", (64, 64), (220, 30, 30)).save(salida, format="PNG")
+        archivo = SimpleUploadedFile(
+            "icono.png", salida.getvalue(), content_type="image/png"
+        )
+        with override_settings(MEDIA_ROOT=carpeta):
+            respuesta = self.client.post(
+                "/panel_usuario/tienda/categorias/nueva/",
+                {"nombre": "Tecnología", "padre": "", "descripcion": "",
+                 "icono": "", "imagen_icono": archivo, "orden": "0",
+                 "activa": "on", "slug": ""},
+            )
+            self.assertRedirects(respuesta, "/panel_usuario/tienda/categorias/")
+            categoria = Categoria.objects.get()
+            self.assertTrue(categoria.imagen_icono)
+            listado = self.client.get("/panel_usuario/tienda/categorias/")
+            self.assertContains(listado, "icono-categoria-imagen")
+            self.assertContains(listado, categoria.imagen_icono.url)
+
+    def test_el_formulario_ofrece_icono_o_imagen(self):
+        respuesta = self.client.get("/panel_usuario/tienda/categorias/nueva/")
+        self.assertContains(respuesta, 'name="icono"')
+        self.assertContains(respuesta, 'name="imagen_icono"')
+
     def test_la_opcion_del_menu_es_de_la_plataforma(self):
         from personalize_options.models import Opcion
 
@@ -1240,6 +1282,32 @@ class PruebasDeCategoriasGlobales(TestCase):
     def test_el_menu_de_cada_tienda_apunta_a_su_enlace_con_la_categoria_global(self):
         pagina = self.client.get(f"/{self.tienda.slug}/")
         self.assertContains(pagina, f"/{self.tienda.slug}/c/{self.categoria.slug}/")
+
+    def test_la_categoria_muestra_su_icono_en_la_vitrina_y_en_el_menu_movil(self):
+        self.categoria.icono = "tecnologia"
+        self.categoria.save(update_fields=["icono"])
+        pagina = self.client.get(f"/{self.tienda.slug}/")
+        self.assertContains(pagina, 'data-icono="tecnologia"')
+        self.assertContains(pagina, "menu-movil-categoria")
+
+    def test_la_imagen_del_icono_tiene_prioridad_en_la_vitrina(self):
+        from io import BytesIO
+
+        from PIL import Image
+
+        carpeta = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, carpeta, True)
+        salida = BytesIO()
+        Image.new("RGB", (64, 64), (20, 120, 220)).save(salida, format="PNG")
+        self.categoria.icono = "tecnologia"
+        self.categoria.imagen_icono = SimpleUploadedFile(
+            "icono.png", salida.getvalue(), content_type="image/png"
+        )
+        self.categoria.save()
+        with override_settings(MEDIA_ROOT=carpeta):
+            pagina = self.client.get(f"/{self.tienda.slug}/")
+            self.assertContains(pagina, "icono-categoria-imagen")
+            self.assertContains(pagina, self.categoria.imagen_icono.url)
 
 
 class PruebasDelListado(TestCase):

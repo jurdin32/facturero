@@ -37,7 +37,7 @@
       {% for c in categorias %}
         <tr>
           <td class="col-marca">
-            <span class="marca"><span class="mif-folder"></span></span>
+            <span class="marca" aria-hidden="true">{% icono_categoria c %}</span>
           </td>
           <td class="col-principal">
             <span class="listado-titulo">{{ c.nombre }}</span>

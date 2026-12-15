@@ -107,6 +107,88 @@
       Carrito
       <span class="contador contador-carrito">{{ carrito_unidades|floatformat:"-3" }}</span>
     </a>
+
+    <details class="menu-movil">
+      <summary class="menu-movil-boton" aria-label="Abrir menú">
+        <span class="menu-movil-icono" aria-hidden="true"></span>
+      </summary>
+      <div class="menu-movil-panel">
+        {% if request.user.is_authenticated %}
+          <a class="menu-movil-opcion" href="{% url_tienda 'mensajes' %}">
+            <span>Mensajes</span>
+            <span class="contador" data-mensajes-sin-leer{% if not mensajes_sin_leer %} hidden{% endif %}>{{ mensajes_sin_leer }}</span>
+          </a>
+          <a class="menu-movil-opcion" href="{% url_tienda 'cuenta' %}">
+            <span>Mi cuenta</span>
+          </a>
+          <a class="menu-movil-opcion" href="{% url_tienda 'carrito' %}">
+            <span>Carrito</span>
+            <span class="contador contador-carrito">{{ carrito_unidades|floatformat:"-3" }}</span>
+          </a>
+          <span class="menu-movil-separador" aria-hidden="true"></span>
+          <form method="post" action="{% url_tienda 'salir' %}">
+            {% csrf_token %}
+            <button class="menu-movil-opcion menu-movil-salir" type="submit">Salir</button>
+          </form>
+        {% else %}
+          <a class="menu-movil-opcion" href="{% url_tienda 'entrar' %}?next={{ volver|urlencode }}">Entrar</a>
+          <a class="menu-movil-opcion menu-movil-crear" href="{% url_tienda 'registrar' %}?next={{ volver|urlencode }}">Crear cuenta</a>
+          <a class="menu-movil-opcion" href="{% url_tienda 'carrito' %}">
+            <span>Carrito</span>
+            <span class="contador contador-carrito">{{ carrito_unidades|floatformat:"-3" }}</span>
+          </a>
+        {% endif %}
+
+        <span class="menu-movil-separador" aria-hidden="true"></span>
+        <nav class="menu-movil-nav" aria-label="Navegación">
+          <span class="menu-movil-titulo">Navegación</span>
+          {% if mercado %}
+            <a class="menu-movil-opcion" href="{% url 'tienda:portada' %}">Inicio</a>
+            <a class="menu-movil-opcion" href="{% url 'tienda:explorar' %}">Explorar todas las tiendas</a>
+            {% if request.prefijo_tienda %}
+              <a class="menu-movil-opcion" href="{% url_tienda 'portada' %}">Volver a la tienda</a>
+              <a class="menu-movil-opcion" href="{% url_tienda 'ofertas' %}">Ofertas</a>
+            {% endif %}
+            <a class="menu-movil-opcion" href="{% url_tienda 'seguimiento' %}">Mis pedidos</a>
+          {% else %}
+            <a class="menu-movil-opcion" href="{% url_tienda 'portada' %}">Inicio</a>
+            <a class="menu-movil-opcion" href="{% url_tienda 'productos' %}">Productos</a>
+            <a class="menu-movil-opcion" href="{% url 'tienda:explorar' %}">Explorar todas las tiendas</a>
+            <a class="menu-movil-opcion" href="{% url_tienda 'ofertas' %}">Ofertas</a>
+            <a class="menu-movil-opcion" href="{% url_tienda 'seguimiento' %}">Mis pedidos</a>
+            {% if tienda_actual and not tienda_actual.es_principal %}
+              {% if es_admin_tienda %}<a class="menu-movil-opcion" href="{% url 'multitienda:mi_tienda' tienda_usuario.slug %}">Administrar tienda</a>{% endif %}
+            {% endif %}
+          {% endif %}
+
+          {% categorias_en_menu as menu_categorias %}
+          {% if menu_categorias %}
+            <span class="menu-movil-titulo">Categorías</span>
+            {% for categoria in menu_categorias %}
+              <a class="menu-movil-opcion menu-movil-categoria" href="{% url_tienda 'categoria' categoria.slug %}">
+                {% icono_categoria categoria %}
+                <span>{{ categoria.nombre }}</span>
+              </a>
+              {% for hija in categoria.hijas.all %}
+                {% if hija.activa %}
+                  <a class="menu-movil-opcion menu-movil-categoria menu-movil-subcategoria" href="{% url_tienda 'categoria' hija.slug %}">
+                    {% icono_categoria hija %}
+                    <span>{{ hija.nombre }}</span>
+                  </a>
+                {% endif %}
+              {% endfor %}
+            {% endfor %}
+          {% endif %}
+
+          {% if producto and producto.descuento %}
+            <a class="menu-movil-opcion menu-movil-promo" href="{% url_tienda 'ofertas' %}">
+              <span>Obtenga {{ producto.descuento }} % de descuento ahora</span>
+              <span class="navegacion-promo-sale">Oferta</span>
+            </a>
+          {% endif %}
+        </nav>
+      </div>
+    </details>
   </div>
 
   <div class="barra-navegacion">
@@ -124,7 +206,7 @@
       <a href="{% url_tienda 'productos' %}">Productos</a>
       <a href="{% url 'tienda:explorar' %}">Explorar todas las tiendas</a>
       {% for categoria in categorias_del_menu %}
-        <a href="{% url_tienda 'categoria' categoria.slug %}">{{ categoria.nombre }}</a>
+        <a href="{% url_tienda 'categoria' categoria.slug %}">{% icono_categoria categoria %}<span>{{ categoria.nombre }}</span></a>
       {% endfor %}
       <a href="{% url_tienda 'ofertas' %}">Ofertas</a>
       <a href="{% url_tienda 'seguimiento' %}">Mis pedidos</a>

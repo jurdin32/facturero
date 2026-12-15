@@ -42,6 +42,7 @@ from factec.django.documentos import Cliente, Producto
 from factec.django.models import EstadoComprobante
 from factec.modelos import cuantizar
 
+from .iconos import ICONOS_CATEGORIA
 from .imagenes import normalizar_imagen
 from .texto import a_html
 
@@ -135,6 +136,21 @@ class Categoria(models.Model):
         max_length=300,
         blank=True,
         help_text="Opcional: un párrafo para la cabecera de la categoría.",
+    )
+    icono = models.CharField(
+        "icono",
+        max_length=30,
+        blank=True,
+        default="",
+        choices=ICONOS_CATEGORIA,
+        help_text="Icono predefinido para la categoría. Si sube una imagen, se usa la imagen.",
+    )
+    imagen_icono = models.ImageField(
+        "icono como imagen",
+        upload_to="categorias/iconos/",
+        blank=True,
+        null=True,
+        help_text="Opcional: una imagen propia para la categoría. Tiene prioridad sobre el icono.",
     )
     padre = models.ForeignKey(
         "self",

@@ -11,10 +11,12 @@ from typing import Any
 
 from django import template
 from django.urls import reverse
+from django.utils.html import format_html
+from django.utils.safestring import mark_safe
 
 register = template.Library()
 
-__all__ = ["url_tienda"]
+__all__ = ["categorias_en_menu", "icono_categoria", "url_tienda"]
 
 
 @register.simple_tag(takes_context=True)
@@ -29,3 +31,37 @@ def url_tienda(context: Any, nombre: str, *args: Any, **kwargs: Any) -> str:
                 kwargs=kwargs,
             )
     return reverse(f"tienda:{nombre}", args=args, kwargs=kwargs)
+
+
+@register.simple_tag
+def categorias_en_menu() -> Any:
+    """Las categorías activas del primer nivel, con sus hijas, para el menú."""
+    from tienda.models import Categoria
+
+    return (
+        Categoria.objects.filter(activa=True, padre__isnull=True)
+        .prefetch_related("hijas")
+    )
+
+
+@register.simple_tag
+def icono_categoria(categoria: Any) -> Any:
+    """El icono de una categoría: su imagen si la tiene, o el icono elegido."""
+    from tienda.iconos import ICONO_POR_DEFECTO, TRAZOS_ICONO
+
+    imagen = getattr(categoria, "imagen_icono", None)
+    if imagen:
+        return format_html(
+            '<img class="icono-categoria icono-categoria-imagen" src="{}" alt="" '
+            'width="22" height="22" loading="lazy">',
+            imagen.url,
+        )
+    clave = getattr(categoria, "icono", "") or ICONO_POR_DEFECTO
+    trazos = TRAZOS_ICONO.get(clave) or TRAZOS_ICONO[ICONO_POR_DEFECTO]
+    return format_html(
+        '<svg class="icono-categoria" data-icono="{}" viewBox="0 0 24 24" width="22" '
+        'height="22" fill="none" stroke="currentColor" stroke-width="1.8" '
+        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{}</svg>',
+        clave,
+        mark_safe(trazos),
+    )

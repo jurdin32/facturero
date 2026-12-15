@@ -176,7 +176,7 @@ class CategoriaAdmin(admin.ModelAdmin):
     autocomplete_fields = ("padre",)
     fieldsets = (
         (None, {"fields": ("nombre", "slug", "padre", "activa", "orden")}),
-        ("Para la web", {"fields": ("descripcion",)}),
+        ("Para la web", {"fields": ("descripcion", "icono", "imagen_icono")}),
     )
 
     def get_queryset(self, request: Any) -> Any:

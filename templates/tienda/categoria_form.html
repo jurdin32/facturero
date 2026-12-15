@@ -19,7 +19,7 @@
   </div>
 </div>
 
-<form method="post" id="formulario-categoria" novalidate>
+<form method="post" id="formulario-categoria" enctype="multipart/form-data" novalidate>
   {% csrf_token %}
   <div class="columnas">
     <div class="columna-principal">
@@ -47,6 +47,28 @@
               {{ formulario.descripcion }}
               {% if formulario.descripcion.errors %}<p class="error">{{ formulario.descripcion.errors.0 }}</p>{% endif %}
               <p class="ayuda">Opcional: lo que se lee en la cabecera de la categoría.</p>
+            </div>
+          </div>
+          <div class="cell-12 cell-md-6">
+            <div class="campo-caja">
+              <label class="etiqueta" for="{{ formulario.icono.id_for_label }}">Icono predefinido</label>
+              {{ formulario.icono }}
+              {% if formulario.icono.errors %}<p class="error">{{ formulario.icono.errors.0 }}</p>{% endif %}
+              <p class="ayuda">Elija un icono para la categoría en la vitrina y en el menú.</p>
+            </div>
+          </div>
+          <div class="cell-12 cell-md-6">
+            <div class="campo-caja">
+              <label class="etiqueta" for="{{ formulario.imagen_icono.id_for_label }}">O suba una imagen</label>
+              {{ formulario.imagen_icono }}
+              {% if formulario.imagen_icono.errors %}<p class="error">{{ formulario.imagen_icono.errors.0 }}</p>{% endif %}
+              <p class="ayuda">Opcional: si sube una imagen, se usa en lugar del icono predefinido.</p>
+            </div>
+          </div>
+          <div class="cell-12">
+            <div class="campo-caja">
+              <span class="etiqueta">Vista previa</span>
+              <span style="display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;border:1px solid #e5e7eb;border-radius:12px;background:#f8fafc;color:#2563eb">{% icono_categoria categoria %}</span>
             </div>
           </div>
           <div class="cell-12 cell-md-6">

@@ -196,7 +196,7 @@
     var direccion = caja.getAttribute("data-url");
     var formulario = caja.querySelector("form");
     var testigo = caja.querySelector("input[name=csrfmiddlewaretoken]");
-    var contador = document.querySelector(".carrito-enlace .contador");
+    var contadores = document.querySelectorAll(".contador-carrito");
 
     var sobra = caja.querySelector(".solo-sin-js");
     if (sobra) {
@@ -228,9 +228,9 @@
       poner("[data-subtotal-resumen]", "$ " + datos.subtotal);
       poner("[data-iva]", "$ " + datos.iva);
       poner("[data-total]", "$ " + datos.total);
-      if (contador) {
+      Array.prototype.forEach.call(contadores, function (contador) {
         contador.textContent = datos.unidades;
-      }
+      });
       if (datos.vacia) {
         window.location.reload();
       }
@@ -494,8 +494,30 @@
     }
   }
 
+  function menuMovil() {
+    var menu = document.querySelector(".menu-movil");
+    if (!menu) {
+      return;
+    }
+    document.addEventListener("click", function (evento) {
+      if (menu.open && !menu.contains(evento.target)) {
+        menu.open = false;
+      }
+    });
+    document.addEventListener("keydown", function (evento) {
+      if (evento.key === "Escape" && menu.open) {
+        menu.open = false;
+        var boton = menu.querySelector(".menu-movil-boton");
+        if (boton) {
+          boton.focus();
+        }
+      }
+    });
+  }
+
   function arrancar() {
     escaparate();
+    menuMovil();
     galeria();
     compartir();
     estrellas();
