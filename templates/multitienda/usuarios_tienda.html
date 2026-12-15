@@ -94,16 +94,24 @@
             {% include "multitienda/_campo.html" with campo=formulario_usuario.clave2 %}
           </div>
 
-          {# Fila 5: permisos de la aplicación #}
+          {# Fila 5: permisos de la aplicación, como interruptores #}
           <div class="campo-caja campo-roles{% if formulario_usuario.roles.errors %} campo-error{% endif %}">
-            <label class="etiqueta" for="{{ formulario_usuario.roles.id_for_label }}">{{ formulario_usuario.roles.label }}</label>
-            {{ formulario_usuario.roles }}
+            <span class="etiqueta">{{ formulario_usuario.roles.label }}</span>
+            <div class="permisos-switches">
+              {% for casilla in formulario_usuario.roles %}
+                <label class="switch permiso-switch" for="{{ casilla.id_for_label }}">
+                  {{ casilla.tag }}
+                  <span class="caption-append">{{ casilla.choice_label }}</span>
+                </label>
+              {% endfor %}
+            </div>
             {% if formulario_usuario.roles.help_text %}<p class="ayuda">{{ formulario_usuario.roles.help_text }}</p>{% endif %}
             {% for error in formulario_usuario.roles.errors %}<p class="error-campo">{{ error }}</p>{% endfor %}
           </div>
 
-          {# Fila 6: acceso y rol en la tienda #}
+          {# Fila 6: rol en la tienda y, al final, si puede entrar #}
           <div class="fila-usuario">
+            {% include "multitienda/_campo.html" with campo=formulario_usuario.rol %}
             <div class="campo-caja campo-switch{% if formulario_usuario.is_active.errors %} campo-error{% endif %}">
               <span class="etiqueta">{{ formulario_usuario.is_active.label }}</span>
               <label class="switch switch-campo">
@@ -113,7 +121,6 @@
               {% if formulario_usuario.is_active.help_text %}<p class="ayuda">{{ formulario_usuario.is_active.help_text }}</p>{% endif %}
               {% for error in formulario_usuario.is_active.errors %}<p class="error-campo">{{ error }}</p>{% endfor %}
             </div>
-            {% include "multitienda/_campo.html" with campo=formulario_usuario.rol %}
           </div>
         </div>
       </div>
