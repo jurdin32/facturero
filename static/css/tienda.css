@@ -6019,3 +6019,202 @@ body { background: var(--fondo); color: var(--tinta); }
   .pie .pie-caja { grid-template-columns: minmax(0, 1fr); gap: 1.35rem; padding: 1.6rem 0 1.4rem; }
   .pie .pie-legal { flex-direction: column; align-items: flex-start; gap: .4rem; }
 }
+
+/* ------------------------------------------ banner del vendedor */
+
+.vendor-cabecera {
+  position: relative;
+  display: block;
+  margin-bottom: 1.3rem;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: var(--marca-fondo, linear-gradient(160deg, #0e3e85, #1154b3 60%, #1570ef));
+  color: #fff;
+  overflow: hidden;
+  box-shadow: 0 10px 32px rgba(16, 24, 40, .14);
+}
+.vendor-cabecera::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 85% 15%, rgba(255, 255, 255, .18), transparent 35%),
+    radial-gradient(circle at 10% 90%, rgba(255, 255, 255, .12), transparent 32%);
+  pointer-events: none;
+}
+
+.vendor-cabecera .vendor-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1.4rem;
+  padding: 1.8rem 2rem;
+}
+.vendor-cabecera .vendor-perfil {
+  display: flex;
+  align-items: center;
+  flex: 1 1 380px;
+  gap: 1.1rem;
+  min-width: 0;
+}
+.vendor-cabecera .vendor-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 92px;
+  height: 92px;
+  border: 2px solid rgba(255, 255, 255, .3);
+  border-radius: 24px;
+  background: rgba(255, 255, 255, .16);
+  color: #fff;
+  font-size: 2.4rem;
+  font-weight: 800;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .16);
+}
+.vendor-cabecera .vendor-perfil-datos { flex: 1; min-width: 0; }
+.vendor-cabecera .vendor-perfil-titulo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem;
+  margin-bottom: .4rem;
+}
+.vendor-cabecera .vendor-perfil-titulo h1 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(1.6rem, 2.5vw, 2.1rem);
+  font-weight: 800;
+  letter-spacing: -.035em;
+  line-height: 1.1;
+}
+.vendor-cabecera .vendor-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .25rem .65rem;
+  border: 1px solid rgba(255, 255, 255, .25);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .18);
+  color: #fff;
+  font-size: .7rem;
+  font-weight: 700;
+}
+.vendor-estado-punto {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 0 2px rgba(74, 222, 128, .25);
+}
+.vendor-cabecera .vendor-estrellas { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; margin-bottom: .55rem; color: rgba(255, 255, 255, .82); font-size: .8rem; }
+.vendor-cabecera .vendor-estrellas .estrellas { color: #fde047; font-size: .95rem; letter-spacing: .07em; }
+.vendor-cabecera .vendor-estrellas strong { color: #fff; }
+.vendor-cabecera .vendor-descripcion {
+  max-width: 62ch;
+  margin: 0;
+  color: rgba(255, 255, 255, .82);
+  font-size: .9rem;
+  line-height: 1.6;
+}
+
+.vendor-cabecera .vendor-hero-acciones { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; flex: 0 0 auto; }
+.vendor-cabecera .vendor-hero-acciones .boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  min-height: 44px;
+  padding: 0 1.1rem;
+  border-radius: 10px;
+  font-size: .84rem;
+  font-weight: 700;
+}
+.vendor-cabecera .vendor-hero-acciones .boton svg { width: 17px; height: 17px; }
+.vendor-cabecera .vendor-visitar {
+  border: 1px solid #fff;
+  background: #fff;
+  color: var(--marca-osc);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .12);
+}
+.vendor-cabecera .vendor-visitar:hover { background: var(--marca-tinte); color: var(--marca-osc); }
+.vendor-cabecera .vendor-mensaje {
+  border: 1px solid rgba(255, 255, 255, .35);
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+}
+.vendor-cabecera .vendor-mensaje:hover { background: rgba(255, 255, 255, .22); color: #fff; }
+
+.vendor-cabecera .vendor-promo {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 1rem 1.3rem;
+  padding: 1.05rem 2rem;
+  border-top: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 0;
+  background: rgba(0, 0, 0, .15);
+  color: #fff;
+}
+.vendor-promo-icono {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .14);
+  color: #fff;
+}
+.vendor-promo-icono svg { width: 21px; height: 21px; }
+.vendor-cabecera .vendor-promo-texto { flex: 1 1 220px; min-width: 0; }
+.vendor-cabecera .vendor-promo-etiqueta {
+  display: block;
+  margin-bottom: .1rem;
+  color: rgba(255, 255, 255, .7);
+  font-size: .65rem;
+  font-weight: 800;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.vendor-cabecera .vendor-promo-texto strong { color: #fff; font-size: .92rem; font-weight: 800; line-height: 1.25; }
+.vendor-cabecera .vendor-promo-datos {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem 1.1rem;
+  color: rgba(255, 255, 255, .82);
+  font-size: .78rem;
+}
+.vendor-cabecera .vendor-promo-datos span { display: inline-flex; align-items: baseline; gap: .3rem; white-space: nowrap; }
+.vendor-cabecera .vendor-promo-datos strong { color: #fff; font-weight: 800; }
+.vendor-cabecera .vendor-promo-enlace {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  margin-left: auto;
+  padding: .5rem .85rem;
+  border: 1px solid rgba(255, 255, 255, .24);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .14);
+  color: #fff;
+  font-size: .79rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.vendor-cabecera .vendor-promo-enlace:hover { background: #fff; color: var(--marca-osc); }
+
+@media (max-width: 760px) {
+  .vendor-cabecera .vendor-hero { align-items: flex-start; padding: 1.25rem; }
+  .vendor-cabecera .vendor-avatar { width: 68px; height: 68px; border-radius: 18px; font-size: 1.8rem; }
+  .vendor-cabecera .vendor-hero-acciones { width: 100%; }
+  .vendor-cabecera .vendor-hero-acciones .boton { flex: 1 1 150px; }
+  .vendor-cabecera .vendor-promo { padding: 1rem 1.25rem; }
+  .vendor-cabecera .vendor-promo-enlace { width: 100%; justify-content: center; margin-left: 0; }
+}

@@ -29,53 +29,59 @@
 
   {% if tienda_pagina and not en_global %}
     <section class="vendor-cabecera" aria-label="Perfil de la tienda">
-      <div class="vendor-perfil">
-        <span class="vendor-avatar" aria-hidden="true">{{ tienda_pagina.nombre|slice:":1"|upper }}</span>
-        <div class="vendor-perfil-datos">
-          <div class="vendor-perfil-titulo">
-            <h1>{{ tienda_pagina.nombre }}</h1>
-            <span class="vendor-estado">Tienda abierta</span>
-          </div>
-          {% if reputacion_tienda and reputacion_tienda.visible %}
-            <div class="vendor-estrellas">
-              <span class="estrellas" aria-hidden="true">
-                {% for i in "12345" %}{% if forloop.counter <= reputacion_tienda.estrellas %}★{% else %}☆{% endif %}{% endfor %}
-              </span>
-              <strong>{{ reputacion_tienda.promedio|floatformat:1 }}</strong>
-              <span>({{ reputacion_tienda.total_resenas }} reseña{{ reputacion_tienda.total_resenas|pluralize }})</span>
+      <div class="vendor-hero">
+        <div class="vendor-perfil">
+          <span class="vendor-avatar" aria-hidden="true">{{ tienda_pagina.nombre|slice:":1"|upper }}</span>
+          <div class="vendor-perfil-datos">
+            <div class="vendor-perfil-titulo">
+              <h1>{{ tienda_pagina.nombre }}</h1>
+              <span class="vendor-estado"><span class="vendor-estado-punto" aria-hidden="true"></span>Tienda abierta</span>
             </div>
-          {% else %}
-            <div class="vendor-estrellas">
-              <span class="estrellas" aria-hidden="true">☆☆☆☆☆</span>
-              <span>Tienda nueva · sin calificaciones todavía</span>
-            </div>
-          {% endif %}
-          {% if tienda_pagina.descripcion %}
-            <p class="vendor-descripcion">{{ tienda_pagina.descripcion }}</p>
-          {% endif %}
-          <ul class="vendor-datos">
-            <li>
-              <span class="vendor-dato-icono" aria-hidden="true">◆</span>
-              {{ total }} producto{{ total|pluralize }} disponible{{ total|pluralize }}
-            </li>
-            {% if tienda_pagina.whatsapp %}
-              <li>
-                <span class="vendor-dato-icono" aria-hidden="true">☎</span>
-                {{ tienda_pagina.whatsapp }}
-              </li>
+            {% if reputacion_tienda and reputacion_tienda.visible %}
+              <div class="vendor-estrellas">
+                <span class="estrellas" aria-hidden="true">
+                  {% for i in "12345" %}{% if forloop.counter <= reputacion_tienda.estrellas %}★{% else %}☆{% endif %}{% endfor %}
+                </span>
+                <strong>{{ reputacion_tienda.promedio|floatformat:1 }}</strong>
+                <span>({{ reputacion_tienda.total_resenas }} reseña{{ reputacion_tienda.total_resenas|pluralize }})</span>
+              </div>
+            {% else %}
+              <div class="vendor-estrellas">
+                <span class="estrellas" aria-hidden="true">☆☆☆☆☆</span>
+                <span>Tienda nueva · sin calificaciones todavía</span>
+              </div>
             {% endif %}
-            <li>
-              <span class="vendor-dato-icono" aria-hidden="true">✓</span>
-              Factura electrónica SRI
-            </li>
-          </ul>
+            <p class="vendor-descripcion">
+              {% if tienda_pagina.descripcion %}{{ tienda_pagina.descripcion }}{% else %}Productos publicados con factura electrónica y atención directa.{% endif %}
+            </p>
+          </div>
         </div>
-        <a class="boton vendor-visitar" href="{{ tienda_pagina.url_publica }}">Visitar tienda</a>
+        <div class="vendor-hero-acciones">
+          <a class="boton vendor-visitar" href="{{ tienda_pagina.url_publica }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"></path><path d="M4 9v11h16V9"></path><path d="M9 20v-6h6v6"></path></svg>
+            Visitar tienda
+          </a>
+          <a class="boton vendor-mensaje" href="{% url_tienda 'mensajes' %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-5a8 8 0 0 1 8-8h2a8 8 0 0 1 8 2z"></path></svg>
+            Escribir al vendedor
+          </a>
+        </div>
       </div>
       <div class="vendor-promo">
-        <span class="vendor-promo-etiqueta">Catálogo en línea</span>
-        <h2>Todo lo que necesita, en un solo lugar</h2>
-        <p>Productos publicados con factura electrónica y atención directa.</p>
+        <div class="vendor-promo-icono" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 11.4 4.2A2 2 0 0 0 10 3.6H4.6a1 1 0 0 0-1 1V10a2 2 0 0 0 .6 1.4l9.2 9.2a2 2 0 0 0 2.8 0l4.4-4.4a2 2 0 0 0 0-2.8z"></path><circle cx="7.5" cy="7.5" r="1.2"></circle></svg>
+        </div>
+        <div class="vendor-promo-texto">
+          <span class="vendor-promo-etiqueta">Catálogo en línea</span>
+          <strong>Todo lo que necesita, en un solo lugar</strong>
+        </div>
+        <div class="vendor-promo-datos">
+          <span><strong>{{ total }}</strong> producto{{ total|pluralize }} disponible{{ total|pluralize }}</span>
+          {% if tienda_pagina.whatsapp %}
+            <span><strong>WhatsApp</strong> {{ tienda_pagina.whatsapp }}</span>
+          {% endif %}
+          <span><strong>Facturación</strong> electrónica SRI</span>
+        </div>
         <a class="vendor-promo-enlace" href="{{ tienda_pagina.url_publica }}">Ir a la vitrina <span aria-hidden="true">→</span></a>
       </div>
     </section>
