@@ -97,7 +97,7 @@ pip install "factec @ git+https://github.com/jurdin32/factec.git@v1.13.1" \
 python manage.py migrate
 python manage.py cargar_codigos_retencion     # el catálogo de retenciones del SRI
 python manage.py createsuperuser
-python manage.py runserver
+python manage.py runserver   # sirve HTTP y WebSocket (Daphne) para el chat en tiempo real
 ```
 
 Después, en la aplicación:

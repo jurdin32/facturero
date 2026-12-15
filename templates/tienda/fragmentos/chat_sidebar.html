@@ -1,0 +1,101 @@
+<aside class="chat-sidebar" aria-label="Conversaciones">
+  <div class="chat-sidebar-marca">
+    <span class="chat-marca-icono" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-5a8 8 0 0 1 8-8h2a8 8 0 0 1 8 2z"></path>
+      </svg>
+    </span>
+    <div>
+      <strong>{% if vista == "vendedor" %}{{ tienda_usuario.nombre|default:"Factiz" }}{% else %}Factiz{% endif %}</strong>
+      <small>Mensajes</small>
+    </div>
+  </div>
+
+  <div class="chat-sidebar-buscar">
+    <label class="chat-sr" for="chat-buscar">Buscar conversaciones</label>
+    <input id="chat-buscar" type="search" placeholder="Buscar conversaciones…" data-chat-buscar autocomplete="off">
+  </div>
+
+  <div class="chat-sidebar-tabs" role="tablist">
+    <button class="chat-sidebar-tab activo" type="button" data-chat-filtro="todas" role="tab" aria-selected="true">Recientes</button>
+    <button class="chat-sidebar-tab" type="button" data-chat-filtro="sin-leer" role="tab" aria-selected="false">
+      Sin leer{% if sin_leer %}<span class="chat-contador">{{ sin_leer }}</span>{% endif %}
+    </button>
+  </div>
+
+  <div class="chat-sidebar-lista" data-chat-lista>
+    {% for c in conversaciones %}
+      {% if vista == "vendedor" %}
+        <a class="chat-contacto{% if conversacion_activa and c.pk == conversacion_activa.pk %} activo{% endif %}"
+           href="{% url 'gestion_tienda:mensaje' c.pk %}"
+           data-chat-contacto
+           data-chat-texto="{{ c.nombre|lower }} {{ c.email|lower }}{% if c.ultimo_mensaje %} {{ c.ultimo_mensaje.texto|lower }}{% endif %}"
+           data-chat-sin-leer="{% if c.no_leidos_para_vendedor %}1{% else %}0{% endif %}">
+          <span class="chat-contacto-avatar" aria-hidden="true">{{ c.nombre|slice:":1"|upper }}</span>
+          <span class="chat-contacto-cuerpo">
+            <span class="chat-contacto-cabecera">
+              <span class="chat-contacto-nombre">{{ c.nombre }}</span>
+              <span class="chat-contacto-hora">{{ c.actualizada|date:"H:i" }}</span>
+            </span>
+            <span class="chat-contacto-preview">{% if c.ultimo_mensaje %}{% if c.ultimo_mensaje.es_vendedor %}Usted: {% else %}Cliente: {% endif %}{{ c.ultimo_mensaje.texto|truncatechars:42 }}{% else %}Sin mensajes aún{% endif %}</span>
+          </span>
+          {% if c.no_leidos_para_vendedor %}
+            <span class="chat-contador" aria-label="{{ c.no_leidos_para_vendedor }} sin leer">{{ c.no_leidos_para_vendedor }}</span>
+          {% endif %}
+        </a>
+      {% else %}
+        <a class="chat-contacto{% if conversacion_activa and c.pk == conversacion_activa.pk %} activo{% endif %}"
+           href="{% url 'tienda:mensaje' c.pk %}"
+           data-chat-contacto
+           data-chat-texto="{{ c.tienda.nombre|lower }}{% if c.ultimo_mensaje %} {{ c.ultimo_mensaje.texto|lower }}{% endif %}"
+           data-chat-sin-leer="{% if c.no_leidos_para_cliente %}1{% else %}0{% endif %}">
+          <span class="chat-contacto-avatar" aria-hidden="true">{{ c.tienda.nombre|slice:":1"|upper }}</span>
+          <span class="chat-contacto-cuerpo">
+            <span class="chat-contacto-cabecera">
+              <span class="chat-contacto-nombre">{{ c.tienda.nombre }}</span>
+              <span class="chat-contacto-hora">{{ c.actualizada|date:"H:i" }}</span>
+            </span>
+            <span class="chat-contacto-preview">{% if c.ultimo_mensaje %}{% if c.ultimo_mensaje.es_vendedor %}{{ c.tienda.nombre }}: {% else %}Usted: {% endif %}{{ c.ultimo_mensaje.texto|truncatechars:42 }}{% else %}Sin mensajes aún{% endif %}</span>
+          </span>
+          {% if c.no_leidos_para_cliente %}
+            <span class="chat-contador" aria-label="{{ c.no_leidos_para_cliente }} sin leer">{{ c.no_leidos_para_cliente }}</span>
+          {% endif %}
+        </a>
+      {% endif %}
+    {% empty %}
+      <p class="chat-sidebar-vacio">Todavía no hay conversaciones.</p>
+    {% endfor %}
+    <p class="chat-sidebar-vacio" data-chat-sin-resultados hidden>No hay conversaciones que coincidan.</p>
+  </div>
+
+  {% if vista == "vendedor" and conversacion_activa %}
+    <details class="chat-sidebar-pedidos">
+      <summary>Cliente · {{ conversacion_activa.nombre }}</summary>
+      <p class="chat-sidebar-dato">{{ conversacion_activa.email|default:"Sin correo" }}</p>
+      <p class="chat-sidebar-dato">
+        <a class="enlace" href="{{ conversacion_activa.tienda.url_publica }}" target="_blank" rel="noopener">Ver la tienda</a>
+      </p>
+      <p class="chat-sidebar-pedido-titulo">Pedidos ({{ pedidos_cliente|length }})</p>
+      {% if pedidos_cliente %}
+        <ul>
+          {% for pedido in pedidos_cliente %}
+            <li>
+              <a class="enlace" href="{% url 'gestion_tienda:pedido' pedido.pk %}">{{ pedido.numero }}</a>
+              <span>$ {{ pedido.total|floatformat:2 }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="chat-sidebar-dato">Sin pedidos registrados.</p>
+      {% endif %}
+    </details>
+  {% endif %}
+
+  <div class="chat-sidebar-usuario">
+    <span class="chat-contacto-avatar" aria-hidden="true">{{ request.user.get_full_name|default:request.user.email|slice:":1"|upper }}</span>
+    <span>
+      <strong>{{ request.user.get_full_name|default:request.user.email }}</strong>
+      <span>{% if vista == "vendedor" %}Panel de la tienda{% else %}Mi cuenta{% endif %}</span>
+    </span>
+  </div>
+</aside>

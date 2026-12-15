@@ -17,12 +17,10 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError
 from django.core.paginator import Paginator
-from django.utils import timezone
 from django.utils.formats import number_format
 from django.db.models import Count, Q, Sum
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 from factec.django import conf
@@ -37,6 +35,13 @@ from facturero.marco import marco
 from multitienda.models import Tienda
 
 from .carrito import Carrito, LineaDelCarrito
+from .eventos import (
+    datos_de_mensaje,
+    difundir_contador_sync,
+    difundir_mensaje_sync,
+    guardar_mensaje,
+    marcar_leidos,
+)
 from .forms import (
     FormularioCategoria,
     FormularioEntradaComprador,
@@ -1469,18 +1474,11 @@ def _datos_de_mensaje(
     vista_vendedor: bool,
     nombre_vendedor: str = "",
 ) -> Dict[str, Any]:
+    datos = datos_de_mensaje(mensaje)
     return {
         "id": mensaje.pk,
         "es_vendedor": mensaje.es_vendedor,
-        "html": render_to_string(
-            "tienda/fragmentos/mensaje_chat.html",
-            {
-                "mensaje": mensaje,
-                "vista_vendedor": vista_vendedor,
-                "nombre_vendedor": nombre_vendedor,
-            },
-            request=request,
-        ),
+        "html": datos["html_vendedor"] if vista_vendedor else datos["html_cliente"],
     }
 
 
@@ -1541,12 +1539,13 @@ def mensajes(
         mercado = True
     else:
         mercado = True
-        conversaciones = list(
-            Conversacion.objects.filter(usuario=request.user)
-            .select_related("tienda")
-            .prefetch_related("mensajes")
-            .order_by("-actualizada", "-pk")
-        )
+
+    conversaciones = list(
+        Conversacion.objects.filter(usuario=request.user)
+        .select_related("tienda")
+        .prefetch_related("mensajes")
+        .order_by("-actualizada", "-pk")
+    )
 
     producto_consulta: Optional[ProductoTienda] = None
     pedido_consulta: Optional[Pedido] = None
@@ -1590,20 +1589,14 @@ def mensajes(
                         "email": request.user.email or "",
                     },
                 )
-            Mensaje.objects.create(
-                conversacion=conversacion,
-                autor=request.user,
-                nombre=_nombre_de(request.user)[:160],
-                texto=texto[:2000],
+            mensaje = guardar_mensaje(
+                conversacion,
+                request.user,
+                texto[:2000],
                 es_vendedor=False,
-                leido_por_cliente=True,
-                leido_por_vendedor=False,
             )
-            Conversacion.objects.filter(pk=conversacion.pk).update(
-                actualizada=timezone.now()
-            )
+            difundir_mensaje_sync(mensaje)
             if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                mensaje = conversacion.mensajes.order_by("-pk").first()
                 return JsonResponse(
                     {
                         "ok": True,
@@ -1624,6 +1617,7 @@ def mensajes(
                                 "tienda:mensaje", kwargs={"pk": conversacion.pk}
                             )
                         ),
+                        "ws_url": f"/ws/chat/{conversacion.pk}/",
                     }
                 )
             if tienda_slug is not None:
@@ -1658,6 +1652,7 @@ def mensajes(
         "tienda_conversacion": tienda_conversacion,
         "hilo": hilo,
         "ultimo_mensaje_id": hilo[-1].pk if hilo else 0,
+        "sin_leer": sum(c.no_leidos_para_cliente for c in conversaciones),
         "puede_iniciar": tienda_conversacion is not None,
         "producto_consulta": producto_consulta,
         "pedido_consulta": pedido_consulta,
@@ -1678,9 +1673,8 @@ def mensajes_nuevos(request: HttpRequest, pk: int) -> JsonResponse:
         desde = int(request.GET.get("desde") or 0)
     except (TypeError, ValueError):
         desde = 0
-    conversacion.mensajes.filter(es_vendedor=True, leido_por_cliente=False).update(
-        leido_por_cliente=True
-    )
+    total, grupo, vista = marcar_leidos(conversacion.pk, "cliente")
+    difundir_contador_sync(grupo, total, vista)
     return JsonResponse(
         {
             "ok": True,
@@ -1691,11 +1685,7 @@ def mensajes_nuevos(request: HttpRequest, pk: int) -> JsonResponse:
                 nombre_vendedor=conversacion.tienda.nombre,
                 desde=desde,
             ),
-            "total_sin_leer": Mensaje.objects.filter(
-                conversacion__usuario=request.user,
-                es_vendedor=True,
-                leido_por_cliente=False,
-            ).count(),
+            "total_sin_leer": total,
         }
     )
 
@@ -1740,13 +1730,13 @@ def mensajes_tienda(request: HttpRequest) -> HttpResponse:
             campo="tienda",
         ).order_by("-actualizada", "-pk")
     )
+    if conversaciones:
+        return mensaje_tienda(request, pk=conversaciones[0].pk)
     contexto = {
         **marco(request),
-        "conversaciones": conversaciones,
-        "cuantas": len(conversaciones),
-        "sin_leer": sum(
-            conversacion.no_leidos_para_vendedor for conversacion in conversaciones
-        ),
+        "conversaciones": [],
+        "cuantas": 0,
+        "sin_leer": 0,
     }
     return render(request, "tienda/mensajes_tienda.html", contexto)
 
@@ -1770,20 +1760,14 @@ def mensaje_tienda(request: HttpRequest, pk: int) -> HttpResponse:
         if not texto:
             messages.error(request, "Escriba su respuesta antes de enviarla.")
         else:
-            Mensaje.objects.create(
-                conversacion=conversacion,
-                autor=request.user,
-                nombre=_nombre_de(request.user)[:160],
-                texto=texto[:2000],
+            mensaje = guardar_mensaje(
+                conversacion,
+                request.user,
+                texto[:2000],
                 es_vendedor=True,
-                leido_por_vendedor=True,
-                leido_por_cliente=False,
             )
-            Conversacion.objects.filter(pk=conversacion.pk).update(
-                actualizada=timezone.now()
-            )
+            difundir_mensaje_sync(mensaje)
             if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                mensaje = conversacion.mensajes.order_by("-pk").first()
                 return JsonResponse(
                     {
                         "ok": True,
@@ -1800,6 +1784,7 @@ def mensaje_tienda(request: HttpRequest, pk: int) -> HttpResponse:
                             "gestion_tienda:mensaje",
                             kwargs={"pk": conversacion.pk},
                         ),
+                        "ws_url": f"/ws/chat/{conversacion.pk}/",
                     }
                 )
             messages.success(request, "El mensaje quedó enviado al cliente.")
@@ -1818,9 +1803,22 @@ def mensaje_tienda(request: HttpRequest, pk: int) -> HttpResponse:
         .select_related("factura")
         .order_by("-creado", "-pk")[:6]
     )
+    conversaciones = list(
+        _en_tienda(
+            Conversacion.objects.select_related("usuario", "tienda").prefetch_related(
+                "mensajes"
+            ),
+            tienda,
+            campo="tienda",
+        ).order_by("-actualizada", "-pk")
+    )
     contexto = {
         **marco(request),
         "conversacion": conversacion,
+        "conversaciones": conversaciones,
+        "sin_leer": sum(
+            c.no_leidos_para_vendedor for c in conversaciones
+        ),
         "hilo": hilo,
         "ultimo_mensaje_id": hilo[-1].pk if hilo else 0,
         "pedidos_cliente": pedidos_cliente,
@@ -1845,9 +1843,8 @@ def mensaje_tienda_nuevos(request: HttpRequest, pk: int) -> JsonResponse:
         desde = int(request.GET.get("desde") or 0)
     except (TypeError, ValueError):
         desde = 0
-    conversacion.mensajes.filter(
-        es_vendedor=False, leido_por_vendedor=False
-    ).update(leido_por_vendedor=True)
+    total, grupo, vista = marcar_leidos(conversacion.pk, "vendedor")
+    difundir_contador_sync(grupo, total, vista)
     return JsonResponse(
         {
             "ok": True,
@@ -1857,13 +1854,7 @@ def mensaje_tienda_nuevos(request: HttpRequest, pk: int) -> JsonResponse:
                 vista_vendedor=True,
                 desde=desde,
             ),
-            "total_sin_leer": Mensaje.objects.filter(
-                conversacion__tienda=conversacion.tienda,
-                es_vendedor=False,
-                leido_por_vendedor=False,
-            ).count()
-            if conversacion.tienda_id
-            else 0,
+            "total_sin_leer": total,
         }
     )
 

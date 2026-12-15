@@ -20,81 +20,74 @@
   </p>
 
   {% if puede_iniciar %}
-    <div class="chat-caja">
-      <div class="chat-cabecera">
-        <div>
-          <p class="chat-eyebrow">Chat con la tienda</p>
-          <h1>{{ tienda_conversacion.nombre }}</h1>
-          <p class="tarjeta-meta">Escriba aquí y la tienda le responderá en este mismo hilo.</p>
-        </div>
-        <a class="boton claro pequeno" href="{{ tienda_conversacion.url_publica }}">Ir a la tienda</a>
-      </div>
+    <div class="chat-app chat-app-comprador chat-app-con-chat">
+      {% include "tienda/fragmentos/chat_sidebar.html" with vista="cliente" conversaciones=conversaciones conversacion_activa=conversacion sin_leer=sin_leer %}
 
-      {% if producto_consulta or pedido_consulta %}
-        <div class="chat-contexto">
-          {% if producto_consulta %}
-            Consulta sobre
-            <a href="{{ producto_consulta.url_publica }}">{{ producto_consulta.nombre }}</a>
-          {% elif pedido_consulta %}
-            Consulta sobre el pedido <strong>{{ pedido_consulta.numero }}</strong>
+      <section class="chat-panel">
+        <div class="chat-ventana">
+          <header class="chat-ventana-cabecera">
+            <a class="chat-ventana-icono" href="{% if tienda_conversacion %}{{ tienda_conversacion.url_publica }}{% else %}{% url 'tienda:portada' %}{% endif %}" aria-label="Volver a la tienda" title="Volver a la tienda">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+            </a>
+            <span class="chat-avatar" aria-hidden="true">{{ tienda_conversacion.nombre|slice:":1"|upper }}</span>
+            <div class="chat-ventana-titulo">
+              <h1>{{ tienda_conversacion.nombre }}</h1>
+              <span class="chat-estado"><span class="chat-punto" aria-hidden="true"></span> En línea · Chat en tiempo real</span>
+            </div>
+            <a class="chat-ventana-accion" href="{{ tienda_conversacion.url_publica }}">Ver tienda</a>
+          </header>
+
+          {% if producto_consulta or pedido_consulta %}
+            <div class="chat-contexto">
+              {% if producto_consulta %}
+                Consulta sobre
+                <a href="{{ producto_consulta.url_publica }}">{{ producto_consulta.nombre }}</a>
+              {% elif pedido_consulta %}
+                Consulta sobre el pedido <strong>{{ pedido_consulta.numero }}</strong>
+              {% endif %}
+            </div>
           {% endif %}
-        </div>
-      {% endif %}
 
-      <div class="chat-hilo" data-chat-hilo
-           data-chat-vista="cliente"
-           data-chat-conversacion="{% if conversacion %}{{ conversacion.pk }}{% endif %}"
-           data-chat-ultimo="{{ ultimo_mensaje_id }}"
-           {% if conversacion %}data-chat-url="{% url 'tienda:mensajes_nuevos' conversacion.pk %}"{% endif %}
-           {% if tienda_conversacion %}data-chat-nombre-vendedor="{{ tienda_conversacion.nombre }}"{% endif %}>
-        {% for mensaje in hilo %}
-          {% include "tienda/fragmentos/mensaje_chat.html" with mensaje=mensaje vista_vendedor=False nombre_vendedor=tienda_conversacion.nombre %}
-        {% empty %}
-          <p class="chat-vacio">Todavía no hay mensajes. Escriba el primero para ponerse en contacto con la tienda.</p>
-        {% endfor %}
-      </div>
+          <div class="chat-hilo" data-chat-hilo
+               data-chat-vista="cliente"
+               data-chat-conversacion="{% if conversacion %}{{ conversacion.pk }}{% endif %}"
+               data-chat-ultimo="{{ ultimo_mensaje_id }}"
+               {% if conversacion %}data-chat-url="{% url 'tienda:mensajes_nuevos' conversacion.pk %}" data-chat-socket="/ws/chat/{{ conversacion.pk }}/"{% endif %}
+               {% if tienda_conversacion %}data-chat-nombre-vendedor="{{ tienda_conversacion.nombre }}"{% endif %}>
+            {% for mensaje in hilo %}
+              {% include "tienda/fragmentos/mensaje_chat.html" with mensaje=mensaje vista_vendedor=False nombre_vendedor=tienda_conversacion.nombre %}
+            {% empty %}
+              <p class="chat-vacio">Todavía no hay mensajes. Escriba el primero para ponerse en contacto con la tienda.</p>
+            {% endfor %}
+          </div>
 
-      <form class="chat-form" method="post" action="" data-chat-form>
-        {% csrf_token %}
-        <div class="campo">
-          <label for="chat-texto">Su mensaje</label>
-          <textarea id="chat-texto" name="texto" rows="3" maxlength="2000" required
-                    placeholder="Escriba lo que necesita saber o los detalles de su pedido">{{ texto_inicial }}</textarea>
+          <form class="chat-form" method="post" action="" data-chat-form>
+            {% csrf_token %}
+            <label class="chat-sr" for="chat-texto">Su mensaje</label>
+            <textarea id="chat-texto" name="texto" rows="1" maxlength="2000" required
+                      placeholder="Escribe un mensaje…">{{ texto_inicial }}</textarea>
+            <button class="chat-enviar" type="submit" aria-label="Enviar mensaje" title="Enviar mensaje">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"></path><path d="M22 2 15 22l-4-9-9-4 20-7z"></path></svg>
+            </button>
+          </form>
         </div>
-        <button class="boton" type="submit">Enviar mensaje</button>
-      </form>
+      </section>
     </div>
   {% else %}
-    <h1 class="chat-titulo">Mis mensajes</h1>
-    <p class="chat-subtitulo">Sus conversaciones con las tiendas del mercado.</p>
+    <div class="chat-app chat-app-comprador">
+      {% include "tienda/fragmentos/chat_sidebar.html" with vista="cliente" conversaciones=conversaciones conversacion_activa=None sin_leer=sin_leer %}
 
-    {% if conversaciones %}
-      <div class="chat-lista">
-        {% for c in conversaciones %}
-          <a class="chat-tarjeta{% if c.no_leidos_para_cliente %} chat-tarjeta-nueva{% endif %}"
-             href="{% url 'tienda:mensaje' c.pk %}">
-            <div class="chat-tarjeta-cabecera">
-              <strong>{{ c.tienda.nombre }}</strong>
-              {% if c.no_leidos_para_cliente %}
-                <span class="chat-contador">{{ c.no_leidos_para_cliente }} nuevo{{ c.no_leidos_para_cliente|pluralize }}</span>
-              {% endif %}
-              <span class="listado-meta">{{ c.actualizada|date:"d/m/Y H:i" }}</span>
-            </div>
-            {% if c.ultimo_mensaje %}
-              <p class="chat-tarjeta-ultimo">
-                <span class="tarjeta-meta">{% if c.ultimo_mensaje.es_vendedor %}Tienda{% else %}Usted{% endif %}:</span>
-                {{ c.ultimo_mensaje.texto|truncatechars:140 }}
-              </p>
-            {% endif %}
-          </a>
-        {% endfor %}
-      </div>
-    {% else %}
-      <div class="vacio">
-        <p>Todavía no tiene conversaciones.</p>
-        <p><a class="boton" href="{% url 'tienda:explorar' %}">Explorar tiendas</a></p>
-      </div>
-    {% endif %}
+      <section class="chat-panel chat-panel-vacio">
+        <div class="chat-vacio-panel">
+          <span class="chat-vacio-icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-5a8 8 0 0 1 8-8h2a8 8 0 0 1 8 2z"></path></svg>
+          </span>
+          <h1>Mis mensajes</h1>
+          <p>Elija una conversación de la izquierda para hablar con la tienda.</p>
+          <p><a class="boton" href="{% url 'tienda:explorar' %}">Explorar tiendas</a></p>
+        </div>
+      </section>
+    </div>
   {% endif %}
 </div>
 {% endblock %}

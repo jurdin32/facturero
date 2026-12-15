@@ -38,6 +38,8 @@ ALLOWED_HOSTS = ['*', 'localhost', '127.0.0.1']
 # Application definition
 
 INSTALLED_APPS = [
+    # Daphne sirve HTTP y WebSocket con el mismo `runserver` (ver facturero/asgi.py).
+    'daphne',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -121,6 +123,15 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'facturero.wsgi.application'
+ASGI_APPLICATION = 'facturero.asgi.application'
+
+# El chat en tiempo real usa Channels. En un proceso (runserver/Daphne) la capa
+# en memoria basta; con varios procesos, cambie el backend por Redis.
+CHANNEL_LAYERS = {
+    'default': {
+        'BACKEND': 'channels.layers.InMemoryChannelLayer',
+    },
+}
 
 
 # Database

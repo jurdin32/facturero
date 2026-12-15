@@ -2,42 +2,17 @@
 {% block titulo %}Mensajes de la tienda{% endblock %}
 
 {% block contenido %}
-<div class="titulo-fila">
-  <div>
-    <h1 class="titulo">Mensajes de la tienda</h1>
-    <p class="subtitulo">
-      {{ cuantas }} conversación{{ cuantas|pluralize:"es" }} ·
-      {{ sin_leer }} mensaje{{ sin_leer|pluralize }} sin leer
-    </p>
-  </div>
-</div>
+<div class="chat-app chat-app-vendedor">
+  {% include "tienda/fragmentos/chat_sidebar.html" with vista="vendedor" conversaciones=conversaciones conversacion_activa=None sin_leer=sin_leer %}
 
-{% if conversaciones %}
-  <div class="chat-lista">
-    {% for c in conversaciones %}
-      <a class="chat-tarjeta{% if c.no_leidos_para_vendedor %} chat-tarjeta-nueva{% endif %}"
-         href="{% url 'gestion_tienda:mensaje' c.pk %}">
-        <div class="chat-tarjeta-cabecera">
-          <strong>{{ c.nombre }}</strong>
-          {% if c.no_leidos_para_vendedor %}
-            <span class="chat-contador">{{ c.no_leidos_para_vendedor }} nuevo{{ c.no_leidos_para_vendedor|pluralize }}</span>
-          {% endif %}
-          <span class="listado-meta">{{ c.actualizada|date:"d/m/Y H:i" }}</span>
-        </div>
-        {% if c.email %}<span class="listado-meta">{{ c.email }}</span>{% endif %}
-        {% if c.ultimo_mensaje %}
-          <p class="chat-tarjeta-ultimo">
-            <span class="tarjeta-meta">{% if c.ultimo_mensaje.es_vendedor %}Vendedor{% else %}Cliente{% endif %}:</span>
-            {{ c.ultimo_mensaje.texto|truncatechars:140 }}
-          </p>
-        {% endif %}
-      </a>
-    {% endfor %}
-  </div>
-{% else %}
-  <div class="vacio">
-    <p>No hay conversaciones por ahora.</p>
-    <p class="tenue">Cuando un cliente le escriba desde la tienda, el chat aparece aquí.</p>
-  </div>
-{% endif %}
+  <section class="chat-panel chat-panel-vacio">
+    <div class="chat-vacio-panel">
+      <span class="chat-vacio-icono" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-5a8 8 0 0 1 8-8h2a8 8 0 0 1 8 2z"></path></svg>
+      </span>
+      <h1>Mensajes de la tienda</h1>
+      <p>No hay conversaciones por ahora. Cuando un cliente le escriba desde la tienda, el chat aparecerá aquí.</p>
+    </div>
+  </section>
+</div>
 {% endblock %}

@@ -1411,6 +1411,8 @@ class PruebasDelChat(TestCase):
         hilo = self.client.get(f"/panel_usuario/tienda/mensajes/{conversacion.pk}/")
         self.assertEqual(hilo.status_code, 200)
         self.assertContains(hilo, "Hola, ¿lo tienen en negro?")
+        self.assertContains(hilo, "chat-sidebar")
+        self.assertContains(hilo, 'data-chat-socket="/ws/chat/')
         mensaje.refresh_from_db()
         self.assertTrue(mensaje.leido_por_vendedor)
 
@@ -1428,6 +1430,8 @@ class PruebasDelChat(TestCase):
         self.client.force_login(self.cliente)
         pagina = self.client.get("/compuventas/mensajes/")
         self.assertContains(pagina, "Sí, lo tenemos en negro.")
+        self.assertContains(pagina, "chat-sidebar")
+        self.assertContains(pagina, 'data-chat-socket="/ws/chat/')
         del_vendedor.refresh_from_db()
         self.assertTrue(del_vendedor.leido_por_cliente)
 

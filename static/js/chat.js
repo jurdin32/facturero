@@ -1,8 +1,8 @@
-/* Chat en tiempo real: mensajes sin recargar, avisos y sonido. */
+/* Chat en tiempo real por WebSocket, con avisos, sonido y respaldo por sondeo. */
 (function () {
   "use strict";
 
-  const INTERVALO_HILO = 2000;
+  const INTERVALO_HILO = 2500;
   const INTERVALO_AVISOS = 3000;
   const TITULO_BASE = document.title;
 
@@ -26,7 +26,7 @@
     const contexto = prepararAudio();
     if (!contexto) return;
     if (contexto.state === "suspended") {
-      contexto.resume().catch(() => {});
+      contexto.resume().catch(function () {});
     }
   }
 
@@ -37,7 +37,7 @@
     const contexto = prepararAudio();
     if (!contexto) return;
     if (contexto.state === "suspended") {
-      contexto.resume().catch(() => {});
+      contexto.resume().catch(function () {});
     }
     const ahora = contexto.currentTime;
     [880, 1174.66].forEach(function (frecuencia, indice) {
@@ -62,6 +62,13 @@
     return nodo.innerHTML;
   }
 
+  function urlSocket(ruta) {
+    if (!ruta) return "";
+    if (/^wss?:\/\//i.test(ruta)) return ruta;
+    const protocolo = window.location.protocol === "https:" ? "wss:" : "ws:";
+    return protocolo + "//" + window.location.host + ruta;
+  }
+
   function mostrarAviso(datos) {
     if (!datos || !datos.url || !datos.mensaje_id) return;
     let caja = document.querySelector("[data-notificaciones-mensajes]");
@@ -77,7 +84,9 @@
     aviso.href = datos.url;
     aviso.dataset.mensajeId = String(datos.mensaje_id);
     aviso.innerHTML =
-      '<span class="chat-aviso-icono mif-chat-bubble-outline" aria-hidden="true"></span>' +
+      '<span class="chat-aviso-icono" aria-hidden="true">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-5a8 8 0 0 1 8-8h2a8 8 0 0 1 8 2z"></path></svg>' +
+      "</span>" +
       '<span class="chat-aviso-texto"><strong>' +
       escapar(datos.titulo || "Nuevo mensaje") +
       "</strong><span>" +
@@ -108,11 +117,23 @@
       });
   }
 
+  function esVistaVendedor() {
+    return document.body.dataset.mensajesTienda !== undefined;
+  }
+
+  function aplicarContador(total, vista) {
+    if (vista === "vendedor" || esVistaVendedor()) {
+      actualizarContadoresTienda(total);
+    } else {
+      actualizarContadores(total);
+    }
+  }
+
   function marcarUltimoAviso(clave, valor) {
     try {
       window.sessionStorage.setItem(clave, String(valor));
     } catch (error) {
-      /* Sin almacenamiento: el aviso se recordará solo mientras dure la página. */
+      /* Sin almacenamiento: el aviso se recuerda solo mientras dure la página. */
     }
   }
 
@@ -130,6 +151,11 @@
     const estado = {
       hilo: hilo,
       url: hilo.dataset.chatUrl || "",
+      socketUrl: hilo.dataset.chatSocket || "",
+      socket: null,
+      socketAbierto: false,
+      reintentos: 0,
+      temporal: null,
       ultimo: Number(hilo.dataset.chatUltimo || 0),
       vista: hilo.dataset.chatVista || "cliente",
       conversacion: hilo.dataset.chatConversacion || "",
@@ -140,72 +166,224 @@
     hiloActivo = estado;
 
     const formulario = document.querySelector("[data-chat-form]");
+    const campo = formulario
+      ? formulario.querySelector("textarea, input[type='text']")
+      : null;
+    if (campo) {
+      campo.addEventListener("input", function () {
+        campo.style.height = "auto";
+        campo.style.height = Math.min(campo.scrollHeight, 110) + "px";
+      });
+      campo.addEventListener("keydown", function (evento) {
+        if (evento.key === "Enter" && !evento.shiftKey) {
+          evento.preventDefault();
+          if (formulario.requestSubmit) formulario.requestSubmit();
+          else formulario.dispatchEvent(new Event("submit", { cancelable: true }));
+        }
+      });
+    }
+
     if (formulario) {
-      const campo = formulario.querySelector("textarea, input[type='text']");
       formulario.addEventListener("submit", function (evento) {
         evento.preventDefault();
         if (estado.enviando) return;
         if (campo && !campo.value.trim()) return;
-        const datos = new FormData(formulario);
-        estado.enviando = true;
-        const boton = formulario.querySelector("[type='submit']");
-        if (boton) boton.disabled = true;
-        const accion = formulario.getAttribute("action") || window.location.href;
-        fetch(accion, {
-          method: "POST",
-          body: datos,
-          credentials: "same-origin",
-          headers: { "X-Requested-With": "XMLHttpRequest" },
-        })
-          .then(function (respuesta) {
-            if (!respuesta.ok) return null;
-            return respuesta.json().catch(function () {
-              return null;
-            });
-          })
-          .then(function (datos) {
-            if (!datos || !datos.ok || !datos.mensaje) {
-              window.location.reload();
-              return;
-            }
-            agregarMensaje(estado, datos.mensaje, { sonar: false, alFinal: true });
-            if (datos.url_nuevos) {
-              estado.url = datos.url_nuevos;
-              hilo.dataset.chatUrl = datos.url_nuevos;
-              consultarHilo(estado);
-            }
-            if (datos.conversacion_id) {
-              estado.conversacion = String(datos.conversacion_id);
-              hilo.dataset.chatConversacion = estado.conversacion;
-            }
-            if (datos.url_conversacion) {
-              window.history.replaceState(null, "", datos.url_conversacion);
-            }
-            formulario.reset();
-            if (campo) campo.focus();
-          })
-          .catch(function () {
-            if (campo) {
-              campo.setCustomValidity(
-                "No se pudo enviar el mensaje. Revise su conexión e inténtelo otra vez."
-              );
-              campo.reportValidity();
-              window.setTimeout(function () {
-                campo.setCustomValidity("");
-              }, 4000);
-            }
-          })
-          .finally(function () {
-            estado.enviando = false;
-            if (boton) boton.disabled = false;
-          });
+        if (estado.socket && estado.socket.readyState === WebSocket.OPEN) {
+          const texto = campo ? campo.value.trim() : "";
+          try {
+            estado.socket.send(JSON.stringify({ tipo: "mensaje", texto: texto }));
+          } catch (error) {
+            estado.socket.close();
+          }
+          formulario.reset();
+          if (campo) {
+            campo.style.height = "auto";
+            campo.focus();
+          }
+          return;
+        }
+        enviarPorHttp(estado, formulario, campo);
       });
     }
 
-    if (estado.url) consultarHilo(estado);
-    window.setInterval(function () {
+    if (estado.socketUrl) conectarHilo(estado);
+  }
+
+  function enviarPorHttp(estado, formulario, campo) {
+    const datos = new FormData(formulario);
+    estado.enviando = true;
+    const boton = formulario.querySelector("[type='submit']");
+    if (boton) boton.disabled = true;
+    const accion = formulario.getAttribute("action") || window.location.href;
+    fetch(accion, {
+      method: "POST",
+      body: datos,
+      credentials: "same-origin",
+      headers: { "X-Requested-With": "XMLHttpRequest" },
+    })
+      .then(function (respuesta) {
+        if (!respuesta.ok) return null;
+        return respuesta.json().catch(function () {
+          return null;
+        });
+      })
+      .then(function (datos) {
+        if (!datos || !datos.ok || !datos.mensaje) {
+          window.location.reload();
+          return;
+        }
+        agregarMensaje(estado, datos.mensaje, { alFinal: true });
+        if (datos.url_nuevos) {
+          estado.url = datos.url_nuevos;
+          estado.hilo.dataset.chatUrl = datos.url_nuevos;
+        }
+        if (datos.conversacion_id) {
+          estado.conversacion = String(datos.conversacion_id);
+          estado.hilo.dataset.chatConversacion = estado.conversacion;
+        }
+        if (datos.ws_url && !estado.socketUrl) {
+          estado.socketUrl = datos.ws_url;
+          conectarHilo(estado);
+        }
+        if (datos.url_conversacion) {
+          window.history.replaceState(null, "", datos.url_conversacion);
+        }
+        formulario.reset();
+        if (campo) {
+          campo.style.height = "auto";
+          campo.focus();
+        }
+      })
+      .catch(function () {
+        if (campo) {
+          campo.setCustomValidity(
+            "No se pudo enviar el mensaje. Revise su conexión e inténtelo otra vez."
+          );
+          campo.reportValidity();
+          window.setTimeout(function () {
+            campo.setCustomValidity("");
+          }, 4000);
+        }
+      })
+      .finally(function () {
+        estado.enviando = false;
+        if (boton) boton.disabled = false;
+      });
+  }
+
+  function conectarHilo(estado) {
+    if (!estado.socketUrl || estado.socket) return;
+    let socket;
+    try {
+      socket = new WebSocket(urlSocket(estado.socketUrl));
+    } catch (error) {
+      iniciarRespaldoHilo(estado);
+      return;
+    }
+    estado.socket = socket;
+    socket.onopen = function () {
+      estado.socketAbierto = true;
+      estado.reintentos = 0;
+      detenerRespaldoHilo(estado);
+      try {
+        socket.send(
+          JSON.stringify({ tipo: "sincronizar", desde: estado.ultimo })
+        );
+      } catch (error) {
+        /* la sincronización se reintenta al reconectar */
+      }
+      if (estado.ultimo > 0) enviarLeido(estado);
+    };
+    socket.onmessage = function (evento) {
+      let datos;
+      try {
+        datos = JSON.parse(evento.data);
+      } catch (error) {
+        return;
+      }
+      atenderHilo(estado, datos);
+    };
+    socket.onclose = function () {
+      estado.socket = null;
+      estado.socketAbierto = false;
+      iniciarRespaldoHilo(estado);
+      const espera = Math.min(10000, 1000 * Math.pow(2, estado.reintentos));
+      estado.reintentos += 1;
+      window.setTimeout(function () {
+        conectarHilo(estado);
+      }, espera);
+    };
+    socket.onerror = function () {
+      try {
+        socket.close();
+      } catch (error) {
+        /* el cierre programa el respaldo */
+      }
+    };
+  }
+
+  function iniciarRespaldoHilo(estado) {
+    if (estado.temporal) return;
+    consultarHilo(estado);
+    estado.temporal = window.setInterval(function () {
       consultarHilo(estado);
     }, INTERVALO_HILO);
+  }
+
+  function detenerRespaldoHilo(estado) {
+    if (estado.temporal) {
+      window.clearInterval(estado.temporal);
+      estado.temporal = null;
+    }
+  }
+
+  function enviarLeido(estado) {
+    if (!estado.socket || estado.socket.readyState !== WebSocket.OPEN) return;
+    if (!estado.ultimo) return;
+    try {
+      estado.socket.send(JSON.stringify({ tipo: "leido", hasta: estado.ultimo }));
+    } catch (error) {
+      /* se reintentará en el próximo mensaje */
+    }
+  }
+
+  function atenderHilo(estado, datos) {
+    if (!datos) return;
+    if (datos.tipo === "contadores") {
+      aplicarContador(datos.total, estado.vista);
+      return;
+    }
+    if (datos.tipo === "mensaje" && datos.mensaje) {
+      const nuevo = agregarMensaje(estado, datos.mensaje, { alFinal: false });
+      if (!nuevo) return;
+      if (esDeOtraParte(estado, datos.mensaje)) {
+        sonar();
+        if (document.hidden) {
+          mostrarAviso({
+            mensaje_id: datos.mensaje.id,
+            titulo:
+              estado.vista === "cliente"
+                ? estado.nombreVendedor || "Nuevo mensaje"
+                : "Nuevo mensaje",
+            texto: "Tiene un mensaje nuevo en el chat.",
+            url: window.location.href,
+          });
+        } else {
+          enviarLeido(estado);
+        }
+      }
+      return;
+    }
+    if (datos.tipo === "error") {
+      const campo = document.querySelector("[data-chat-form] textarea");
+      if (campo) {
+        campo.setCustomValidity(datos.texto || "No se pudo enviar el mensaje.");
+        campo.reportValidity();
+        window.setTimeout(function () {
+          campo.setCustomValidity("");
+        }, 4000);
+      }
+    }
   }
 
   function agregarMensaje(estado, datos, opciones) {
@@ -234,6 +412,7 @@
 
   function consultarHilo(estado) {
     if (estado.consultando || !estado.url || document.hidden) return;
+    if (estado.socket && estado.socket.readyState === WebSocket.OPEN) return;
     estado.consultando = true;
     fetch(estado.url + "?desde=" + encodeURIComponent(estado.ultimo), {
       credentials: "same-origin",
@@ -270,11 +449,7 @@
           }
         }
         if (typeof datos.total_sin_leer === "number") {
-          if (estado.vista === "cliente") {
-            actualizarContadores(datos.total_sin_leer);
-          } else {
-            actualizarContadoresTienda(datos.total_sin_leer);
-          }
+          aplicarContador(datos.total_sin_leer, estado.vista);
         }
       })
       .catch(function () {})
@@ -296,10 +471,10 @@
       })
       .then(function (datos) {
         if (!datos || !datos.ok) return;
-        if (document.body.dataset.mensajesTienda !== undefined) {
+        if (esVistaVendedor()) {
           actualizarContadoresTienda(datos.total);
           const claveTienda = "chat-ultimo-aviso-vendedor";
-          let ultimoTienda = leerUltimoAviso(claveTienda);
+          const ultimoTienda = leerUltimoAviso(claveTienda);
           if (!ultimoTienda) {
             if (datos.mensaje_id) marcarUltimoAviso(claveTienda, datos.mensaje_id);
             return;
@@ -318,7 +493,7 @@
         }
         actualizarContadores(datos.total);
         const clave = "chat-ultimo-aviso-cliente";
-        let ultimo = leerUltimoAviso(clave);
+        const ultimo = leerUltimoAviso(clave);
         if (!ultimo) {
           if (datos.mensaje_id) marcarUltimoAviso(clave, datos.mensaje_id);
           return;
@@ -334,19 +509,141 @@
       .catch(function () {});
   }
 
+  function atenderNotificacion(datos) {
+    if (!datos) return;
+    if (datos.tipo === "contadores") {
+      aplicarContador(datos.total, datos.vista);
+      return;
+    }
+    if (datos.tipo !== "notificacion") return;
+    aplicarContador(datos.total, datos.vista);
+    const clave =
+      datos.vista === "vendedor"
+        ? "chat-ultimo-aviso-vendedor"
+        : "chat-ultimo-aviso-cliente";
+    if (datos.mensaje_id && datos.mensaje_id <= leerUltimoAviso(clave)) return;
+    if (datos.mensaje_id) marcarUltimoAviso(clave, datos.mensaje_id);
+    if (hiloActivo && String(datos.conversacion) === String(hiloActivo.conversacion)) {
+      return;
+    }
+    sonar();
+    mostrarAviso(datos);
+  }
+
+  let avisosSocket = null;
+  let avisosTemporal = null;
+  let avisosReintentos = 0;
+
+  function iniciarRespaldoAvisos() {
+    if (avisosTemporal) return;
+    consultarAvisos();
+    avisosTemporal = window.setInterval(consultarAvisos, INTERVALO_AVISOS);
+  }
+
+  function detenerRespaldoAvisos() {
+    if (avisosTemporal) {
+      window.clearInterval(avisosTemporal);
+      avisosTemporal = null;
+    }
+  }
+
+  function conectarAvisos() {
+    const ruta = document.body.dataset.wsNotificaciones;
+    if (!ruta) {
+      iniciarRespaldoAvisos();
+      return;
+    }
+    let socket;
+    try {
+      socket = new WebSocket(urlSocket(ruta));
+    } catch (error) {
+      iniciarRespaldoAvisos();
+      return;
+    }
+    avisosSocket = socket;
+    socket.onopen = function () {
+      avisosReintentos = 0;
+      detenerRespaldoAvisos();
+    };
+    socket.onmessage = function (evento) {
+      let datos;
+      try {
+        datos = JSON.parse(evento.data);
+      } catch (error) {
+        return;
+      }
+      atenderNotificacion(datos);
+    };
+    socket.onclose = function () {
+      avisosSocket = null;
+      iniciarRespaldoAvisos();
+      const espera = Math.min(10000, 1000 * Math.pow(2, avisosReintentos));
+      avisosReintentos += 1;
+      window.setTimeout(conectarAvisos, espera);
+    };
+    socket.onerror = function () {
+      try {
+        socket.close();
+      } catch (error) {
+        /* el cierre programa el respaldo */
+      }
+    };
+  }
+
+  function iniciarBuscadorConversaciones() {
+    const lista = document.querySelector("[data-chat-lista]");
+    if (!lista) return;
+    const buscador = document.querySelector("[data-chat-buscar]");
+    const botones = Array.from(document.querySelectorAll("[data-chat-filtro]"));
+    const contactos = Array.from(lista.querySelectorAll("[data-chat-contacto]"));
+    const sinResultados = lista.querySelector("[data-chat-sin-resultados]");
+    let filtro = "todas";
+
+    function aplicar() {
+      const texto = (buscador ? buscador.value : "").toLowerCase().trim();
+      let visibles = 0;
+      contactos.forEach(function (contacto) {
+        const coincideTexto =
+          !texto || (contacto.dataset.chatTexto || "").indexOf(texto) !== -1;
+        const sinLeer = contacto.dataset.chatSinLeer === "1";
+        const coincideFiltro = filtro === "todas" || sinLeer;
+        const visible = coincideTexto && coincideFiltro;
+        contacto.hidden = !visible;
+        if (visible) visibles += 1;
+      });
+      if (sinResultados) sinResultados.hidden = visibles > 0 || contactos.length === 0;
+    }
+
+    if (buscador) buscador.addEventListener("input", aplicar);
+    botones.forEach(function (boton) {
+      boton.addEventListener("click", function () {
+        filtro = boton.dataset.chatFiltro || "todas";
+        botones.forEach(function (otro) {
+          const activo = otro === boton;
+          otro.classList.toggle("activo", activo);
+          otro.setAttribute("aria-selected", activo ? "true" : "false");
+        });
+        aplicar();
+      });
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     const hilo = document.querySelector("[data-chat-hilo]");
-    if (hilo) {
-      iniciarHilo(hilo);
-    }
-    if (document.body.dataset.mensajesPendientesUrl) {
-      consultarAvisos();
-      window.setInterval(consultarAvisos, INTERVALO_AVISOS);
+    if (hilo) iniciarHilo(hilo);
+    iniciarBuscadorConversaciones();
+    if (document.body.dataset.wsNotificaciones || document.body.dataset.mensajesPendientesUrl) {
+      conectarAvisos();
     }
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) return;
-      if (hiloActivo) consultarHilo(hiloActivo);
-      if (document.body.dataset.mensajesPendientesUrl) consultarAvisos();
+      if (hiloActivo) {
+        if (hiloActivo.socketAbierto) enviarLeido(hiloActivo);
+        else consultarHilo(hiloActivo);
+      }
+      if (!avisosSocket || avisosSocket.readyState !== WebSocket.OPEN) {
+        consultarAvisos();
+      }
     });
   });
 })();

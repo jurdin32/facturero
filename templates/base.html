@@ -13,7 +13,7 @@
   {% if favicon %}<link rel="icon" href="{{ favicon }}">{% endif %}
 </head>
 {% puede_leer "mensajes_tienda" as puede_leer_mensajes %}
-<body class="densidad-{{ apariencia.densidad }}"{% if request.user.is_authenticated and puede_leer_mensajes and not solo_globales %} data-mensajes-pendientes-url="{% url 'gestion_tienda:mensajes_pendientes' %}" data-mensajes-tienda{% endif %}>
+<body class="densidad-{{ apariencia.densidad }}"{% if request.user.is_authenticated and puede_leer_mensajes and not solo_globales %} data-mensajes-pendientes-url="{% url 'gestion_tienda:mensajes_pendientes' %}" data-mensajes-tienda{% if tienda_usuario %} data-ws-notificaciones="/ws/notificaciones/?tienda={{ tienda_usuario.pk }}"{% endif %}{% endif %}>
 
 <div class="marco">
 

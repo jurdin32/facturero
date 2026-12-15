@@ -30,7 +30,7 @@
     {% if favicon %}<link rel="icon" href="{{ favicon }}">{% endif %}
   {% endif %}
 </head>
-<body{% if request.user.is_authenticated %} data-mensajes-pendientes-url="{% url 'tienda:mensajes_pendientes' %}"{% endif %}>
+<body{% if request.user.is_authenticated %} data-mensajes-pendientes-url="{% url 'tienda:mensajes_pendientes' %}" data-ws-notificaciones="/ws/notificaciones/"{% endif %}>
 
 <header class="cabecera">
   <div class="lienzo cabecera-fila">

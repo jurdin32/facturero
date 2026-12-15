@@ -223,11 +223,12 @@ SECCIONES: tuple[dict[str, Any], ...] = (
         "pasos": (
             "El comprador escribe desde la ficha del producto («Chatear con la tienda»), "
             "desde el acuse del pedido o desde el botón «Mensajes» de la cabecera.",
-            "En «Tienda → Mensajes» salen todas las conversaciones; las que tienen mensajes "
-            "sin leer se marcan con un contador.",
+            "En «Tienda → Mensajes» la lista de conversaciones queda a la izquierda y el chat "
+            "a la derecha; las que tienen mensajes sin leer se marcan con un contador.",
             "Abra una conversación para responder al cliente; a la derecha se ven sus datos "
-            "y sus últimos pedidos. Los mensajes aparecen sin recargar la página y, cuando "
-            "llega uno nuevo, suena un aviso y se muestra una notificación con el enlace al chat.",
+            "y sus últimos pedidos. Los mensajes viajan por WebSocket: aparecen sin recargar "
+            "la página y, cuando llega uno nuevo, suena un aviso y se muestra una notificación "
+            "con el enlace al chat.",
             "El contador de la opción «Mensajes» del menú y el de la cabecera del comprador "
             "se actualizan solos con los mensajes sin leer.",
             "Desde el detalle de un pedido, «Chatear con el cliente» abre el mismo hilo si "

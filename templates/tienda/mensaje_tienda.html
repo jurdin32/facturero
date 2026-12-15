@@ -5,24 +5,32 @@
 {% block contenido %}
 {% puede_escribir "mensajes_tienda" as puede_escribir_chat %}
 
-<div class="titulo-fila">
-  <div>
-    <h1 class="titulo">Chat con {{ conversacion.nombre }}</h1>
-    <p class="subtitulo">
-      <a class="enlace" href="{% url 'gestion_tienda:mensajes' %}">volver a los mensajes</a>
-      {% if conversacion.email %} · {{ conversacion.email }}{% endif %}
-    </p>
-  </div>
-</div>
+<div class="chat-app chat-app-vendedor chat-app-con-chat">
+  {% include "tienda/fragmentos/chat_sidebar.html" with vista="vendedor" conversaciones=conversaciones conversacion_activa=conversacion sin_leer=sin_leer pedidos_cliente=pedidos_cliente %}
 
-<div class="columnas">
-  <div class="columna-principal">
-    <section class="bloque chat-bloque">
+  <section class="chat-panel">
+    <div class="chat-ventana">
+      <header class="chat-ventana-cabecera">
+        <a class="chat-ventana-icono" href="{% url 'gestion_tienda:mensajes' %}" aria-label="Volver a los mensajes" title="Volver a los mensajes">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+        </a>
+        <span class="chat-avatar" aria-hidden="true">{{ conversacion.nombre|slice:":1"|upper }}</span>
+        <div class="chat-ventana-titulo">
+          <h1>{{ conversacion.nombre }}</h1>
+          <span class="chat-estado">
+            <span class="chat-punto" aria-hidden="true"></span>
+            Cliente{% if conversacion.email %} · {{ conversacion.email }}{% endif %}
+          </span>
+        </div>
+        <span class="chat-ventana-correo" title="Pedidos del cliente">{{ pedidos_cliente|length }} pedido{{ pedidos_cliente|length|pluralize }}</span>
+      </header>
+
       <div class="chat-hilo" data-chat-hilo
            data-chat-vista="vendedor"
            data-chat-conversacion="{{ conversacion.pk }}"
            data-chat-ultimo="{{ ultimo_mensaje_id }}"
-           data-chat-url="{% url 'gestion_tienda:mensajes_nuevos' conversacion.pk %}">
+           data-chat-url="{% url 'gestion_tienda:mensajes_nuevos' conversacion.pk %}"
+           data-chat-socket="/ws/chat/{{ conversacion.pk }}/">
         {% for mensaje in hilo %}
           {% include "tienda/fragmentos/mensaje_chat.html" with mensaje=mensaje vista_vendedor=True %}
         {% empty %}
@@ -33,45 +41,17 @@
       {% if puede_escribir_chat %}
         <form class="chat-form" method="post" action="" data-chat-form>
           {% csrf_token %}
-          <div class="campo">
-            <label for="chat-texto">Responder al cliente</label>
-            <textarea id="chat-texto" name="texto" rows="3" maxlength="2000" required
-                      data-role="textarea" placeholder="Escriba su respuesta"></textarea>
-          </div>
-          <button class="button primary" type="submit">
-            <span class="mif-paper-plane"></span> Enviar mensaje
+          <label class="chat-sr" for="chat-texto">Responder al cliente</label>
+          <textarea id="chat-texto" name="texto" rows="1" maxlength="2000" required
+                    placeholder="Escribe un mensaje…"></textarea>
+          <button class="chat-enviar" type="submit" aria-label="Enviar mensaje" title="Enviar mensaje">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"></path><path d="M22 2 15 22l-4-9-9-4 20-7z"></path></svg>
           </button>
         </form>
       {% else %}
-        <p class="ayuda">Su rol solo permite leer esta conversación.</p>
-      {% endif %}
-    </section>
-  </div>
-
-  <aside class="columna-lateral">
-    <div class="resumen">
-      <h2 class="bloque-titulo">Cliente</h2>
-      <p class="pedido-nombre">{{ conversacion.nombre }}</p>
-      {% if conversacion.email %}<p>{{ conversacion.email }}</p>{% endif %}
-      <p class="ayuda">
-        <a class="enlace" href="{{ conversacion.tienda.url_publica }}" target="_blank" rel="noopener">Ver la tienda</a>
-      </p>
-
-      <h2 class="bloque-titulo" style="margin-top:1.2rem">Pedidos del cliente</h2>
-      {% if pedidos_cliente %}
-        <ul class="chat-pedidos">
-          {% for pedido in pedidos_cliente %}
-            <li>
-              <a class="enlace" href="{% url 'gestion_tienda:pedido' pedido.pk %}">{{ pedido.numero }}</a>
-              <span class="tarjeta-meta">{{ pedido.creado|date:"d/m/Y" }} · {{ pedido.estado }}</span>
-              <span class="cifra">$ {{ pedido.total|floatformat:2 }}</span>
-            </li>
-          {% endfor %}
-        </ul>
-      {% else %}
-        <p class="ayuda">Sin pedidos registrados con esta cuenta o correo.</p>
+        <p class="ayuda chat-solo-lectura">Su rol solo permite leer esta conversación.</p>
       {% endif %}
     </div>
-  </aside>
+  </section>
 </div>
 {% endblock %}

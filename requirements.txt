@@ -42,6 +42,14 @@ openpyxl==3.1.5
 # Las imágenes del logo dentro del PDF y del Excel.
 pillow==13.0.0
 
+# ------------------------------------------------------- el chat en tiempo real
+# Channels usa WebSocket para los mensajes y avisos del chat. Daphne hace que
+# `manage.py runserver` y el ASGI del proyecto atiendan también WebSocket.
+channels==4.3.2
+daphne==4.2.3
+# Solo hace falta si la web corre con varios procesos: comparte los avisos entre ellos.
+channels-redis==4.3.0
+
 # ------------------------------------------- el envío en segundo plano (opcional)
 # El worker, el reloj que reintenta y el panel de monitorización. Si no se usan,
 # la emisión va en la misma petición y estas tres no hacen falta.

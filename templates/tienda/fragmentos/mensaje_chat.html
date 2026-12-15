@@ -1,12 +1,23 @@
-<article class="chat-mensaje {% if mensaje.es_vendedor %}chat-vendedor{% else %}chat-cliente{% endif %}"
-         data-mensaje-id="{{ mensaje.pk }}">
-  <span class="chat-autor">
+<div class="chat-fila {% if vista_vendedor %}{% if mensaje.es_vendedor %}chat-fila-propia{% else %}chat-fila-ajena{% endif %}{% else %}{% if mensaje.es_vendedor %}chat-fila-ajena{% else %}chat-fila-propia{% endif %}{% endif %}"
+     data-mensaje-id="{{ mensaje.pk }}">
+  <span class="chat-avatar-mini" aria-hidden="true">
     {% if vista_vendedor %}
-      {% if mensaje.es_vendedor %}Usted{% else %}{{ mensaje.nombre }}{% endif %}
+      {% if mensaje.es_vendedor %}{{ request.user.get_full_name|default:"U"|slice:":1"|upper }}{% else %}{{ mensaje.nombre|slice:":1"|upper }}{% endif %}
     {% else %}
-      {% if mensaje.es_vendedor %}{{ nombre_vendedor }}{% else %}Usted{% endif %}
+      {% if mensaje.es_vendedor %}{{ nombre_vendedor|slice:":1"|upper }}{% else %}U{% endif %}
     {% endif %}
-    · {{ mensaje.creado|date:"d/m/Y H:i" }}
   </span>
-  <p>{{ mensaje.texto|urlize|linebreaksbr }}</p>
-</article>
+  <div class="chat-bloque-mensaje">
+    <span class="chat-autor">
+      {% if vista_vendedor %}
+        {% if mensaje.es_vendedor %}Usted{% else %}{{ mensaje.nombre }}{% endif %}
+      {% else %}
+        {% if mensaje.es_vendedor %}{{ nombre_vendedor }}{% else %}Usted{% endif %}
+      {% endif %}
+    </span>
+    <div class="chat-mensaje {% if vista_vendedor %}{% if mensaje.es_vendedor %}chat-propio{% else %}chat-ajeno{% endif %}{% else %}{% if mensaje.es_vendedor %}chat-ajeno{% else %}chat-propio{% endif %}{% endif %}">
+      <p>{{ mensaje.texto|urlize|linebreaksbr }}</p>
+    </div>
+    <span class="chat-hora">{{ mensaje.creado|date:"H:i" }}</span>
+  </div>
+</div>
