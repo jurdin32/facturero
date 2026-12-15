@@ -31,7 +31,9 @@
     <section class="vendor-cabecera" aria-label="Perfil de la tienda">
       <div class="vendor-hero">
         <div class="vendor-perfil">
-          <span class="vendor-avatar" aria-hidden="true">{{ tienda_pagina.nombre|slice:":1"|upper }}</span>
+          <span class="vendor-avatar" aria-hidden="true">
+            {% if tienda_pagina.logo_url %}<img src="{{ tienda_pagina.logo_url }}" alt="">{% else %}{{ tienda_pagina.nombre|slice:":1"|upper }}{% endif %}
+          </span>
           <div class="vendor-perfil-datos">
             <div class="vendor-perfil-titulo">
               <h1>{{ tienda_pagina.nombre }}</h1>

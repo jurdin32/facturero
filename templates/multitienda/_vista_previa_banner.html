@@ -8,7 +8,13 @@
   <div class="banner-demo" data-banner-preview-caja
        style="--banner-color: {{ tienda.color_primario|default:'#1570ef' }};">
     <div class="banner-demo-hero">
-      <span class="banner-demo-avatar" data-banner-preview-avatar aria-hidden="true">{{ tienda.nombre|slice:":1"|upper|default:"T" }}</span>
+      <span class="banner-demo-avatar" data-banner-preview-avatar aria-hidden="true">
+        {% if tienda.logo_url %}
+          <img data-banner-preview-logo src="{{ tienda.logo_url }}" alt="">
+        {% else %}
+          <span data-banner-preview-letra>{{ tienda.nombre|slice:":1"|upper|default:"T" }}</span>
+        {% endif %}
+      </span>
       <div class="banner-demo-datos">
         <div class="banner-demo-titulo">
           <h2 data-banner-preview-nombre>{{ tienda.nombre|default:"Nombre de la tienda" }}</h2>

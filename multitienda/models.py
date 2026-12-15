@@ -217,6 +217,13 @@ class Tienda(models.Model):
         return a_html(self.resena or "")
 
     @property
+    def logo_url(self) -> str:
+        """El logo de la tienda; vacío si no tiene uno configurado."""
+        from configuracion.conf_tiendas import logo_de_tienda
+
+        return logo_de_tienda(self)
+
+    @property
     def whatsapp_digitos(self) -> str:
         """El número listo para ``wa.me``: solo dígitos, con el código de país."""
         return re.sub(r"\D", "", self.whatsapp or "")

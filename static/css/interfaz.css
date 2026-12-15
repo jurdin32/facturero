@@ -7882,3 +7882,13 @@ input[type="checkbox"]:disabled::before {
   .banner-demo-avatar { width: 54px; height: 54px; border-radius: 15px; font-size: 1.25rem; }
   .banner-demo-titulo h2 { font-size: 1.15rem; }
 }
+
+.banner-demo-avatar { overflow: hidden; }
+.banner-demo-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 5px;
+  object-fit: contain;
+  border-radius: inherit;
+}

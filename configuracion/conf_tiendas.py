@@ -17,9 +17,9 @@ from typing import Any, Optional
 from factec.catalogos import Ambiente, leer_ambiente
 from factec.django import conf
 
-from .tienda_contexto import tienda_actual
+from .tienda_contexto import fijar_tienda, soltar_tienda, tienda_actual
 
-__all__ = ["hay_configuracion_activa", "instalar", "configuracion_activa"]
+__all__ = ["hay_configuracion_activa", "instalar", "configuracion_activa", "logo_de_tienda"]
 
 _instalada = False
 _original_configuracion_activa = None
@@ -126,3 +126,28 @@ def instalar() -> None:
     conf.ambiente = _ambiente
     conf.hay_configuracion_activa = hay_configuracion_activa
     _instalada = True
+
+
+def logo_de_tienda(tienda: Optional[Any] = None) -> str:
+    """La dirección del logo de la tienda, si su emisor activo tiene uno."""
+    from factec.django import conf
+
+    from .models import LogoEmisor
+
+    token = fijar_tienda(tienda) if tienda is not None else None
+    try:
+        if tienda is not None:
+            try:
+                conf.limpiar_cache()
+            except Exception:  # noqa: BLE001
+                pass
+        emisor = configuracion_activa()
+        logo = LogoEmisor.de(emisor)
+        return logo.url if logo is not None else ""
+    finally:
+        if token is not None:
+            soltar_tienda(token)
+            try:
+                conf.limpiar_cache()
+            except Exception:  # noqa: BLE001
+                pass

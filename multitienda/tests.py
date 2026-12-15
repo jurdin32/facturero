@@ -93,6 +93,48 @@ class PruebasDeTiendas(TestCase):
         pagina = self.client.get(f"/{tienda.slug}/productos/")
         self.assertContains(pagina, resena)
 
+    def test_el_banner_muestra_el_logo_de_la_tienda_o_su_inicial(self):
+        import shutil
+        import tempfile
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+
+        tienda = self._crear_tienda(slug="compuventas")
+        pagina = self.client.get(f"/{tienda.slug}/productos/").content.decode()
+        self.assertRegex(pagina, r'class="vendor-avatar"[^>]*>\s*C\s*</span>')
+
+        carpeta = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, carpeta, True)
+        from configuracion.models import EmisorDeTienda, LogoEmisor
+        from factec.django.models import ConfiguracionEmisor
+
+        with override_settings(MEDIA_ROOT=carpeta):
+            emisor = ConfiguracionEmisor.objects.create(
+                nombre="Tienda",
+                activo=True,
+                ambiente=1,
+                ruc="0703886697001",
+                razon_social="COMPUVENTAS S.A.",
+                nombre_comercial="Compuventas",
+                dir_matriz="PANAMERICANA Y CARCHI",
+                estab="001",
+                pto_emi="001",
+            )
+            EmisorDeTienda.objects.create(
+                tienda=tienda, configuracion=emisor, activo=True
+            )
+            logo = LogoEmisor.objects.create(
+                emisor=emisor,
+                imagen=SimpleUploadedFile("logo.png", b"\x89PNG\r\n\x1a\n"),
+            )
+            pagina = self.client.get(f"/{tienda.slug}/productos/").content.decode()
+            self.assertIn(logo.url, pagina)
+            self.assertRegex(
+                pagina,
+                r'class="vendor-avatar"[^>]*>\s*<img[^>]+src="[^"]*logos/logo\.png"',
+            )
+
     def test_la_resena_de_la_tienda_se_muestra_saneada_en_el_banner(self):
         tienda = self._crear_tienda(slug="compuventas")
         tienda.resena = "<p><strong>Computadoras</strong> y accesorios</p><script>alert('x')</script>"

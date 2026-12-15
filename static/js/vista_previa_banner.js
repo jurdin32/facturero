@@ -38,6 +38,7 @@
     }
     var caja = vista.querySelector("[data-banner-preview-caja]");
     var avatar = vista.querySelector("[data-banner-preview-avatar]");
+    var letra = vista.querySelector("[data-banner-preview-letra]");
     var nombre = vista.querySelector("[data-banner-preview-nombre]");
     var resena = vista.querySelector("[data-banner-preview-resena]");
     var inputNombre = formulario.querySelector('[name="nombre"]');
@@ -55,8 +56,8 @@
       if (nombre) {
         nombre.textContent = valor;
       }
-      if (avatar) {
-        avatar.textContent = valor.charAt(0).toUpperCase();
+      if (letra) {
+        letra.textContent = valor.charAt(0).toUpperCase();
       }
     }
 
