@@ -196,6 +196,20 @@ class PruebasDeLosReportes(TestCase):
         for seccion in manual.SECCIONES:
             self.assertIn(seccion["titulo"], pagina, seccion["clave"])
 
+    def test_el_manual_agrupa_todas_sus_secciones(self) -> None:
+        from reportes import manual
+
+        claves = [seccion["clave"] for seccion in manual.SECCIONES]
+        en_grupos = [
+            clave
+            for grupo in manual.CATEGORIAS
+            for clave in grupo["claves"]
+        ]
+        self.assertEqual(sorted(claves), sorted(en_grupos))
+        pagina = self._get("/panel_usuario/reportes/manual/").content.decode()
+        for grupo in manual.CATEGORIAS:
+            self.assertIn(grupo["titulo"], pagina, grupo["clave"])
+
     def test_un_reporte_que_no_existe_da_404(self) -> None:
         self.assertEqual(self.client.get("/panel_usuario/reportes/lo-que-sea/").status_code, 404)
 

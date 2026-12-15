@@ -47,7 +47,7 @@
   
       <div class="cabecera-lado">
         {% if tienda_usuario %}
-          <a class="store-chip" href="{% if es_admin_tienda %}{% url 'multitienda:mi_tienda' tienda_usuario.slug %}{% else %}{{ tienda_usuario.url_publica }}{% endif %}">
+          <a class="store-chip" href="{% if es_admin_tienda or puede_ver_mi_tienda %}{% url 'multitienda:mi_tienda' tienda_usuario.slug %}{% else %}{{ tienda_usuario.url_publica }}{% endif %}">
             <span class="mif-shop" aria-hidden="true"></span>
             <span class="store-chip-nombre">{{ tienda_usuario.nombre }}</span>
           </a>

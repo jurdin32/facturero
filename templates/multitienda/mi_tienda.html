@@ -1,13 +1,16 @@
 {% extends "base.html" %}
+{% load personalize_options %}
 {% block titulo %}Mi tienda{% endblock %}
 {% block contenido %}
+{% puede_leer "manual" as ver_manual %}
 <div class="titulo-fila">
   <div>
-    <p class="migas">Administración de tienda</p>
+    <p class="migas">{% if es_admin_tienda %}Administración de tienda{% else %}Tu tienda{% endif %}</p>
     <h1 class="titulo">{{ tienda.nombre }}</h1>
     <p class="subtitulo">
       RUC {{ tienda.ruc|default:"—" }} · Su tienda pública:
       <a class="enlace" href="{{ tienda.url_publica }}" target="_blank" rel="noopener">{{ request.get_host }}{{ tienda.url_publica }}</a>
+      {% if ver_manual %} · <a class="enlace" href="{% url 'reportes:manual' %}#mi_tienda">¿Cómo usar mi tienda?</a>{% endif %}
     </p>
   </div>
   <div class="titulo-acciones">

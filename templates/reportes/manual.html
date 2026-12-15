@@ -1,13 +1,8 @@
 {% extends "base.html" %}
+{% load personalize_options %}
 {% block titulo %}Manual del sistema{% endblock %}
 
 {% block contenido %}
-
-{% comment %}
-El manual de uso. Va por secciones —una por tema del menú— y cada una lleva lo que
-hace la pantalla, los pasos y su captura. Las capturas se buscan en
-``static/img/manual/``: si falta alguna, la sección sigue explicando el paso.
-{% endcomment %}
 
 <div class="titulo-fila">
   <div>
@@ -25,44 +20,117 @@ hace la pantalla, los pasos y su captura. Las capturas se buscan en
   </div>
 </div>
 
+{% puede_leer "mi_tienda" as ve_mi_tienda %}
+{% puede_leer "usuarios_tienda" as ve_usuarios_tienda %}
+{% puede_leer "roles_tienda" as ve_roles_tienda %}
+{% puede_leer "configuracion_tienda" as ve_datos_tienda %}
+{% puede_leer "facturar" as ve_facturar %}
+{% puede_leer "caja" as ve_caja %}
+{% puede_leer "ordenar_menu" as ve_ordenar_menu %}
+<div class="manual-atajos" aria-label="Atajos de la ayuda">
+  {% if tienda_usuario and ve_mi_tienda %}
+    <a class="manual-atajo" href="{% url 'multitienda:mi_tienda' tienda_usuario.slug %}">
+      <span class="mif-shop" aria-hidden="true"></span>
+      <span class="manual-atajo-texto"><strong>Mi tienda</strong><span>Resumen, vitrina y reputación</span></span>
+    </a>
+  {% endif %}
+  {% if tienda_usuario and ve_usuarios_tienda %}
+    <a class="manual-atajo" href="{% url 'multitienda:usuarios_tienda' tienda_usuario.slug %}">
+      <span class="mif-person" aria-hidden="true"></span>
+      <span class="manual-atajo-texto"><strong>Usuarios de la tienda</strong><span>Cuentas, claves y roles</span></span>
+    </a>
+  {% endif %}
+  {% if tienda_usuario and ve_roles_tienda %}
+    <a class="manual-atajo" href="{% url 'multitienda:roles_tienda' tienda_usuario.slug %}">
+      <span class="mif-security" aria-hidden="true"></span>
+      <span class="manual-atajo-texto"><strong>Roles de la tienda</strong><span>Permisos de tu equipo</span></span>
+    </a>
+  {% endif %}
+  {% if tienda_usuario and ve_datos_tienda %}
+    <a class="manual-atajo" href="{% url 'multitienda:mi_tienda_config' tienda_usuario.slug %}">
+      <span class="mif-cog" aria-hidden="true"></span>
+      <span class="manual-atajo-texto"><strong>Datos de la tienda</strong><span>Nombre, color y dirección</span></span>
+    </a>
+  {% endif %}
+  {% if ve_facturar and not solo_globales %}
+    <a class="manual-atajo" href="{% url 'facturacion:facturar' %}">
+      <span class="mif-receipt" aria-hidden="true"></span>
+      <span class="manual-atajo-texto"><strong>Facturar</strong><span>Emitir una factura</span></span>
+    </a>
+  {% endif %}
+  {% if ve_caja and not solo_globales %}
+    <a class="manual-atajo" href="{% url 'caja:tablero' %}">
+      <span class="mif-money" aria-hidden="true"></span>
+      <span class="manual-atajo-texto"><strong>Caja del turno</strong><span>Abrir, cobrar y cerrar</span></span>
+    </a>
+  {% endif %}
+  {% if puede_controlar %}
+    <a class="manual-atajo" href="{% url 'multitienda:control' %}">
+      <span class="mif-charts" aria-hidden="true"></span>
+      <span class="manual-atajo-texto"><strong>Control monetario</strong><span>Tiendas, ventas y ganancias</span></span>
+    </a>
+  {% endif %}
+  {% if puede_controlar and ve_ordenar_menu %}
+    <a class="manual-atajo" href="{% url 'seguridad:ordenar_menu' %}">
+      <span class="mif-menu" aria-hidden="true"></span>
+      <span class="manual-atajo-texto"><strong>Ordenar el menú</strong><span>Organizar las opciones</span></span>
+    </a>
+  {% endif %}
+</div>
+
 <nav class="manual-indice" aria-label="Índice del manual">
   <p class="manual-indice-titulo">Contenido</p>
-  <ol>
-    {% for clave, titulo in indice %}
-      <li><a href="#{{ clave }}">{{ titulo }}</a></li>
+  <div class="manual-indice-grupos">
+    {% for grupo in grupos %}
+      <div class="manual-indice-grupo">
+        <h3 class="manual-indice-grupo-titulo">{{ grupo.titulo }}</h3>
+        <p class="ayuda">{{ grupo.resumen }}</p>
+        <ol>
+          {% for seccion in grupo.secciones %}
+            <li><a href="#{{ seccion.clave }}">{{ seccion.titulo }}</a></li>
+          {% endfor %}
+        </ol>
+      </div>
     {% endfor %}
-  </ol>
+  </div>
 </nav>
 
-{% for seccion in secciones %}
-  <section class="bloque manual-seccion" id="{{ seccion.clave }}">
-    <h2 class="bloque-titulo">
-      <span class="manual-numero">{{ forloop.counter }}</span>
-      {{ seccion.titulo }}
-    </h2>
-    <p class="manual-resumen">{{ seccion.resumen }}</p>
+{% for grupo in grupos %}
+  <section class="manual-grupo" aria-labelledby="grupo-{{ grupo.clave }}">
+    <header class="manual-grupo-cabecera">
+      <h2 class="manual-grupo-titulo" id="grupo-{{ grupo.clave }}">{{ grupo.titulo }}</h2>
+      <p class="manual-grupo-resumen">{{ grupo.resumen }}</p>
+    </header>
+    {% for seccion in grupo.secciones %}
+      <section class="bloque manual-seccion" id="{{ seccion.clave }}">
+        <h3 class="bloque-titulo">
+          <span class="manual-numero">{{ seccion.numero }}</span>
+          {{ seccion.titulo }}
+        </h3>
+        <p class="manual-resumen">{{ seccion.resumen }}</p>
 
-    {% if seccion.imagenes %}
-      {% for imagen in seccion.imagenes %}
-        <figure class="manual-figura">
-          <img class="manual-captura" src="{{ imagen }}" alt="Captura de la pantalla: {{ seccion.titulo }}" loading="lazy">
-          {% if forloop.first %}
-            <figcaption class="ayuda">La pantalla tal como se ve al entrar.</figcaption>
-          {% endif %}
-        </figure>
-      {% endfor %}
-    {% endif %}
+        {% if seccion.imagenes %}
+          {% for imagen in seccion.imagenes %}
+            <figure class="manual-figura">
+              <img class="manual-captura" src="{{ imagen }}" alt="Captura de la pantalla: {{ seccion.titulo }}" loading="lazy">
+              {% if forloop.first %}
+                <figcaption class="ayuda">La pantalla tal como se ve al entrar.</figcaption>
+              {% endif %}
+            </figure>
+          {% endfor %}
+        {% endif %}
 
-    <ol class="manual-pasos">
-      {% for paso in seccion.pasos %}
-        <li>{{ paso }}</li>
-      {% endfor %}
-    </ol>
+        <ol class="manual-pasos">
+          {% for paso in seccion.pasos %}
+            <li>{{ paso }}</li>
+          {% endfor %}
+        </ol>
 
-    <p class="manual-volver"><a href="#top">Volver al contenido</a></p>
+        <p class="manual-volver"><a href="#top">Volver al contenido</a></p>
+      </section>
+    {% endfor %}
   </section>
 {% endfor %}
-
 
 <section class="bloque manual-seccion" id="mapa-de-opciones">
   <h2 class="bloque-titulo">
@@ -76,30 +144,36 @@ hace la pantalla, los pasos y su captura. Las capturas se buscan en
   </p>
 
   {% for categoria, opciones in mapa %}
-    <h3 class="manual-categoria">{{ categoria }}</h3>
-    <div class="desliza">
-      <table class="table small libro manual-mapa">
-        <thead>
-          <tr><th>Opción</th><th>Para qué es</th><th>Dónde</th></tr>
-        </thead>
-        <tbody>
-          {% for opcion in opciones %}
-            <tr>
-              <td>{{ opcion.nombre }}</td>
-              <td>{% if opcion.que %}{{ opcion.que }}{% else %}<span class="tenue">Pendiente de explicar</span>{% endif %}</td>
-              <td class="cifra">{% if opcion.url %}{{ opcion.url }}{% else %}—{% endif %}</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+    <details class="manual-mapa-grupo"{% if forloop.first %} open{% endif %}>
+      <summary>
+        <span class="manual-mapa-nombre">{{ categoria }}</span>
+        <span class="manual-mapa-cuenta">
+          {% if opciones|length == 1 %}1 opción{% else %}{{ opciones|length }} opciones{% endif %}
+        </span>
+      </summary>
+      <div class="desliza">
+        <table class="table small libro manual-mapa">
+          <thead>
+            <tr><th>Opción</th><th>Para qué es</th><th>Dónde</th></tr>
+          </thead>
+          <tbody>
+            {% for opcion in opciones %}
+              <tr>
+                <td>{{ opcion.nombre }}</td>
+                <td>{% if opcion.que %}{{ opcion.que }}{% else %}<span class="tenue">Pendiente de explicar</span>{% endif %}</td>
+                <td class="cifra">{% if opcion.url %}{{ opcion.url }}{% else %}—{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
   {% endfor %}
 
   <p class="manual-volver"><a href="#top">Volver al contenido</a></p>
 </section>
 
 <section class="bloque bloque-suave manual-seccion">
-
   <h2 class="bloque-titulo">Si algo no sale</h2>
   <ul class="lista-ayuda">
     <li>
@@ -108,8 +182,9 @@ hace la pantalla, los pasos y su captura. Las capturas se buscan en
       arregla lo que falte y se vuelve a emitir.
     </li>
     <li>
-      <strong>No aparece una opción del menú.</strong> Es un permiso: el administrador lo
-      da en «Roles y permisos» y luego lo asigna al usuario.
+      <strong>No aparece una opción del menú.</strong> Es un permiso. En una tienda, el
+      administrador lo cambia en «Roles de la tienda» y lo asigna en «Usuarios de la
+      tienda»; cada usuario lleva un único rol.
     </li>
     <li>
       <strong>Un reporte sale vacío.</strong> Revise el período y que los comprobantes

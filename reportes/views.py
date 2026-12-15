@@ -226,6 +226,7 @@ def manual_del_sistema(request: HttpRequest) -> HttpResponse:
         {
             **marco(request),
             "secciones": manual.secciones(),
+            "grupos": manual.grupos(),
             "indice": manual.INDICE,
             "mapa": manual.mapa_de_opciones(),
         },

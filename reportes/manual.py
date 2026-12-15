@@ -11,7 +11,7 @@ from typing import Any, Optional
 from django.contrib.staticfiles import finders
 from django.templatetags.static import static
 
-__all__ = ["INDICE", "SECCIONES", "secciones"]
+__all__ = ["CATEGORIAS", "INDICE", "SECCIONES", "grupos", "secciones"]
 
 #: Las extensiones que se buscan para cada captura.
 EXTENSIONES = ("png", "jpg", "jpeg", "webp")
@@ -47,6 +47,64 @@ SECCIONES: tuple[dict[str, Any], ...] = (
             "Cambie el período del gráfico con el selector de días.",
             "Revise los contadores de arriba: comprobantes, autorizaciones y pendientes.",
             "Los avisos de la derecha llevan a la pantalla que hay que resolver.",
+        ),
+    },
+    {
+        "clave": "mi_tienda",
+        "titulo": "Mi tienda: el resumen de tu negocio",
+        "capturas": (),
+        "resumen": (
+            "El punto de partida del administrador de la tienda: ventas, ganancia, "
+            "reputación, su vitrina pública y accesos a usuarios y movimientos."
+        ),
+        "pasos": (
+            "Abra «Tienda → Mi tienda». Arriba están las métricas del período: ventas, "
+            "neto, movimientos y usuarios activos; cambie el período con el filtro.",
+            "Los «Últimos movimientos» muestran el dinero que entró y salió; «Ver todos» "
+            "abre el detalle cuando tu rol tiene el permiso de movimientos.",
+            "La tarjeta de reputación resume las estrellas de la tienda; se alimenta de "
+            "las reseñas aprobadas de sus productos.",
+            "El botón «Ver la tienda» abre tu vitrina pública en "
+            "dominio.com/<dirección>/; los botones de administración solo aparecen si tu "
+            "rol los permite.",
+        ),
+    },
+    {
+        "clave": "datos_tienda",
+        "titulo": "Datos de la tienda y su vitrina",
+        "capturas": (),
+        "resumen": (
+            "El nombre, la descripción y el color con los que tu tienda se presenta en "
+            "su dirección pública."
+        ),
+        "pasos": (
+            "Abra «Sistema → Datos de la tienda» o el botón «Configurar tienda» de Mi tienda.",
+            "Cambie el nombre visible, la descripción y el color principal de la vitrina.",
+            "Pulse «Guardar configuración»: el color se aplica enseguida en tu vitrina y "
+            "en el panel de la tienda.",
+            "La dirección pública (dominio.com/<dirección>/) se muestra en la misma "
+            "pantalla y no cambia al editar el nombre.",
+        ),
+    },
+    {
+        "clave": "usuarios_roles_tienda",
+        "titulo": "Usuarios y roles de tu tienda",
+        "capturas": (),
+        "resumen": (
+            "Tu equipo entra con cuentas propias. El administrador crea los roles de la "
+            "tienda, les asigna permisos y da a cada usuario un solo rol."
+        ),
+        "pasos": (
+            "Abra «Sistema → Roles de la tienda» y cree un rol con su nombre y "
+            "descripción; use el interruptor «Activo» para encenderlo o apagarlo.",
+            "En cada apartado de permisos (Facturar, Catálogo, Tienda…) use los "
+            "interruptores «Leer» y «Escribir». Los interruptores del encabezado marcan "
+            "todo un grupo de una vez.",
+            "Guarde el rol: queda disponible para asignarlo a los usuarios de la tienda.",
+            "Abra «Sistema → Usuarios de la tienda» y pulse «Nuevo usuario»: escriba "
+            "usuario, nombres, correo, clave, elija su rol y deje «Puede entrar» encendido.",
+            "Cada usuario pertenece solo a tu tienda y tiene un único rol. Si no ve una "
+            "opción del menú, revise los permisos de ese rol.",
         ),
     },
     {
@@ -284,18 +342,19 @@ SECCIONES: tuple[dict[str, Any], ...] = (
             "ganancia de cada venta concretada, con el porcentaje que él fija."
         ),
         "pasos": (
-            "En «Sistema → Control monetario → Tiendas», genere un enlace de registro con "
-            "el RUC del vendedor. Antes de crearlo se consulta el SRI y se muestran sus "
-            "datos: solo se permite si el RUC está activo y no cerrado. El enlace es único "
-            "y exclusivo para ese RUC.",
+            "En «Sistema → Tiendas» (o «Control monetario → Tiendas»), genere un enlace "
+            "de registro con el RUC del vendedor. Antes de crearlo se consulta el SRI y "
+            "se muestran sus datos: solo se permite si el RUC está activo y no cerrado. "
+            "El enlace es único y exclusivo para ese RUC.",
             "El vendedor abre el enlace: ve los datos verificados en el SRI ya cargados, "
             "los confirma, completa su cuenta de administrador y activa su tienda. Queda "
             "como administrador de su tienda, no como superusuario de la plataforma.",
             "En el detalle de la tienda fije su porcentaje de ganancia o deje vacío para "
             "usar el porcentaje general del panel de control.",
             "El administrador de la tienda entra en «Tienda → Mi tienda», configura su "
-            "vitrina y desde «Usuarios de mi tienda» crea las cuentas que trabajan con él. "
-            "El monitoreo de la plataforma y la creación de tiendas son solo del superadmin.",
+            "vitrina y desde «Sistema → Usuarios de la tienda» crea las cuentas que "
+            "trabajan con él. El superadmin no es un comercio: solo gestiona el control "
+            "monetario, las tiendas y la configuración global de la plataforma.",
             "Cada pedido confirmado y cada factura autorizada quedan en «Control monetario» "
             "con su monto y la ganancia calculada; también se pueden cargar ingresos, "
             "egresos y ajustes a mano.",
@@ -348,12 +407,17 @@ SECCIONES: tuple[dict[str, Any], ...] = (
         "titulo": "Usuarios, roles y permisos",
         "capturas": ("seguridad",),
         "resumen": (
-            "Cada usuario entra con su cuenta y tiene uno o más roles. El rol dice qué "
-            "opciones puede leer y cuáles puede modificar."
+            "Cada usuario entra con su cuenta y un rol de permisos. En una tienda, su "
+            "administrador crea los roles de la tienda y asigna uno solo a cada usuario; "
+            "el superadmin maneja los roles globales y la seguridad de la plataforma."
         ),
         "pasos": (
-            "Cree el rol y márquele las opciones: lectura para mirar, escritura para guardar.",
-            "Asigne el rol a los usuarios.",
+            "En una tienda, abra «Sistema → Roles de la tienda»: cree el rol y marque "
+            "con los interruptores «Leer» y «Escribir» lo que puede hacer.",
+            "En «Sistema → Usuarios de la tienda» cree la cuenta, escriba su clave y "
+            "elija un único rol de la tienda; el interruptor «Puede entrar» controla el acceso.",
+            "El administrador de la tienda gestiona sus propios usuarios y roles; las "
+            "opciones globales de la plataforma son del superadmin.",
             "En «Opciones de la aplicación» se ve el menú completo, con su dirección "
             "y su orden.",
             "Para cambiar el orden, use las flechas de la columna «Orden» de la "
@@ -362,6 +426,40 @@ SECCIONES: tuple[dict[str, Any], ...] = (
             "momento. Arrastrando el título de un apartado en «Ordenar el menú» se "
             "mueve entero.",
         ),
+    },
+)
+
+#: Las categorías del manual: agrupan las secciones para que el índice se lea por temas.
+CATEGORIAS: tuple[dict[str, Any], ...] = (
+    {
+        "clave": "primeros-pasos",
+        "titulo": "Primeros pasos",
+        "resumen": "Entrar, orientarse y dejar la tienda lista para trabajar.",
+        "claves": ("entrar", "tablero", "mi_tienda", "datos_tienda", "usuarios_roles_tienda"),
+    },
+    {
+        "clave": "operacion",
+        "titulo": "Operación diaria",
+        "resumen": "Facturar, vender, comprar y controlar el inventario.",
+        "claves": ("facturar", "comprobantes", "catalogos", "inventario"),
+    },
+    {
+        "clave": "tienda-en-linea",
+        "titulo": "Tienda en línea",
+        "resumen": "La vitrina pública: categorías, pedidos, preguntas y reseñas.",
+        "claves": ("categorias_tienda", "pedidos", "preguntas_tienda", "resenas_tienda"),
+    },
+    {
+        "clave": "dinero",
+        "titulo": "Caja, contabilidad y reportes",
+        "resumen": "El efectivo del turno, la contabilidad y los listados del negocio.",
+        "claves": ("caja", "supervision-caja", "contabilidad", "reportes"),
+    },
+    {
+        "clave": "administracion",
+        "titulo": "Administración y plataforma",
+        "resumen": "Seguridad, ajustes, configuración del SRI y control de las tiendas.",
+        "claves": ("seguridad", "multitienda", "ajustes", "configuracion"),
     },
 )
 
@@ -381,8 +479,8 @@ def _captura(nombre: Optional[str]) -> str:
 
 
 def secciones() -> list[dict[str, Any]]:
-    """Las secciones del manual, con sus capturas resueltas."""
-    return [
+    """Las secciones del manual, con sus capturas resueltas y su número."""
+    resultado = [
         {
             **seccion,
             "imagenes": [
@@ -392,6 +490,23 @@ def secciones() -> list[dict[str, Any]]:
             ],
         }
         for seccion in SECCIONES
+    ]
+    for numero, seccion in enumerate(resultado, start=1):
+        seccion["numero"] = numero
+    return resultado
+
+
+def grupos() -> list[dict[str, Any]]:
+    """Las secciones agrupadas por categoría, en el orden del manual."""
+    todas = {seccion["clave"]: seccion for seccion in secciones()}
+    return [
+        {
+            **categoria,
+            "secciones": [
+                todas[clave] for clave in categoria["claves"] if clave in todas
+            ],
+        }
+        for categoria in CATEGORIAS
     ]
 
 

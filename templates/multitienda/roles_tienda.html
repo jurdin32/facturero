@@ -1,11 +1,16 @@
 {% extends "base.html" %}
+{% load personalize_options %}
 {% block titulo %}Roles de {{ tienda.nombre }}{% endblock %}
 {% block contenido %}
 <div class="titulo-fila">
   <div>
     <p class="migas"><a href="{% url 'multitienda:mi_tienda' tienda.slug %}">Mi tienda</a> · Roles y permisos</p>
     <h1 class="titulo">Roles de {{ tienda.nombre }}</h1>
-    <p class="subtitulo">{{ roles|length }} rol{{ roles|length|pluralize:"es" }} propio{{ roles|length|pluralize:"s" }} de esta tienda · cada rol define qué puede hacer quien lo lleva</p>
+    {% puede_leer "manual" as ver_manual %}
+    <p class="subtitulo">
+      {{ roles|length }} rol{{ roles|length|pluralize:"es" }} propio{{ roles|length|pluralize:"s" }} de esta tienda · cada rol define qué puede hacer quien lo lleva
+      {% if ver_manual %} · <a class="enlace" href="{% url 'reportes:manual' %}#usuarios_roles_tienda">¿Cómo asignar permisos?</a>{% endif %}
+    </p>
   </div>
   <div class="titulo-acciones">
     {% if puede_escribir_roles %}
@@ -30,7 +35,7 @@
             <th>Rol</th>
             <th>Para qué es</th>
             <th class="col-num">Opciones</th>
-            <th class="col-num">Para modificar</th>
+            <th class="col-num">Con escritura</th>
             <th class="col-num">Usuarios</th>
             <th>Estado</th>
             <th></th>

@@ -1,12 +1,16 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static personalize_options %}
 {% block titulo %}Usuarios de {{ tienda.nombre }}{% endblock %}
 {% block contenido %}
 <div class="titulo-fila">
   <div>
     <p class="migas"><a href="{% url 'multitienda:mi_tienda' tienda.slug %}">Mi tienda</a> · Usuarios</p>
     <h1 class="titulo">Usuarios de {{ tienda.nombre }}</h1>
-    <p class="subtitulo">{{ miembros|length }} usuario{{ miembros|length|pluralize }} en esta tienda · cada usuario pertenece solo a una tienda</p>
+    {% puede_leer "manual" as ver_manual %}
+    <p class="subtitulo">
+      {{ miembros|length }} usuario{{ miembros|length|pluralize }} en esta tienda · cada usuario pertenece solo a una tienda y lleva un único rol
+      {% if ver_manual %} · <a class="enlace" href="{% url 'reportes:manual' %}#usuarios_roles_tienda">¿Cómo funcionan los roles?</a>{% endif %}
+    </p>
   </div>
   <div class="titulo-acciones">
     {% if puede_ver_roles %}

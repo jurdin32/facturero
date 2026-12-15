@@ -1,11 +1,16 @@
 {% extends "base.html" %}
-{% block titulo %}Configuración de la tienda{% endblock %}
+{% load personalize_options %}
+{% block titulo %}Datos de la tienda{% endblock %}
 {% block contenido %}
 <div class="titulo-fila">
   <div>
     <p class="migas"><a href="{% url 'multitienda:mi_tienda' tienda.slug %}">Mi tienda</a> · Configuración</p>
-    <h1 class="titulo">Configuración de {{ tienda.nombre }}</h1>
-    <p class="subtitulo">Cambie el nombre, la descripción y el color de su vitrina pública.</p>
+    <h1 class="titulo">Datos de {{ tienda.nombre }}</h1>
+    {% puede_leer "manual" as ver_manual %}
+    <p class="subtitulo">
+      Cambie el nombre, la descripción y el color de su vitrina pública.
+      {% if ver_manual %} · <a class="enlace" href="{% url 'reportes:manual' %}#datos_tienda">¿Cómo personalizar mi tienda?</a>{% endif %}
+    </p>
   </div>
   <div class="titulo-acciones">
     <a class="button small" href="{% url 'multitienda:mi_tienda' tienda.slug %}"><span class="mif-arrow-left"></span> Volver</a>

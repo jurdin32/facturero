@@ -6865,3 +6865,129 @@ body.densidad-compacta .table td { padding-top: 6px; padding-bottom: 6px; }
   .permiso-fila { align-items: flex-start; flex-direction: column; }
   .permiso-controles { justify-content: flex-start; }
 }
+
+/* Todos los checkbox de la aplicación se ven como interruptores. */
+input[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  width: 48px;
+  height: 20px;
+  flex: 0 0 48px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--switch-background, var(--linea-2));
+  cursor: pointer;
+  order: 2;
+  vertical-align: middle;
+  transition: background-color .2s ease;
+}
+input[type="checkbox"]::before {
+  content: "";
+  display: block;
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--switch-toggle-color, #fff);
+  opacity: 1;
+  transform: none;
+  transition: transform .2s ease;
+}
+input[type="checkbox"]::after { content: none; }
+input[type="checkbox"]:checked {
+  background: var(--switch-background-checked, var(--marca));
+}
+input[type="checkbox"]:checked::before { transform: translate(28px); }
+input[type="checkbox"]:focus-visible { box-shadow: var(--anillo); outline: 0; }
+input[type="checkbox"]:disabled {
+  background: var(--switch-background-disabled, var(--linea-1));
+  cursor: default;
+}
+input[type="checkbox"]:disabled::before {
+  background: var(--switch-toggle-disabled, var(--hoja));
+}
+
+/* La ayuda por temas: atajos, índice agrupado y mapa de opciones desplegable. */
+.manual-atajos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--e3);
+  margin: var(--e4) 0 var(--e5);
+}
+.manual-atajo {
+  display: flex;
+  align-items: center;
+  gap: var(--e3);
+  padding: var(--e3) var(--e4);
+  border: 1px solid var(--linea-2);
+  border-radius: var(--radio-m);
+  background: var(--hoja);
+  color: var(--tinta);
+  text-decoration: none;
+  transition: border-color .12s ease, background .12s ease;
+}
+.manual-atajo:hover { border-color: var(--marca); background: var(--marca-tinte); }
+.manual-atajo > .mif { flex: 0 0 20px; color: var(--marca-osc); font-size: 18px; text-align: center; }
+.manual-atajo-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.manual-atajo-texto strong { font-size: var(--texto-s); font-weight: 600; }
+.manual-atajo-texto span { font-size: var(--texto-xs); color: var(--tinta-3); }
+.manual-indice-grupos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--e4);
+  margin-top: var(--e3);
+}
+.manual-indice-grupo { min-width: 0; }
+.manual-indice-grupo-titulo {
+  margin: 0;
+  font-size: var(--texto-s);
+  font-weight: 700;
+  color: var(--tinta);
+}
+.manual-indice-grupo .ayuda { margin: 4px 0 var(--e2); }
+.manual-indice-grupo ol { columns: 1; margin: 0; padding-left: var(--e4); }
+.manual-grupo { margin-top: var(--e6); }
+.manual-grupo-cabecera {
+  margin-bottom: var(--e3);
+  padding-top: var(--e3);
+  border-top: 2px solid var(--marca);
+}
+.manual-grupo-titulo { margin: 0; font-size: var(--texto-l); font-weight: 700; color: var(--tinta); }
+.manual-grupo-resumen { margin: 4px 0 0; font-size: var(--texto-s); color: var(--tinta-3); }
+.manual-grupo .manual-seccion { margin-top: var(--e4); }
+.manual-mapa-grupo {
+  margin-top: var(--e3);
+  border: 1px solid var(--linea-2);
+  border-radius: var(--radio-m);
+  background: var(--hoja);
+  overflow: hidden;
+}
+.manual-mapa-grupo > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e3);
+  padding: var(--e3) var(--e4);
+  background: var(--hoja-2);
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--tinta);
+  list-style: none;
+}
+.manual-mapa-grupo > summary::-webkit-details-marker { display: none; }
+.manual-mapa-grupo > summary::after {
+  content: "+";
+  flex: 0 0 auto;
+  color: var(--marca-osc);
+  font-weight: 700;
+}
+.manual-mapa-grupo[open] > summary::after { content: "−"; }
+.manual-mapa-nombre { min-width: 0; }
+.manual-mapa-cuenta { margin-left: auto; font-size: var(--texto-xs); color: var(--tinta-3); }
+.manual-mapa-grupo .desliza { padding: 0; }

@@ -968,7 +968,7 @@ def mi_tienda_config(request: HttpRequest, slug: Optional[str] = None) -> HttpRe
             "puede_escribir_configuracion": (
                 es_admin or permisos.puede_escribir("configuracion_tienda")
             ),
-            "titulo_seccion": "Configuración de la tienda",
+            "titulo_seccion": "Datos de la tienda",
         },
     )
 

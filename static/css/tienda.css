@@ -1470,3 +1470,34 @@ h1, h2, h3 { line-height: 1.22; margin: 0 0 .5rem; letter-spacing: -.01em; }
 .cuenta-pregunta-texto { margin: .35rem 0; color: var(--tinta); }
 .cuenta-pregunta .respuesta { font-size: .9rem; }
 .cuenta-pregunta .respuesta-comprador-form { margin-top: .45rem; }
+
+/* Los filtros de la tienda también usan interruptores. */
+input[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  width: 44px;
+  height: 20px;
+  flex: 0 0 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--linea);
+  cursor: pointer;
+  vertical-align: middle;
+  transition: background-color .2s ease;
+}
+input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform .2s ease;
+}
+input[type="checkbox"]:checked { background: var(--tienda-acento, var(--marca)); }
+input[type="checkbox"]:checked::before { transform: translate(24px); }
+input[type="checkbox"]:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--marca-tinte); }
