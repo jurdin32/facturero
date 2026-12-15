@@ -135,8 +135,36 @@
 </main>
 
 <footer class="pie">
-  <div class="lienzo">
-    {# El nombre del negocio, no el de la persona que firma la factura. #}
+  <div class="lienzo pie-caja">
+    <div class="pie-marca">
+      {# El nombre del negocio, no el de la persona que firma la factura. #}
+      <strong>{{ nombre_tienda }}</strong>
+      <p>Compra en línea con factura electrónica, atención directa y entrega coordinada.</p>
+    </div>
+    <div class="pie-columna">
+      <h3>Tienda</h3>
+      <a href="{% url_tienda 'portada' %}">Inicio</a>
+      <a href="{% url 'tienda:explorar' %}">Explorar tiendas</a>
+      <a href="{% url_tienda 'ofertas' %}">Ofertas</a>
+      <a href="{% url_tienda 'seguimiento' %}">Mis pedidos</a>
+    </div>
+    <div class="pie-columna">
+      <h3>Categorías</h3>
+      {% for categoria in categorias_del_menu|slice:":5" %}
+        <a href="{% url_tienda 'categoria' categoria.slug %}">{{ categoria.nombre }}</a>
+      {% empty %}
+        <a href="{% url 'tienda:explorar' %}">Ver catálogo</a>
+      {% endfor %}
+    </div>
+    <div class="pie-columna">
+      <h3>Compra</h3>
+      <a href="{% url_tienda 'carrito' %}">Carrito</a>
+      <a href="{% url_tienda 'mensajes' %}">Mensajes</a>
+      <span>Factura electrónica SRI</span>
+      <span>Entrega coordinada</span>
+    </div>
+  </div>
+  <div class="lienzo pie-legal">
     <span>{{ nombre_tienda }}</span>
     <span>Los precios se muestran con IVA. La factura se emite al confirmar el pedido.</span>
   </div>
