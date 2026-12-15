@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block titulo %}{{ titulo_seccion }}{% endblock %}
 {% block contenido %}
 <div class="titulo-fila">
@@ -13,8 +14,23 @@
   {% csrf_token %}
   <h2 class="bloque-titulo">Datos de la tienda</h2>
   <div class="formulario-rejilla">
-    {% for campo in formulario %}{% if campo.name in "nombre ruc slug descripcion color_primario whatsapp porcentaje_ganancia activa" %}
-      {% include "multitienda/_campo.html" with campo=campo %}
+    {% for campo in formulario %}{% if campo.name in "nombre ruc slug descripcion resena color_primario whatsapp porcentaje_ganancia activa" %}
+      {% if campo.name == "resena" %}
+        <div class="campo-caja campo-caja-ancho{% if campo.errors %} campo-error{% endif %}">
+          <label class="etiqueta" for="id_resena">{{ campo.label }}</label>
+          <div class="editor-rico editor-rico-rte editor-rico-resumen" data-editor-rico
+               data-editor-toolbar="resumen" data-editor-alto="230px"
+               data-editor-placeholder="Cuente qué vende esta tienda: productos, marcas, especialidades…">
+            <div class="editor-rico-host" data-editor-host></div>
+            <input type="hidden" name="resena" id="id_resena"
+                   value="{{ campo.value|default_if_none:'' }}" data-campo>
+          </div>
+          {% if campo.help_text %}<p class="ayuda">{{ campo.help_text }}</p>{% endif %}
+          {% for error in campo.errors %}<p class="error-campo">{{ error }}</p>{% endfor %}
+        </div>
+      {% else %}
+        {% include "multitienda/_campo.html" with campo=campo %}
+      {% endif %}
     {% endif %}{% endfor %}
   </div>
   <h2 class="bloque-titulo bloque-subtitulo">Usuario administrador</h2>
@@ -28,4 +44,12 @@
     <button type="submit" class="button primary"><span class="mif-checkmark"></span> Guardar tienda</button>
   </div>
 </form>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'richtexteditor/rte.min.js' %}?v={{ sello_estatico }}"></script>
+  <script>RTE_DefaultConfig.url_base = "{% static 'richtexteditor' %}";</script>
+  <script src="{% static 'richtexteditor/plugins/all_plugins.min.js' %}?v={{ sello_estatico }}"></script>
+  <script src="{% static 'richtexteditor/lang/rte-lang-es.js' %}?v={{ sello_estatico }}"></script>
+  <script src="{% static 'js/editor_rico.js' %}?v={{ sello_estatico }}"></script>
 {% endblock %}

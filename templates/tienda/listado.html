@@ -51,9 +51,13 @@
                 <span>Tienda nueva · sin calificaciones todavía</span>
               </div>
             {% endif %}
-            <p class="vendor-descripcion">
-              {% if tienda_pagina.descripcion %}{{ tienda_pagina.descripcion }}{% else %}Productos publicados con factura electrónica y atención directa.{% endif %}
-            </p>
+            {% if tienda_pagina.resena %}
+              <div class="vendor-descripcion vendor-resena">{{ tienda_pagina.resena_html }}</div>
+            {% elif tienda_pagina.descripcion %}
+              <p class="vendor-descripcion">{{ tienda_pagina.descripcion }}</p>
+            {% else %}
+              <p class="vendor-descripcion">Productos publicados con factura electrónica y atención directa.</p>
+            {% endif %}
           </div>
         </div>
         <div class="vendor-hero-acciones">

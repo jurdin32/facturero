@@ -112,12 +112,22 @@ class FormularioConfiguracionTienda(forms.ModelForm):
 
     class Meta:
         model = Tienda
-        fields = ["nombre", "descripcion", "color_primario", "whatsapp"]
-        labels = {"nombre": "Nombre de la tienda", "descripcion": "Descripción"}
+        fields = ["nombre", "descripcion", "resena", "color_primario", "whatsapp"]
+        labels = {
+            "nombre": "Nombre de la tienda",
+            "descripcion": "Descripción corta",
+            "resena": "Reseña de la tienda (qué vende)",
+        }
         widgets = {
             "nombre": forms.TextInput(attrs=caja(icono="shop", placeholder="Compuventas")),
             "descripcion": forms.TextInput(
                 attrs=caja(icono="info", placeholder="Lo que vende la tienda")
+            ),
+            "resena": forms.Textarea(
+                attrs={
+                    "rows": 4,
+                    "placeholder": "Cuente qué vende su tienda: productos, marcas, especialidades…",
+                }
             ),
             "color_primario": SelectorColor(
                 attrs=caja(icono="palette", placeholder="#1570ef")
@@ -131,6 +141,10 @@ class FormularioConfiguracionTienda(forms.ModelForm):
             ),
         }
         help_texts = {
+            "descripcion": "Texto corto que acompaña el nombre de la tienda.",
+            "resena": (
+                "Se muestra en el banner de la tienda pública. Describa qué vende."
+            ),
             "color_primario": (
                 "Elija el color en la muestra o escriba su código #rrggbb."
             ),
@@ -389,6 +403,7 @@ class FormularioTienda(forms.ModelForm):
             "ruc",
             "slug",
             "descripcion",
+            "resena",
             "color_primario",
             "whatsapp",
             "porcentaje_ganancia",
@@ -397,6 +412,8 @@ class FormularioTienda(forms.ModelForm):
         labels = {
             "ruc": "RUC de la tienda",
             "slug": "Dirección en el dominio",
+            "descripcion": "Descripción corta",
+            "resena": "Reseña de la tienda (qué vende)",
             "porcentaje_ganancia": "Porcentaje de ganancia propio",
         }
         widgets = {
@@ -411,6 +428,12 @@ class FormularioTienda(forms.ModelForm):
             ),
             "descripcion": forms.TextInput(
                 attrs=caja(icono="info", placeholder="Lo que vende esta tienda")
+            ),
+            "resena": forms.Textarea(
+                attrs={
+                    "rows": 4,
+                    "placeholder": "Cuente qué vende esta tienda: productos, marcas, especialidades…",
+                }
             ),
             "color_primario": SelectorColor(
                 attrs=caja(icono="palette", placeholder="#1570ef")
@@ -427,6 +450,7 @@ class FormularioTienda(forms.ModelForm):
             ),
         }
         help_texts = {
+            "resena": "Se muestra en el banner público de la tienda. Describa qué vende.",
             "slug": "La tienda se publica en dominio.com/<dirección>. Solo minúsculas, números y guiones.",
             "porcentaje_ganancia": "Opcional. Si se deja vacío se usa el porcentaje general de la plataforma.",
             "color_primario": "Elija el color en la muestra o escriba su código #rrggbb.",

@@ -66,6 +66,56 @@ class PruebasDeTiendas(TestCase):
             porcentaje_ganancia=Decimal(porcentaje) if porcentaje is not None else None,
         )
 
+    def test_la_tienda_guarda_y_muestra_su_resena_en_el_banner(self):
+        tienda = self._crear_tienda(slug="compuventas")
+        admin = get_user_model().objects.create_user(
+            "admin_compuventas", password="Clave-Segura-2026!"
+        )
+        tienda.administrador = admin
+        tienda.save(update_fields=["administrador"])
+        self.client.force_login(admin)
+        resena = "Vendemos computadoras, laptops y accesorios tecnológicos."
+        respuesta = self.client.post(
+            reverse("multitienda:mi_tienda_config", args=[tienda.slug]),
+            {
+                "nombre": "Compuventas",
+                "descripcion": "Equipos de cómputo",
+                "resena": resena,
+                "color_primario": "#1570ef",
+                "whatsapp": "",
+            },
+        )
+        self.assertRedirects(
+            respuesta, reverse("multitienda:mi_tienda", args=[tienda.slug])
+        )
+        tienda.refresh_from_db()
+        self.assertEqual(tienda.resena, resena)
+        pagina = self.client.get(f"/{tienda.slug}/productos/")
+        self.assertContains(pagina, resena)
+
+    def test_la_resena_de_la_tienda_se_muestra_saneada_en_el_banner(self):
+        tienda = self._crear_tienda(slug="compuventas")
+        tienda.resena = "<p><strong>Computadoras</strong> y accesorios</p><script>alert('x')</script>"
+        tienda.save(update_fields=["resena"])
+        pagina = self.client.get(f"/{tienda.slug}/productos/")
+        self.assertContains(pagina, "<strong>Computadoras</strong>")
+        self.assertNotContains(pagina, "<script>alert")
+
+    def test_la_configuracion_de_la_tienda_usa_el_editor_rico(self):
+        tienda = self._crear_tienda(slug="compuventas")
+        admin = get_user_model().objects.create_user(
+            "admin_compuventas", password="Clave-Segura-2026!"
+        )
+        tienda.administrador = admin
+        tienda.save(update_fields=["administrador"])
+        self.client.force_login(admin)
+        pagina = self.client.get(
+            reverse("multitienda:mi_tienda_config", args=[tienda.slug])
+        )
+        self.assertContains(pagina, "data-editor-rico")
+        self.assertContains(pagina, 'name="resena"')
+        self.assertContains(pagina, "editor_rico.js")
+
     def test_el_dueno_crea_una_tienda_con_su_administrador(self):
         respuesta = self.client.post(
             reverse("multitienda:tienda_nueva"),

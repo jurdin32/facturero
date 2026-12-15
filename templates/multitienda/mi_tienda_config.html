@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% load personalize_options %}
 {% block titulo %}Datos de la tienda{% endblock %}
 {% block contenido %}
@@ -8,7 +9,7 @@
     <h1 class="titulo">Datos de {{ tienda.nombre }}</h1>
     {% puede_leer "manual" as ver_manual %}
     <p class="subtitulo">
-      Cambie el nombre, la descripción, el color y el WhatsApp de su vitrina pública.
+      Cambie el nombre, la reseña de qué vende, el color y el WhatsApp de su vitrina pública.
       {% if ver_manual %} · <a class="enlace" href="{% url 'reportes:manual' %}#datos_tienda">¿Cómo personalizar mi tienda?</a>{% endif %}
     </p>
   </div>
@@ -19,7 +20,28 @@
 {% if puede_escribir_configuracion %}
 <form method="post" class="bloque">
   {% csrf_token %}
-  {% include "multitienda/_formulario.html" %}
+  {% if formulario.non_field_errors %}
+    <div class="aviso aviso-error">{{ formulario.non_field_errors }}</div>
+  {% endif %}
+  <div class="formulario-rejilla">
+    {% for campo in formulario %}
+      {% if campo.name != "resena" %}
+        {% include "multitienda/_campo.html" with campo=campo %}
+      {% endif %}
+    {% endfor %}
+    <div class="campo-caja campo-caja-ancho{% if formulario.resena.errors %} campo-error{% endif %}">
+      <label class="etiqueta" for="id_resena">{{ formulario.resena.label }}</label>
+      <div class="editor-rico editor-rico-rte editor-rico-resumen" data-editor-rico
+           data-editor-toolbar="resumen" data-editor-alto="230px"
+           data-editor-placeholder="Cuente qué vende su tienda: productos, marcas, especialidades…">
+        <div class="editor-rico-host" data-editor-host></div>
+        <input type="hidden" name="resena" id="id_resena"
+               value="{{ formulario.resena.value|default_if_none:'' }}" data-campo>
+      </div>
+      {% if formulario.resena.help_text %}<p class="ayuda">{{ formulario.resena.help_text }}</p>{% endif %}
+      {% for error in formulario.resena.errors %}<p class="error-campo">{{ error }}</p>{% endfor %}
+    </div>
+  </div>
   <p class="ayuda">Dirección pública: <strong>{{ tienda.url_publica }}</strong> · RUC <strong class="cifra">{{ tienda.ruc|default:"—" }}</strong></p>
   <div class="acciones-fila acciones-separadas">
     <button type="submit" class="button primary"><span class="mif-checkmark"></span> Guardar configuración</button>
@@ -31,4 +53,12 @@
   <p class="ayuda">Dirección pública: <strong>{{ tienda.url_publica }}</strong> · RUC <strong class="cifra">{{ tienda.ruc|default:"—" }}</strong></p>
 </div>
 {% endif %}
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'richtexteditor/rte.min.js' %}?v={{ sello_estatico }}"></script>
+  <script>RTE_DefaultConfig.url_base = "{% static 'richtexteditor' %}";</script>
+  <script src="{% static 'richtexteditor/plugins/all_plugins.min.js' %}?v={{ sello_estatico }}"></script>
+  <script src="{% static 'richtexteditor/lang/rte-lang-es.js' %}?v={{ sello_estatico }}"></script>
+  <script src="{% static 'js/editor_rico.js' %}?v={{ sello_estatico }}"></script>
 {% endblock %}

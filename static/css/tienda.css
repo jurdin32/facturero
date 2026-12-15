@@ -191,14 +191,14 @@ h1, h2, h3 { line-height: 1.22; margin: 0 0 .5rem; letter-spacing: -.01em; }
 
 .navegacion::-webkit-scrollbar { display: none; }
 
-.navegacion a {
+.navegacion > a {
   color: var(--marca-texto);
   font-size: .88rem;
   white-space: nowrap;
   opacity: .9;
 }
 
-.navegacion a:hover { color: var(--marca-texto); opacity: 1; }
+.navegacion > a:hover { color: var(--marca-texto); opacity: 1; }
 
 /* -------------------------------------------------------------------- avisos */
 
@@ -3388,8 +3388,8 @@ body { background: var(--fondo); color: var(--tinta); }
   padding: .55rem 0 .75rem;
   border-top: 1px solid #f0f2f5;
 }
-.navegacion a { color: var(--tinta-2); font-size: .84rem; font-weight: 600; opacity: 1; }
-.navegacion a:hover { color: var(--marca-osc); }
+.navegacion > a { color: var(--tinta-2); font-size: .84rem; font-weight: 600; opacity: 1; }
+.navegacion > a:hover { color: var(--marca-osc); }
 
 /* Botones y controles consistentes */
 
@@ -3766,7 +3766,7 @@ body { background: var(--fondo); color: var(--tinta); }
   border-top: 0;
   overflow-x: auto;
 }
-.navegacion a {
+.navegacion > a {
   padding: .38rem .78rem;
   border-radius: 999px;
   background: #f4f6fa;
@@ -3775,9 +3775,9 @@ body { background: var(--fondo); color: var(--tinta); }
   font-weight: 600;
   white-space: nowrap;
 }
-.navegacion a:first-child { background: var(--marca); color: var(--marca-texto); }
-.navegacion a:hover { background: var(--marca-tinte); color: var(--marca-osc); }
-.navegacion a:first-child:hover { background: var(--marca-osc); color: var(--marca-texto); }
+.navegacion > a:first-child { background: var(--marca); color: var(--marca-texto); }
+.navegacion > a:hover { background: var(--marca-tinte); color: var(--marca-osc); }
+.navegacion > a:first-child:hover { background: var(--marca-osc); color: var(--marca-texto); }
 
 .portada-hero {
   padding: 1.3rem 0 .4rem;
@@ -4360,7 +4360,7 @@ body { background: var(--fondo); color: var(--tinta); }
   border-top: 0;
   overflow-x: auto;
 }
-.barra-navegacion .navegacion a {
+.barra-navegacion .navegacion > a {
   padding: .72rem .95rem;
   border-radius: 0;
   background: transparent;
@@ -4368,14 +4368,14 @@ body { background: var(--fondo); color: var(--tinta); }
   font-size: .81rem;
   font-weight: 600;
 }
-.barra-navegacion .navegacion a:hover { background: rgba(255, 255, 255, .1); color: #fff; }
-.barra-navegacion .navegacion a:first-child {
+.barra-navegacion .navegacion > a:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+.barra-navegacion .navegacion > a:first-child {
   margin: 0 .35rem 0 0;
   padding: .72rem 1.15rem;
   background: var(--marca);
   color: var(--marca-texto);
 }
-.barra-navegacion .navegacion a:first-child:hover { background: var(--marca-osc); color: var(--marca-texto); }
+.barra-navegacion .navegacion > a:first-child:hover { background: var(--marca-osc); color: var(--marca-texto); }
 
 /* Banner principal claro, a todo lo ancho */
 
@@ -5680,7 +5680,7 @@ body { background: var(--fondo); color: var(--tinta); }
 
 .barra-navegacion .navegacion { align-items: stretch; }
 
-.barra-navegacion .navegacion a.navegacion-promo {
+.barra-navegacion .navegacion > a.navegacion-promo {
   display: inline-flex;
   align-items: center;
   gap: .65rem;
@@ -5695,7 +5695,7 @@ body { background: var(--fondo); color: var(--tinta); }
   white-space: nowrap;
   clip-path: polygon(16px 0, 100% 0, 100% 100%, 0 100%);
 }
-.barra-navegacion .navegacion a.navegacion-promo:hover {
+.barra-navegacion .navegacion > a.navegacion-promo:hover {
   background: linear-gradient(110deg, var(--marca-osc), var(--marca-osc));
   color: var(--marca-texto);
 }
@@ -5713,7 +5713,7 @@ body { background: var(--fondo); color: var(--tinta); }
 }
 
 @media (max-width: 760px) {
-  .barra-navegacion .navegacion a.navegacion-promo {
+  .barra-navegacion .navegacion > a.navegacion-promo {
     margin-left: 0;
     padding: .65rem .85rem .65rem 1.35rem;
     font-size: .75rem;
@@ -6411,8 +6411,8 @@ body { background: var(--fondo); color: var(--tinta); }
   .barra-navegacion { display: none; }
 }
 
-.barra-navegacion .navegacion a { display: inline-flex; align-items: center; gap: .35rem; }
-.barra-navegacion .navegacion a .icono-categoria { width: 15px; height: 15px; }
+.barra-navegacion .navegacion > a { display: inline-flex; align-items: center; gap: .35rem; }
+.barra-navegacion .navegacion > a .icono-categoria { width: 15px; height: 15px; }
 
 @media (max-width: 640px) {
   .categorias-tarjetas {
@@ -6560,4 +6560,43 @@ body { background: var(--fondo); color: var(--tinta); }
   .menu-categorias { width: 100%; }
   .menu-categorias-boton { width: 100%; justify-content: flex-start; padding: .72rem 1rem; }
   .menu-categorias-panel { width: min(21rem, calc(100vw - 1rem)); max-height: min(65vh, 420px); }
+}
+
+.vendor-cabecera .vendor-resena { overflow-wrap: anywhere; }
+.vendor-cabecera .vendor-resena p { margin: 0 0 .45rem; }
+.vendor-cabecera .vendor-resena p:last-child { margin-bottom: 0; }
+.vendor-cabecera .vendor-resena strong,
+.vendor-cabecera .vendor-resena b { color: #fff; }
+.vendor-cabecera .vendor-resena h2,
+.vendor-cabecera .vendor-resena h3,
+.vendor-cabecera .vendor-resena h4 {
+  margin: .2rem 0 .35rem;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.vendor-cabecera .vendor-resena ul,
+.vendor-cabecera .vendor-resena ol { margin: .25rem 0 .5rem 1.2rem; padding: 0; }
+.vendor-cabecera .vendor-resena li { margin: .12rem 0; }
+.vendor-cabecera .vendor-resena a { color: #fff; text-decoration: underline; }
+.vendor-cabecera .vendor-resena blockquote {
+  margin: .4rem 0;
+  padding-left: .7rem;
+  border-left: 2px solid rgba(255, 255, 255, .4);
+  color: rgba(255, 255, 255, .85);
+}
+.vendor-cabecera .vendor-resena code {
+  padding: .08rem .28rem;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, .22);
+  color: #fff;
+  font-size: .82em;
+}
+.vendor-cabecera .vendor-resena table { width: auto; max-width: 100%; border-collapse: collapse; }
+.vendor-cabecera .vendor-resena th,
+.vendor-cabecera .vendor-resena td {
+  padding: .2rem .45rem;
+  border: 1px solid rgba(255, 255, 255, .25);
+  color: #fff;
 }

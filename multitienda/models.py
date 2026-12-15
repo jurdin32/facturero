@@ -118,6 +118,14 @@ class Tienda(models.Model):
         help_text="Lo que va después del dominio: dominio.com/mi-tienda.",
     )
     descripcion = models.CharField("descripción", max_length=300, blank=True)
+    resena = models.TextField(
+        "reseña de la tienda",
+        blank=True,
+        help_text=(
+            "Cuente qué vende la tienda, qué productos o marcas ofrece. "
+            "Se muestra en el banner público de la tienda."
+        ),
+    )
     administrador = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         verbose_name="usuario administrador",
@@ -200,6 +208,13 @@ class Tienda(models.Model):
     @property
     def paleta(self) -> dict[str, str]:
         return paleta_marca(self.color_primario)
+
+    @property
+    def resena_html(self):
+        """La reseña de la tienda como texto enriquecido ya saneado."""
+        from tienda.texto import a_html
+
+        return a_html(self.resena or "")
 
     @property
     def whatsapp_digitos(self) -> str:

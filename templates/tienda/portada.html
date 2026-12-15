@@ -143,7 +143,7 @@
             <span class="tienda-directorio-cuerpo">
               <strong>{{ tienda.nombre }}</strong>
               <span>{{ tienda.total_publicados }} producto{{ tienda.total_publicados|pluralize }}</span>
-              {% if tienda.descripcion %}<p>{{ tienda.descripcion }}</p>{% endif %}
+              {% if tienda.resena %}<p>{{ tienda.resena_html|striptags|truncatechars:140 }}</p>{% elif tienda.descripcion %}<p>{{ tienda.descripcion }}</p>{% endif %}
             </span>
             <span class="tienda-directorio-flecha" aria-hidden="true">→</span>
           </a>
