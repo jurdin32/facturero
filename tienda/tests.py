@@ -7,6 +7,7 @@ solo cuando toca, y que lo no publicado no salga en las consultas del catálogo.
 
 from __future__ import annotations
 
+import json
 import shutil
 import tempfile
 from datetime import timedelta
@@ -24,10 +25,14 @@ from inventario.models import Existencia
 
 from .carrito import Carrito
 from .models import (
+    CambioEnvio,
     Categoria,
+    DireccionEntrega,
+    EnvioPedido,
     ImagenProducto,
     LineaPedido,
     Pedido,
+    PerfilComprador,
     Pregunta,
     ProductoTienda,
     Resena,
@@ -981,12 +986,14 @@ class PruebasDeLaTiendaPublica(TestCase):
                 "email": "ana@example.com",
                 "telefono": "0999999999",
                 "direccion": "Av. Siempre Viva 123",
+                "ciudad": "Quito",
                 "nota": "Entregar por la tarde",
             },
         )
 
         pedido = Pedido.objects.get()
         self.assertRedirects(respuesta, f"/gracias/{pedido.referencia}/")
+        self.assertEqual(pedido.ciudad, "Quito")
         self.assertEqual(pedido.lineas.count(), 1)
         self.assertEqual(pedido.subtotal, Decimal("20.00"))
         self.assertEqual(pedido.iva, Decimal("3.00"))
@@ -1027,6 +1034,62 @@ class PruebasDeLaTiendaPublica(TestCase):
         respuesta = self.client.get(f"/gracias/{pedido.referencia}/")
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, pedido.numero)
+
+    def test_el_acuse_muestra_el_estado_y_quien_lleva_el_pedido(self):
+        self.client.post(
+            "/carrito/agregar/", {"producto": self.producto.pk, "cantidad": "1"}
+        )
+        self.client.post(
+            "/confirmar/",
+            {"nombre": "Ana", "direccion": "Av. Amazonas 123", "ciudad": "Quito"},
+        )
+        pedido = Pedido.objects.get()
+
+        respuesta = self.client.get(f"/gracias/{pedido.referencia}/")
+
+        self.assertContains(respuesta, "Estado del envío")
+        self.assertContains(respuesta, "Entrega por el vendedor")
+
+    def test_el_pedido_y_la_guia_llevan_la_ciudad(self):
+        self.client.post(
+            "/carrito/agregar/", {"producto": self.producto.pk, "cantidad": "1"}
+        )
+        self.client.post(
+            "/confirmar/",
+            {
+                "nombre": "Ana Pérez",
+                "direccion": "Av. Amazonas 123",
+                "ciudad": "Quito",
+            },
+        )
+        pedido = Pedido.objects.latest("pk")
+        envio = pedido.envio
+        self.assertEqual(pedido.direccion_completa, "Av. Amazonas 123, Quito")
+        self.assertEqual(envio.direccion_entrega, "Av. Amazonas 123, Quito")
+        self.assertEqual(
+            envio.guia.destinatarios.first().direccion,
+            "Av. Amazonas 123, Quito",
+        )
+
+    def test_el_acuse_dice_cuando_la_entrega_es_por_mensajeria(self):
+        pedido = Pedido.objects.create(nombre="Ana", email="ana@example.com")
+        EnvioPedido.objects.create(
+            pedido=pedido,
+            tipo_guia=EnvioPedido.TipoGuia.TERCEROS.value,
+            estado=EnvioPedido.Estado.EN_TRANSITO.value,
+            empresa_transporte="Servientrega",
+            codigo_seguimiento="9037936325",
+            url_seguimiento="https://www.servientrega.com.ec/Tracking/?guia=9037936325&tipo=GUIA",
+            estado_transportadora="En reparto",
+        )
+
+        respuesta = self.client.get(f"/gracias/{pedido.referencia}/")
+
+        self.assertContains(respuesta, "Estado del envío")
+        self.assertContains(respuesta, "En tránsito")
+        self.assertContains(respuesta, "Servicio de mensajería · Servientrega")
+        self.assertContains(respuesta, "En reparto")
+        self.assertContains(respuesta, "Seguir envío")
 
 
 class PruebasDelCssDeLaFicha(TestCase):
@@ -1097,6 +1160,569 @@ class PruebasDeLosPedidos(TestCase):
         self.assertEqual(detalle.status_code, 200)
         self.assertContains(lista, self.pedido.numero)
 
+    def test_la_guia_toma_el_numero_y_la_fecha_de_la_factura_del_pedido(self):
+        from django.contrib.contenttypes.models import ContentType
+        from factec.django.models import ComprobanteEmitido, EstadoComprobante
+
+        factura = Factura.objects.create(
+            receptor=self.pedido.cliente, fecha_emision="2026-10-09"
+        )
+        comprobante = ComprobanteEmitido.objects.create(
+            content_type=ContentType.objects.get_for_model(Factura),
+            object_id=factura.pk,
+            tipo_comprobante="01",
+            ambiente=1,
+            estab="001",
+            pto_emi="001",
+            secuencial="1",
+            fecha_emision="2026-10-09",
+            estado=EstadoComprobante.AUTORIZADO,
+            razon_social_receptor=self.pedido.cliente.razon_social,
+            identificacion_receptor=self.pedido.cliente.identificacion,
+        )
+        factura.comprobante = comprobante
+        factura.save(update_fields=["comprobante"])
+        self.pedido.factura = factura
+        self.pedido.save(update_fields=["factura"])
+        respuesta = self.client.get(
+            f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/"
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        envio = EnvioPedido.objects.get(pedido=self.pedido)
+        destinatario = envio.guia.destinatarios.first()
+        factura.refresh_from_db()
+        self.assertEqual(destinatario.cod_doc_sustento, "01")
+        self.assertEqual(destinatario.num_doc_sustento, "001-001-000000001")
+        self.assertEqual(destinatario.fecha_emision_doc_sustento, factura.fecha_emision)
+
+    def test_el_pedido_confirmado_genera_su_guia_de_remision(self):
+        self.client.post(
+            "/carrito/agregar/", {"producto": self.producto.pk, "cantidad": "1"}
+        )
+        self.client.post(
+            "/confirmar/",
+            {"nombre": "Ana Pérez", "identificacion": "1710034065", "email": "ana@example.com"},
+        )
+        pedido = Pedido.objects.order_by("-pk").first()
+        envio = pedido.envio
+        self.assertEqual(envio.estado, EnvioPedido.Estado.PENDIENTE.value)
+        self.assertIsNotNone(envio.guia)
+        guia = envio.guia
+        self.assertIsNone(guia.comprobante_id)
+        self.assertEqual(guia.destinatarios.count(), 1)
+        destinatario = guia.destinatarios.first()
+        self.assertEqual(destinatario.razon_social, "Ana Pérez")
+        self.assertEqual(destinatario.identificacion, "1710034065")
+        self.assertEqual(destinatario.detalles.count(), 1)
+        self.assertEqual(envio.cambios.count(), 1)
+
+    def test_el_vendedor_prepara_los_datos_de_envio_de_la_guia(self):
+        respuesta = self.client.post(
+            f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/",
+            {
+                "accion": "guardar_envio",
+                "direccion_partida": "Bodega Quito",
+                "direccion_entrega": "Av. Amazonas 123",
+                "ruta": "Quito - Ambato",
+                "motivo_traslado": "01",
+                "conductor": "",
+                "vehiculo": "",
+                "fecha_ini_transporte": "2026-12-15",
+                "fecha_fin_transporte": "2026-12-16",
+                "observaciones": "Entregar en la tarde",
+            },
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        envio = EnvioPedido.objects.get(pedido=self.pedido)
+        self.assertEqual(envio.direccion_partida, "Bodega Quito")
+        self.assertEqual(envio.direccion_entrega, "Av. Amazonas 123")
+        guia = envio.guia
+        self.assertEqual(guia.dir_partida, "Bodega Quito")
+        destinatario = guia.destinatarios.first()
+        self.assertEqual(destinatario.direccion, "Av. Amazonas 123")
+        self.assertEqual(destinatario.ruta, "Quito - Ambato")
+        self.assertEqual(guia.observaciones, "Entregar en la tarde")
+
+    def test_se_registran_los_estados_de_entrega_del_envio(self):
+        url = f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/"
+        self.client.get(url)
+        self.client.post(
+            url,
+            {"accion": "cambiar_estado", "estado": "en_transito", "nota": "Salió de bodega"},
+        )
+        envio = EnvioPedido.objects.get(pedido=self.pedido)
+        self.assertEqual(envio.estado, EnvioPedido.Estado.EN_TRANSITO.value)
+        self.assertEqual(
+            CambioEnvio.objects.filter(envio=envio).order_by("-pk").first().nota,
+            "Salió de bodega",
+        )
+        self.client.post(
+            url,
+            {"accion": "cambiar_estado", "estado": "entregado", "nota": "Recibido"},
+        )
+        envio.refresh_from_db()
+        self.assertEqual(envio.estado, EnvioPedido.Estado.ENTREGADO.value)
+        self.assertEqual(envio.cambios.count(), 3)
+
+    def test_el_vendedor_emite_la_guia_con_los_datos_de_envio(self):
+        from unittest.mock import patch
+
+        from factec.django.documentos import Conductor, Vehiculo
+
+        conductor = Conductor.objects.create(
+            razon_social="Transportes Andinos", identificacion="1790012345001"
+        )
+        vehiculo = Vehiculo.objects.create(placa="PBX-1234", descripcion="Camión")
+        url = f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/"
+        self.client.get(url)
+        class RegistroFalso:
+            autorizado = True
+            secuencial = "000000001"
+            numero_autorizacion = "1234567890"
+
+        with patch(
+            "factec.django.facturacion.emitir", return_value=RegistroFalso()
+        ) as emitir:
+            respuesta = self.client.post(
+                url,
+                {
+                    "accion": "emitir_guia",
+                    "direccion_partida": "Bodega Quito",
+                    "direccion_entrega": "Av. Amazonas 123",
+                    "ruta": "Quito - Ambato",
+                    "motivo_traslado": "01",
+                    "conductor": conductor.pk,
+                    "vehiculo": vehiculo.pk,
+                    "fecha_ini_transporte": "2026-12-15",
+                    "fecha_fin_transporte": "2026-12-16",
+                    "observaciones": "",
+                },
+                follow=True,
+            )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Guía de remisión 000000001 autorizada")
+        emitir.assert_called_once()
+        envio = EnvioPedido.objects.get(pedido=self.pedido)
+        self.assertEqual(envio.guia.conductor_id, conductor.pk)
+        self.assertEqual(envio.guia.vehiculo_id, vehiculo.pk)
+        self.assertEqual(envio.guia.placa, "PBX-1234")
+
+    def test_el_vendedor_agrega_enlace_de_tracking_externo(self):
+        url = f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/"
+        respuesta = self.client.post(
+            url,
+            {
+                "accion": "guardar_envio",
+                "direccion_partida": "Bodega Quito",
+                "direccion_entrega": "Av. Amazonas 123",
+                "ruta": "",
+                "motivo_traslado": "01",
+                "conductor": "",
+                "vehiculo": "",
+                "fecha_ini_transporte": "2026-12-15",
+                "fecha_fin_transporte": "2026-12-16",
+                "empresa_transporte": "Servientrega",
+                "codigo_seguimiento": "ST-9988",
+                "url_seguimiento": "servientrega.com/tracking/ST-9988",
+                "observaciones": "",
+            },
+            follow=True,
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        envio = EnvioPedido.objects.get(pedido=self.pedido)
+        self.assertEqual(envio.empresa_transporte, "Servientrega")
+        self.assertEqual(envio.codigo_seguimiento, "ST-9988")
+        self.assertEqual(
+            envio.url_seguimiento, "https://servientrega.com/tracking/ST-9988"
+        )
+        self.assertContains(respuesta, "Servientrega")
+        self.assertContains(respuesta, "ST-9988")
+        self.assertContains(respuesta, 'href="https://servientrega.com/tracking/ST-9988"')
+        self.assertContains(respuesta, "Ver tracking")
+
+    def test_un_enlace_de_tracking_invalido_no_se_guarda(self):
+        url = f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/"
+        respuesta = self.client.post(
+            url,
+            {
+                "accion": "guardar_envio",
+                "direccion_partida": "Bodega Quito",
+                "direccion_entrega": "Av. Amazonas 123",
+                "ruta": "",
+                "motivo_traslado": "01",
+                "conductor": "",
+                "vehiculo": "",
+                "fecha_ini_transporte": "2026-12-15",
+                "fecha_fin_transporte": "2026-12-16",
+                "empresa_transporte": "Servientrega",
+                "codigo_seguimiento": "",
+                "url_seguimiento": "no es un enlace",
+                "observaciones": "",
+            },
+            follow=True,
+        )
+        self.assertContains(respuesta, "Escriba un enlace completo")
+        envio = EnvioPedido.objects.get(pedido=self.pedido)
+        self.assertEqual(envio.url_seguimiento, "")
+
+    def test_un_conductor_con_cedula_no_pasa_a_la_guia(self):
+        from comprobantes.forms import FormularioGuiaRemision
+        from factec.django.documentos import Conductor, GuiaRemision, Vehiculo
+
+        conductor = Conductor.objects.create(
+            razon_social="URDIN GONZALEZ JOHNNY EDGAR",
+            identificacion="0703886697",
+            tipo_identificacion="05",
+        )
+        vehiculo = Vehiculo.objects.create(placa="JU778B", descripcion="Camión")
+        datos = {
+            "fecha_emision": "2026-12-15",
+            "dir_partida": "Bodega Quito",
+            "fecha_ini_transporte": "2026-12-15",
+            "fecha_fin_transporte": "2026-12-16",
+            "conductor": conductor.pk,
+            "vehiculo": vehiculo.pk,
+        }
+
+        formulario = FormularioGuiaRemision(datos, instance=GuiaRemision())
+
+        self.assertFalse(formulario.is_valid())
+        self.assertIn("RUC de 13 dígitos", formulario.errors["conductor"][0])
+
+        conductor.identificacion = "0703886697001"
+        conductor.tipo_identificacion = "04"
+        conductor.save(update_fields=["identificacion", "tipo_identificacion"])
+        formulario = FormularioGuiaRemision(datos, instance=GuiaRemision())
+        self.assertTrue(formulario.is_valid(), formulario.errors)
+        guia = formulario.save()
+        self.assertEqual(guia.ruc_transportista, "0703886697001")
+        self.assertEqual(guia.placa, "JU778B")
+
+    def _datos_de_envio(self, **extra):
+        datos = {
+            "accion": "guardar_envio",
+            "direccion_partida": "Bodega Quito",
+            "direccion_entrega": "Av. Amazonas 123",
+            "ruta": "Quito - Ambato",
+            "motivo_traslado": "01",
+            "conductor": "",
+            "vehiculo": "",
+            "fecha_ini_transporte": "2026-12-15",
+            "fecha_fin_transporte": "2026-12-16",
+            "observaciones": "",
+        }
+        datos.update(extra)
+        return datos
+
+    def test_el_desplegable_trae_las_empresas_de_mensajeria(self):
+        from .forms import FormularioEnvioPedido
+        from .mensajerias import EMPRESAS_MENSAJERIA
+
+        envio = EnvioPedido.objects.create(pedido=self.pedido)
+        formulario = FormularioEnvioPedido(instance=envio)
+        valores = [valor for valor, _ in formulario.fields["empresa_transporte"].choices]
+
+        self.assertIn("Servientrega", valores)
+        self.assertIn("Laar Courier", valores)
+        self.assertIn("Tramaco Express", valores)
+        self.assertIn("Servicios Postales del Ecuador (SPE)", valores)
+        self.assertIn(FormularioEnvioPedido.OTRA_EMPRESA, valores)
+        self.assertEqual(len([v for v in valores if v]), len(EMPRESAS_MENSAJERIA) + 1)
+
+    def test_la_empresa_y_el_numero_de_guia_arman_el_enlace(self):
+        from .forms import FormularioEnvioPedido
+
+        envio = EnvioPedido.objects.create(pedido=self.pedido)
+        formulario = FormularioEnvioPedido(
+            self._datos_de_envio(
+                empresa_transporte="Servientrega",
+                codigo_seguimiento="9037936325",
+            ),
+            instance=envio,
+        )
+
+        self.assertTrue(formulario.is_valid(), formulario.errors)
+        envio = formulario.save()
+        self.assertEqual(
+            envio.url_seguimiento,
+            "https://www.servientrega.com.ec/Tracking/?guia=9037936325&tipo=GUIA",
+        )
+
+    def test_un_enlace_de_servientrega_pegao_reconoce_guia_y_empresa(self):
+        from .forms import FormularioEnvioPedido
+
+        envio = EnvioPedido.objects.create(pedido=self.pedido)
+        formulario = FormularioEnvioPedido(
+            self._datos_de_envio(
+                url_seguimiento=(
+                    "https://www.servientrega.com.ec/Tracking/"
+                    "?guia=9037936325&tipo=GUIA"
+                )
+            ),
+            instance=envio,
+        )
+
+        self.assertTrue(formulario.is_valid(), formulario.errors)
+        envio = formulario.save()
+        self.assertEqual(envio.empresa_transporte, "Servientrega")
+        self.assertEqual(envio.codigo_seguimiento, "9037936325")
+
+    def test_la_empresa_se_puede_cambiar_por_otra_escrita_a_mano(self):
+        from .forms import FormularioEnvioPedido
+
+        envio = EnvioPedido.objects.create(pedido=self.pedido)
+        formulario = FormularioEnvioPedido(
+            self._datos_de_envio(
+                empresa_transporte=FormularioEnvioPedido.OTRA_EMPRESA,
+                otra_empresa="Transportes del Pacífico",
+                codigo_seguimiento="TP-77",
+                url_seguimiento="https://transportesdelpacifico.ec/rastreo/TP-77",
+            ),
+            instance=envio,
+        )
+
+        self.assertTrue(formulario.is_valid(), formulario.errors)
+        envio = formulario.save()
+        self.assertEqual(envio.empresa_transporte, "Transportes del Pacífico")
+        self.assertEqual(envio.codigo_seguimiento, "TP-77")
+
+    def test_consulta_el_estado_en_servientrega_y_lo_actualiza(self):
+        from unittest.mock import patch
+
+        from .envios import consultar_estado_transportadora
+        from .mensajerias import ResultadoConsulta
+
+        envio = EnvioPedido.objects.create(
+            pedido=self.pedido,
+            tipo_guia=EnvioPedido.TipoGuia.TERCEROS.value,
+            estado=EnvioPedido.Estado.EN_TRANSITO.value,
+            empresa_transporte="Servientrega",
+            codigo_seguimiento="9037936325",
+        )
+        resultado = ResultadoConsulta(
+            encontrado=True,
+            estado_texto="ENTREGADO",
+            detalle="2026-12-01 14:01 · Reportado Entregado en App",
+            estado_interno="entregado",
+        )
+        with patch(
+            "tienda.mensajerias.consultar_transportadora", return_value=resultado
+        ) as consultar:
+            envio, devuelto = consultar_estado_transportadora(envio)
+
+        consultar.assert_called_once_with("Servientrega", "9037936325")
+        envio.refresh_from_db()
+        self.assertEqual(devuelto, resultado)
+        self.assertEqual(envio.estado, EnvioPedido.Estado.ENTREGADO.value)
+        self.assertEqual(envio.estado_transportadora, "ENTREGADO")
+        self.assertIn("Reportado Entregado", envio.detalle_transportadora)
+        self.assertIsNotNone(envio.ultima_consulta_transportadora)
+        ultimo = envio.cambios.order_by("-pk").first()
+        self.assertEqual(ultimo.nota, "Transportadora Servientrega: ENTREGADO · 2026-12-01 14:01 · Reportado Entregado en App")
+
+    def test_la_consulta_no_devuelve_el_estado_a_uno_anterior(self):
+        from unittest.mock import patch
+
+        from .envios import consultar_estado_transportadora
+        from .mensajerias import ResultadoConsulta
+
+        envio = EnvioPedido.objects.create(
+            pedido=self.pedido,
+            tipo_guia=EnvioPedido.TipoGuia.TERCEROS.value,
+            estado=EnvioPedido.Estado.ENTREGADO.value,
+            empresa_transporte="Laar Courier",
+            codigo_seguimiento="1234567890",
+        )
+        resultado = ResultadoConsulta(
+            encontrado=True,
+            estado_texto="En tránsito",
+            estado_interno="en_transito",
+        )
+        with patch(
+            "tienda.mensajerias.consultar_transportadora", return_value=resultado
+        ):
+            envio, _ = consultar_estado_transportadora(envio)
+
+        envio.refresh_from_db()
+        self.assertEqual(envio.estado, EnvioPedido.Estado.ENTREGADO.value)
+        self.assertEqual(envio.estado_transportadora, "En tránsito")
+
+    def test_el_boton_consultar_estado_actualiza_el_envio(self):
+        from unittest.mock import patch
+
+        from .mensajerias import ResultadoConsulta
+
+        envio = EnvioPedido.objects.create(
+            pedido=self.pedido,
+            tipo_guia=EnvioPedido.TipoGuia.TERCEROS.value,
+            estado=EnvioPedido.Estado.EN_TRANSITO.value,
+            empresa_transporte="Servientrega",
+            codigo_seguimiento="9037936325",
+        )
+        resultado = ResultadoConsulta(
+            encontrado=True,
+            estado_texto="ENTREGADO",
+            detalle="Reportado Entregado en App",
+            estado_interno="entregado",
+        )
+        with patch(
+            "tienda.mensajerias.consultar_transportadora", return_value=resultado
+        ):
+            respuesta = self.client.post(
+                f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/",
+                {"accion": "consultar_estado"},
+                follow=True,
+            )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "ENTREGADO")
+        envio.refresh_from_db()
+        self.assertEqual(envio.estado, EnvioPedido.Estado.ENTREGADO.value)
+
+    def test_una_empresa_sin_consulta_automatica_avisa_al_vendedor(self):
+        from unittest.mock import patch
+
+        from .mensajerias import ConsultaTransportadoraError
+
+        envio = EnvioPedido.objects.create(
+            pedido=self.pedido,
+            tipo_guia=EnvioPedido.TipoGuia.TERCEROS.value,
+            empresa_transporte="DHL Express",
+            codigo_seguimiento="1234567890",
+        )
+        with patch(
+            "tienda.mensajerias.consultar_transportadora",
+            side_effect=ConsultaTransportadoraError(
+                "DHL Express no tiene consulta automática configurada."
+            ),
+        ):
+            respuesta = self.client.post(
+                f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/",
+                {"accion": "consultar_estado"},
+                follow=True,
+            )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "DHL Express no tiene consulta automática")
+
+    def test_el_manual_tambien_guarda_el_estado_de_la_transportadora(self):
+        EnvioPedido.objects.create(pedido=self.pedido)
+        respuesta = self.client.post(
+            f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/",
+            {
+                "accion": "cambiar_estado",
+                "estado": EnvioPedido.Estado.EN_TRANSITO.value,
+                "estado_transportadora": "En reparto",
+                "nota": "Salió a ruta",
+            },
+            follow=True,
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        envio = EnvioPedido.objects.get(pedido=self.pedido)
+        self.assertEqual(envio.estado_transportadora, "En reparto")
+        self.assertContains(respuesta, "En reparto")
+
+    def test_los_adaptadores_leen_el_estado_de_servientrega_y_spe(self):
+        from unittest.mock import patch
+
+        from .mensajerias import consultar_transportadora
+
+        html = """
+        <div class="timeline-header">Estado actual:<span> ENTREGADO </span></div>
+        <div class="timeline-item"><h6>ENTREGADO</h6><p>2026-12-01 14:01</p>
+        <p>Reportado Entregado en App</p></div>
+        """
+        with patch("tienda.mensajerias._bajar", return_value=html) as bajar:
+            resultado = consultar_transportadora("SERVIENTREGA", "9037936325")
+        self.assertEqual(resultado.estado_texto, "ENTREGADO")
+        self.assertEqual(resultado.estado_interno, "entregado")
+        self.assertIn("guia=9037936325", bajar.call_args[0][0])
+
+        spe = json.dumps({
+            "success": True,
+            "data": {
+                "encontrado": True,
+                "eventos": [
+                    {"gestion": "ENTREGADO", "fecha": "2026-12-02", "hora": "10:00",
+                     "descripcion": "Entregado al destinatario"}
+                ],
+            },
+        })
+        with patch("tienda.mensajerias._bajar", return_value=spe):
+            resultado = consultar_transportadora("SPE", "EC123456789EC")
+        self.assertEqual(resultado.estado_interno, "entregado")
+
+    def test_una_empresa_sin_consulta_publica_no_inventa_el_estado(self):
+        from .mensajerias import ConsultaTransportadoraError, consultar_transportadora
+
+        with self.assertRaises(ConsultaTransportadoraError):
+            consultar_transportadora("DHL Express", "1234567890")
+
+    def test_la_ficha_del_pedido_esta_organizada_en_pestanas(self):
+        respuesta = self.client.get(f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/")
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "data-pedido-tabs")
+        for tab in ("panel-pedido", "panel-envio", "panel-seguimiento"):
+            self.assertContains(respuesta, f'data-pedido-tab="{tab}"')
+            self.assertContains(respuesta, f'id="{tab}"')
+
+    def test_la_guia_puede_ser_propia_o_de_terceros(self):
+        EnvioPedido.objects.create(pedido=self.pedido)
+        respuesta = self.client.post(
+            f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/",
+            self._datos_de_envio(
+                tipo_guia=EnvioPedido.TipoGuia.TERCEROS.value,
+                empresa_transporte="Servientrega",
+                codigo_seguimiento="9037936325",
+            ),
+            follow=True,
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Guía de terceros")
+        envio = EnvioPedido.objects.get(pedido=self.pedido)
+        self.assertEqual(envio.tipo_guia, EnvioPedido.TipoGuia.TERCEROS.value)
+        self.assertEqual(
+            envio.url_seguimiento,
+            "https://www.servientrega.com.ec/Tracking/?guia=9037936325&tipo=GUIA",
+        )
+
+    def test_la_guia_propia_guarda_su_tipo(self):
+        EnvioPedido.objects.create(pedido=self.pedido)
+        respuesta = self.client.post(
+            f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/",
+            self._datos_de_envio(tipo_guia=EnvioPedido.TipoGuia.PROPIA.value),
+            follow=True,
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        envio = EnvioPedido.objects.get(pedido=self.pedido)
+        self.assertEqual(envio.tipo_guia, EnvioPedido.TipoGuia.PROPIA.value)
+        self.assertContains(respuesta, "Entrega por el vendedor")
+
+    def test_no_se_emite_la_guia_sin_transportista_ni_vehiculo(self):
+        url = f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/"
+        self.client.get(url)
+        respuesta = self.client.post(
+            url,
+            {
+                "accion": "emitir_guia",
+                "direccion_partida": "Bodega Quito",
+                "direccion_entrega": "Av. Amazonas 123",
+                "ruta": "",
+                "motivo_traslado": "01",
+                "conductor": "",
+                "vehiculo": "",
+                "fecha_ini_transporte": "2026-12-15",
+                "fecha_fin_transporte": "2026-12-16",
+                "observaciones": "",
+            },
+            follow=True,
+        )
+        self.assertContains(respuesta, "Complete los datos de envío")
+
     def test_facturar_arma_la_factura_con_sus_lineas(self):
         respuesta = self.client.post(f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/facturar/")
 
@@ -1109,6 +1735,30 @@ class PruebasDeLosPedidos(TestCase):
         self.assertEqual(factura.receptor, self.pedido.cliente)
         self.assertEqual(factura.detalles.first().precio_unitario, Decimal("10.00"))
         self.assertIn(self.pedido.numero, factura.observaciones)
+
+    def test_la_factura_del_pedido_se_abre_en_la_tienda_del_pedido(self):
+        from caja import servicios as caja_servicios
+        from facturacion.models import RegistroComprobante
+        from multitienda.models import Tienda
+
+        usuario = User.objects.get(username="quien-lleva-la-tienda")
+        tienda = Tienda.objects.create(
+            nombre="Tienda del pedido", slug="tienda-pedido", administrador=usuario
+        )
+        self.pedido.tienda = tienda
+        self.pedido.save(update_fields=["tienda"])
+        respuesta = self.client.post(
+            f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/facturar/"
+        )
+        factura = Pedido.objects.get(pk=self.pedido.pk).factura
+        self.assertEqual(
+            respuesta["Location"], f"/panel_usuario/facturar/{factura.pk}/"
+        )
+        registro = RegistroComprobante.objects.get(tipo="01", objeto_id=factura.pk)
+        self.assertEqual(registro.tienda_id, tienda.pk)
+        caja_servicios.abrir(usuario)
+        editar = self.client.get(respuesta["Location"])
+        self.assertEqual(editar.status_code, 200)
 
     def test_facturar_dos_veces_no_duplica(self):
         self.client.post(f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/facturar/")
@@ -1168,8 +1818,8 @@ class PruebasDeLasCategorias(TestCase):
             {"nombre": "Ropa de niño", "padre": "", "descripcion": "", "orden": "0",
              "activa": "on", "slug": ""},
         )
-        self.assertRedirects(respuesta, "/panel_usuario/tienda/categorias/")
         categoria = Categoria.objects.get()
+        self.assertRedirects(respuesta, f"/panel_usuario/tienda/categorias/{categoria.pk}/")
         self.assertEqual(categoria.nombre, "Ropa de niño")
         self.assertEqual(categoria.slug, "ropa-de-nino")
         self.assertTrue(categoria.activa)
@@ -1195,8 +1845,9 @@ class PruebasDeLasCategorias(TestCase):
             {"nombre": "Tecnología", "padre": "", "descripcion": "",
              "icono": "tecnologia", "orden": "0", "activa": "on", "slug": ""},
         )
-        self.assertRedirects(respuesta, "/panel_usuario/tienda/categorias/")
-        self.assertEqual(Categoria.objects.get().icono, "tecnologia")
+        categoria = Categoria.objects.get()
+        self.assertRedirects(respuesta, f"/panel_usuario/tienda/categorias/{categoria.pk}/")
+        self.assertEqual(categoria.icono, "tecnologia")
         listado = self.client.get("/panel_usuario/tienda/categorias/")
         self.assertContains(listado, 'data-icono="tecnologia"')
 
@@ -1219,8 +1870,10 @@ class PruebasDeLasCategorias(TestCase):
                  "icono": "", "imagen_icono": archivo, "orden": "0",
                  "activa": "on", "slug": ""},
             )
-            self.assertRedirects(respuesta, "/panel_usuario/tienda/categorias/")
             categoria = Categoria.objects.get()
+            self.assertRedirects(
+                respuesta, f"/panel_usuario/tienda/categorias/{categoria.pk}/"
+            )
             self.assertTrue(categoria.imagen_icono)
             listado = self.client.get("/panel_usuario/tienda/categorias/")
             self.assertContains(listado, "icono-categoria-imagen")
@@ -1679,6 +2332,18 @@ class PruebasDelChat(TestCase):
         respuesta = self.client.get("/compuventas/mensajes/")
         self.assertEqual(respuesta.status_code, 302)
         self.assertIn("/compuventas/cuenta/entrar/", respuesta["Location"])
+
+    def test_los_avisos_de_la_tienda_se_muestran_en_un_modal(self):
+        self.client.force_login(self.cliente)
+        respuesta = self.client.post("/compuventas/cuenta/salir/", follow=True)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "data-mensajes-sistema")
+        self.assertContains(respuesta, 'data-aviso="info"')
+        self.assertContains(respuesta, "vendor/sweetalert2/sweetalert2.all.min.js")
+        self.assertContains(respuesta, "js/notificaciones.js")
+        self.assertContains(respuesta, "Su sesión se cerró. ¡Vuelva pronto!")
+        self.assertNotContains(respuesta, 'class="aviso info"')
+        self.assertNotContains(respuesta, "mensajes-sistema-caja")
 
     def test_el_comprador_escribe_y_el_vendedor_le_responde(self):
         from .models import Conversacion, Mensaje
@@ -2764,6 +3429,26 @@ class PruebasDelSeguimientoDelPedido(TestCase):
         )
         self.assertEqual(respuesta.context["pedido"], self.pedido)
 
+    def test_la_consulta_muestra_el_estado_configurado_del_envio(self):
+        EnvioPedido.objects.create(
+            pedido=self.pedido,
+            tipo_guia=EnvioPedido.TipoGuia.TERCEROS.value,
+            estado=EnvioPedido.Estado.EN_TRANSITO.value,
+            empresa_transporte="Servientrega",
+            codigo_seguimiento="ST-123",
+            url_seguimiento="https://servientrega.com/tracking/ST-123",
+        )
+        respuesta = self.client.get(
+            "/seguimiento/",
+            {"numero": self.pedido.numero, "contacto": "ana@example.com"},
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Estado del envío")
+        self.assertContains(respuesta, "En tránsito")
+        self.assertContains(respuesta, "ST-123")
+        self.assertContains(respuesta, "Seguir envío")
+        self.assertContains(respuesta, "https://servientrega.com/tracking/ST-123")
+
     def test_con_otro_contacto_no_aparece(self):
         respuesta = self.client.get(
             "/seguimiento/", {"numero": self.pedido.numero, "contacto": "otro@example.com"}
@@ -2946,6 +3631,270 @@ class PruebasDeLaCuentaDeComprador(TestCase):
         self.assertContains(respuesta, "ana@example.com")
         self.assertNotContains(respuesta, "luis@example.com")
 
+    def test_el_perfil_guarda_sus_datos_y_se_completan_en_el_pedido(self):
+        usuario = User.objects.create_user(
+            "ana-perfil", email="ana@example.com", password="Clave-Segura-2026!"
+        )
+        self.client.force_login(usuario)
+        pagina = self.client.get("/cuenta/")
+        self.assertContains(pagina, 'name="telefono"')
+        self.assertContains(pagina, 'name="identificacion"')
+        respuesta = self.client.post(
+            "/cuenta/",
+            {
+                "accion": "guardar_perfil",
+                "nombre": "Ana Pérez",
+                "email": "ana@example.com",
+                "identificacion": "1710034065",
+                "telefono": "0999999999",
+            },
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertIn("#panel-datos", respuesta["Location"])
+        usuario.refresh_from_db()
+        perfil = PerfilComprador.objects.get(usuario=usuario)
+        self.assertEqual(usuario.first_name, "Ana Pérez")
+        self.assertEqual(usuario.email, "ana@example.com")
+        self.assertEqual(perfil.identificacion, "1710034065")
+        self.assertEqual(perfil.telefono, "0999999999")
+
+        self.client.post(
+            "/carrito/agregar/", {"producto": self.producto.pk, "cantidad": "1"}
+        )
+        confirmar = self.client.get("/confirmar/")
+        formulario = confirmar.context["formulario"]
+        self.assertEqual(formulario["nombre"].value(), "Ana Pérez")
+        self.assertEqual(formulario["email"].value(), "ana@example.com")
+        self.assertEqual(formulario["identificacion"].value(), "1710034065")
+        self.assertEqual(formulario["telefono"].value(), "0999999999")
+
+    def test_guarda_direcciones_y_elige_una_al_confirmar_el_pedido(self):
+        usuario = User.objects.create_user(
+            "ana-direcciones", email="ana@example.com", password="Clave-Segura-2026!"
+        )
+        self.client.force_login(usuario)
+        self.client.post(
+            "/cuenta/",
+            {
+                "accion": "guardar_direccion",
+                "alias": "Casa",
+                "direccion": "Av. Principal 123",
+                "ciudad": "Quito",
+                "predeterminada": "on",
+            },
+        )
+        self.client.post(
+            "/cuenta/",
+            {
+                "accion": "guardar_direccion",
+                "alias": "Trabajo",
+                "direccion": "Oficina 456",
+                "ciudad": "Guayaquil",
+            },
+        )
+        casa = DireccionEntrega.objects.get(usuario=usuario, alias="Casa")
+        trabajo = DireccionEntrega.objects.get(usuario=usuario, alias="Trabajo")
+        self.assertTrue(casa.predeterminada)
+        self.assertFalse(trabajo.predeterminada)
+        self.assertEqual(casa.ciudad, "Quito")
+
+        self.client.post(
+            "/carrito/agregar/", {"producto": self.producto.pk, "cantidad": "1"}
+        )
+        pagina = self.client.get("/confirmar/")
+        formulario = pagina.context["formulario"]
+        self.assertIn("direccion_guardada", formulario.fields)
+        self.assertEqual(formulario["direccion_guardada"].value(), casa.pk)
+
+        respuesta = self.client.post(
+            "/confirmar/",
+            {
+                "identificacion": "1710034065",
+                "nombre": "Ana Pérez",
+                "email": "ana@example.com",
+                "telefono": "0999999999",
+                "direccion": "",
+                "direccion_guardada": trabajo.pk,
+                "nota": "",
+            },
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        pedido = Pedido.objects.latest("pk")
+        self.assertEqual(pedido.direccion, "Oficina 456")
+        self.assertEqual(pedido.ciudad, "Guayaquil")
+
+    def test_la_direccion_guardada_pide_ciudad_y_la_muestra(self):
+        usuario = User.objects.create_user(
+            "ana-ciudad", email="ana@example.com", password="Clave-Segura-2026!"
+        )
+        self.client.force_login(usuario)
+        respuesta = self.client.post(
+            "/cuenta/",
+            {
+                "accion": "guardar_direccion",
+                "alias": "Casa",
+                "direccion": "Av. Principal 123",
+            },
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Escriba la ciudad")
+        self.assertEqual(DireccionEntrega.objects.count(), 0)
+
+        self.client.post(
+            "/cuenta/",
+            {
+                "accion": "guardar_direccion",
+                "alias": "Casa",
+                "direccion": "Av. Principal 123",
+                "ciudad": "Quito",
+                "predeterminada": "on",
+            },
+        )
+        direccion = DireccionEntrega.objects.get(usuario=usuario)
+        self.assertEqual(direccion.ciudad, "Quito")
+        self.assertEqual(direccion.direccion_completa, "Av. Principal 123, Quito")
+
+        pagina = self.client.get("/cuenta/")
+        self.assertContains(pagina, "Av. Principal 123, Quito")
+
+        self.client.post(
+            "/carrito/agregar/", {"producto": self.producto.pk, "cantidad": "1"}
+        )
+        confirmar = self.client.get("/confirmar/")
+        formulario = confirmar.context["formulario"]
+        self.assertIn("Quito", formulario["direccion_guardada"].field.label_from_instance(direccion))
+
+    def test_confirmar_pide_la_ciudad_si_escribe_otra_direccion(self):
+        self.client.post(
+            "/carrito/agregar/", {"producto": self.producto.pk, "cantidad": "1"}
+        )
+        respuesta = self.client.post(
+            "/confirmar/",
+            {"nombre": "Ana", "direccion": "Av. Amazonas 123"},
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIn("ciudad", respuesta.context["formulario"].errors)
+        self.assertEqual(Pedido.objects.count(), 0)
+
+    def test_editar_una_direccion_guardada(self):
+        usuario = User.objects.create_user(
+            "ana-editar", email="ana@example.com", password="Clave-Segura-2026!"
+        )
+        self.client.force_login(usuario)
+        direccion = DireccionEntrega.objects.create(
+            usuario=usuario, alias="Casa", direccion="Av. Principal 123",
+            predeterminada=True,
+        )
+        pagina = self.client.get(f"/cuenta/?editar_direccion={direccion.pk}")
+        self.assertEqual(pagina.status_code, 200)
+        self.assertEqual(pagina.context["panel_inicial"], "panel-datos")
+        self.client.post(
+            "/cuenta/",
+            {
+                "accion": "guardar_direccion",
+                "direccion_id": direccion.pk,
+                "alias": "Casa nueva",
+                "direccion": "Calle 9 y 10",
+                "ciudad": "Cuenca",
+                "predeterminada": "on",
+            },
+        )
+        direccion.refresh_from_db()
+        self.assertEqual(direccion.alias, "Casa nueva")
+        self.assertEqual(direccion.direccion, "Calle 9 y 10")
+        self.assertEqual(direccion.ciudad, "Cuenca")
+        self.assertTrue(direccion.predeterminada)
+
+    def test_cambiar_la_direccion_principal_y_eliminarla(self):
+        usuario = User.objects.create_user(
+            "ana-principal", email="ana@example.com", password="Clave-Segura-2026!"
+        )
+        self.client.force_login(usuario)
+        casa = DireccionEntrega.objects.create(
+            usuario=usuario, alias="Casa", direccion="Av. Principal 123",
+            predeterminada=True,
+        )
+        trabajo = DireccionEntrega.objects.create(
+            usuario=usuario, alias="Trabajo", direccion="Oficina 456"
+        )
+        self.client.post(
+            "/cuenta/",
+            {
+                "accion": "predeterminada_direccion",
+                "direccion": trabajo.pk,
+            },
+        )
+        casa.refresh_from_db()
+        trabajo.refresh_from_db()
+        self.assertFalse(casa.predeterminada)
+        self.assertTrue(trabajo.predeterminada)
+
+        self.client.post(
+            "/cuenta/",
+            {"accion": "eliminar_direccion", "direccion": trabajo.pk},
+        )
+        self.assertFalse(DireccionEntrega.objects.filter(pk=trabajo.pk).exists())
+        casa.refresh_from_db()
+        self.assertTrue(casa.predeterminada)
+
+    def test_al_confirmar_el_pedido_se_guardan_los_datos_en_el_perfil(self):
+        usuario = User.objects.create_user(
+            "ana-compra", email="ana@example.com", password="Clave-Segura-2026!"
+        )
+        self.client.force_login(usuario)
+        self.client.post(
+            "/carrito/agregar/", {"producto": self.producto.pk, "cantidad": "1"}
+        )
+        self.client.post(
+            "/confirmar/",
+            {
+                "identificacion": "1710034065",
+                "nombre": "Ana Pérez",
+                "email": "ana@example.com",
+                "telefono": "0999999999",
+                "direccion": "Calle 1",
+                "ciudad": "Quito",
+                "nota": "",
+            },
+        )
+        perfil = PerfilComprador.objects.get(usuario=usuario)
+        self.assertEqual(perfil.identificacion, "1710034065")
+        self.assertEqual(perfil.telefono, "0999999999")
+
+    def test_el_pedido_de_otra_tienda_se_abre_desde_mi_cuenta(self):
+        from multitienda.models import Tienda
+
+        tienda = Tienda.objects.create(nombre="Otra tienda", slug="otra-tienda")
+        usuario = User.objects.create_user(
+            "luis", email="luis@example.com", password="Clave-Segura-2026!"
+        )
+        pedido = Pedido.objects.create(
+            nombre="Luis", email="luis@example.com", tienda=tienda
+        )
+        self.client.force_login(usuario)
+        cuenta = self.client.get("/cuenta/")
+        self.assertContains(cuenta, f"/otra-tienda/gracias/{pedido.referencia}/")
+        self.assertContains(cuenta, f"/otra-tienda/mensajes/?pedido={pedido.pk}")
+        ver = self.client.get(f"/otra-tienda/gracias/{pedido.referencia}/")
+        self.assertEqual(ver.status_code, 200)
+        self.assertContains(ver, pedido.numero)
+
+    def test_mi_cuenta_muestra_el_enlace_de_tracking_del_envio(self):
+        usuario = User.objects.create_user(
+            "ana-tracking", email="ana@example.com", password="Clave-Segura-2026!"
+        )
+        pedido = Pedido.objects.create(nombre="Ana", email="ana@example.com")
+        EnvioPedido.objects.create(
+            pedido=pedido,
+            tipo_guia=EnvioPedido.TipoGuia.TERCEROS.value,
+            empresa_transporte="Servientrega",
+            url_seguimiento="https://servientrega.com/tracking/ABC123",
+        )
+        self.client.force_login(usuario)
+        cuenta = self.client.get("/cuenta/")
+        self.assertContains(cuenta, "Seguir envío")
+        self.assertContains(cuenta, "https://servientrega.com/tracking/ABC123")
+
     def test_mi_cuenta_sin_sesion_lleva_al_login(self):
         respuesta = self.client.get("/cuenta/")
         self.assertEqual(respuesta.status_code, 302)
@@ -2979,7 +3928,7 @@ class PruebasDeLaCuentaDeComprador(TestCase):
         respuesta = self.client.post(
             "/confirmar/",
             {"nombre": "Ana Pérez", "email": "ana@example.com", "telefono": "0999999999",
-             "direccion": "Quito", "nota": ""},
+             "direccion": "Calle 10", "ciudad": "Quito", "nota": ""},
         )
         self.assertEqual(respuesta.status_code, 302)
         pedido = Pedido.objects.latest("pk")

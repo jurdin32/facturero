@@ -247,3 +247,152 @@ class LasDosCopiasDelActa(TestCase):
 
         self.assertTrue(contenido.startswith(b"%PDF"))
         self.assertGreater(len(contenido), 3000)
+
+
+class CorreccionDeCajaTests(TestCase):
+    """Corregir una caja cuando el cajero se equivoca."""
+
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_user(
+            username="cajero-correccion", password="secreto"
+        )
+        self.client.force_login(self.usuario)
+
+    def _abrir_con_movimiento(self, saldo="100.00", tipo="ingreso", importe="50.00"):
+        sesion = servicios.abrir(self.usuario, Decimal(saldo))
+        movimiento = servicios.registrar_movimiento(
+            sesion,
+            self.usuario,
+            tipo=tipo,
+            concepto="Movimiento original",
+            importe=Decimal(importe),
+            referencia="REF-1",
+        )
+        return sesion, movimiento
+
+    def test_corregir_movimiento_recalcula_el_saldo_y_deja_constancia(self):
+        sesion, movimiento = self._abrir_con_movimiento()
+        respuesta = self.client.post(
+            "/panel_usuario/caja/",
+            {
+                "accion": "corregir_movimiento",
+                "movimiento": movimiento.pk,
+                "tipo": "egreso",
+                "concepto": "Gasto corregido",
+                "referencia": "REF-2",
+                "importe": "20.00",
+                "nota_correccion": "Se digitó como ingreso por error",
+            },
+            follow=True,
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Movimiento corregido")
+        self.assertContains(respuesta, "Corregido")
+        movimiento.refresh_from_db()
+        self.assertEqual(movimiento.tipo, MovimientoCaja.Tipo.EGRESO.value)
+        self.assertEqual(movimiento.concepto, "Gasto corregido")
+        self.assertEqual(movimiento.referencia, "REF-2")
+        self.assertEqual(movimiento.importe, Decimal("20.00"))
+        self.assertTrue(movimiento.corregido)
+        self.assertEqual(movimiento.corregido_por, self.usuario)
+        self.assertIsNotNone(movimiento.corregido_en)
+        self.assertEqual(movimiento.nota_correccion, "Se digitó como ingreso por error")
+        sesion.refresh_from_db()
+        self.assertEqual(sesion.saldo_esperado, Decimal("80.00"))
+
+    def test_eliminar_movimiento_equivocado_de_caja_abierta(self):
+        sesion, movimiento = self._abrir_con_movimiento(tipo="egreso", importe="20.00")
+        respuesta = self.client.post(
+            "/panel_usuario/caja/",
+            {"accion": "eliminar_movimiento", "movimiento": movimiento.pk},
+            follow=True,
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "eliminado")
+        self.assertFalse(MovimientoCaja.objects.filter(pk=movimiento.pk).exists())
+        sesion.refresh_from_db()
+        self.assertEqual(sesion.saldo_esperado, Decimal("100.00"))
+
+    def test_corregir_apertura_cambia_el_saldo_inicial(self):
+        sesion = servicios.abrir(self.usuario, Decimal("100.00"))
+        respuesta = self.client.post(
+            "/panel_usuario/caja/",
+            {
+                "accion": "corregir_apertura",
+                "saldo_inicial": "75.00",
+                "observaciones": "Cambio en la apertura",
+            },
+            follow=True,
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Apertura de caja corregida")
+        sesion.refresh_from_db()
+        self.assertEqual(sesion.saldo_inicial, Decimal("75.00"))
+        self.assertEqual(sesion.observaciones, "Cambio en la apertura")
+        self.assertEqual(sesion.saldo_esperado, Decimal("75.00"))
+
+    def test_reabrir_el_ultimo_cierre_para_corregirlo(self):
+        sesion, _movimiento = self._abrir_con_movimiento()
+        servicios.cerrar(sesion, Decimal("120.00"), "Faltó cambio")
+        self.client.post(
+            "/panel_usuario/caja/",
+            {"accion": "reabrir", "sesion": sesion.pk},
+            follow=True,
+        )
+        sesion.refresh_from_db()
+        self.assertTrue(sesion.abierta)
+        self.assertIsNone(sesion.cerrada_en)
+        self.assertIsNone(sesion.saldo_declarado)
+        self.assertEqual(sesion.desglose, {})
+        self.assertEqual(sesion.revision, "sin_revisar")
+        self.assertIn("Reabierta el", sesion.observaciones)
+
+    def test_no_se_reabre_una_caja_con_vales_pendientes(self):
+        from .models import ValeCaja
+
+        sesion, _ = self._abrir_con_movimiento()
+        servicios.cerrar(sesion, Decimal("120.00"), "Faltó cambio")
+        servicios.crear_vale(
+            responsable=self.usuario,
+            importe=Decimal("30.00"),
+            motivo="Faltante del turno",
+            tipo=ValeCaja.Tipo.FALTANTE.value,
+            sesion=sesion,
+        )
+        self.client.post(
+            "/panel_usuario/caja/",
+            {"accion": "reabrir", "sesion": sesion.pk},
+            follow=True,
+        )
+        sesion.refresh_from_db()
+        self.assertFalse(sesion.abierta)
+
+    def test_un_cuadre_aprobado_no_lo_reabre_el_cajero(self):
+        sesion, _ = self._abrir_con_movimiento()
+        servicios.cerrar(sesion, Decimal("150.00"), "")
+        servicios.revisar(sesion, self.usuario, "aprobada", "")
+        with self.assertRaises(ValidationError):
+            servicios.reabrir(sesion, self.usuario, permitir_aprobada=False)
+
+    def test_no_se_corrige_un_movimiento_de_cobro_de_factura(self):
+        sesion, movimiento = self._abrir_con_movimiento()
+        movimiento.comprobante_id = 1
+        with self.assertRaises(ValidationError):
+            servicios.corregir_movimiento(
+                movimiento,
+                self.usuario,
+                tipo="ingreso",
+                concepto="No debe cambiarse",
+                importe=Decimal("10.00"),
+            )
+
+    def test_el_tablero_ofrece_las_opciones_de_correccion(self):
+        _sesion, movimiento = self._abrir_con_movimiento()
+        pagina = self.client.get("/panel_usuario/caja/")
+        self.assertContains(pagina, "data-corregir-movimiento")
+        self.assertContains(pagina, "Corregir apertura")
+        self.assertContains(pagina, f'data-movimiento="{movimiento.pk}"')
+
+        servicios.cerrar(_sesion, Decimal("150.00"), "")
+        pagina = self.client.get("/panel_usuario/caja/")
+        self.assertContains(pagina, "Reabrir para corregir")

@@ -193,6 +193,17 @@ class MovimientoCaja(models.Model):
         on_delete=models.SET_NULL,
         related_name="movimientos_caja",
     )
+    corregido = models.BooleanField("corregido", default=False)
+    corregido_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="corregido por",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="movimientos_caja_corregidos",
+    )
+    corregido_en = models.DateTimeField("corregido el", null=True, blank=True)
+    nota_correccion = models.CharField("nota de la corrección", max_length=200, blank=True)
 
     class Meta:
         verbose_name = "movimiento de caja"

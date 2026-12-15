@@ -109,7 +109,10 @@ cuenta de alguien. Es pantalla de supervisión, no del cajero.
                     </button>
                   </form>
                   <form method="post" class="acciones-fila"
-                        onsubmit="return confirm('¿Anular el vale {{ vale.numero }}?');">
+                        data-confirmar="¿Anular el vale {{ vale.numero }}?"
+                        data-titulo="Anular el vale"
+                        data-aceptar="Sí, anular"
+                        data-peligro="1">
                     {% csrf_token %}
                     <input type="hidden" name="vale" value="{{ vale.pk }}">
                     <input type="hidden" name="que" value="anular">

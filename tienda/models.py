@@ -37,7 +37,7 @@ from django.db import models
 from django.db.models import Avg
 from django.utils import timezone
 from django.utils.text import slugify
-from factec.catalogos import PORCENTAJE_IVA
+from factec.catalogos import DESCRIPCION_MOTIVO_TRASLADO, PORCENTAJE_IVA
 from factec.django.documentos import Cliente, Producto
 from factec.django.models import EstadoComprobante
 from factec.modelos import cuantizar
@@ -48,6 +48,10 @@ from .texto import a_html
 
 __all__ = [
     "Categoria",
+    "CambioEnvio",
+    "DireccionEntrega",
+    "EnvioPedido",
+    "PerfilComprador",
     "ProductoTienda",
     "ImagenProducto",
     "Pedido",
@@ -680,6 +684,7 @@ class Pedido(models.Model):
     email = models.EmailField("correo", blank=True)
     telefono = models.CharField("teléfono", max_length=20, blank=True)
     direccion = models.CharField("dirección de entrega", max_length=300, blank=True)
+    ciudad = models.CharField("ciudad de entrega", max_length=120, blank=True)
     nota = models.TextField("nota", blank=True, help_text="Lo que dejó dicho el cliente.")
     cliente = models.ForeignKey(
         Cliente,
@@ -753,6 +758,15 @@ class Pedido(models.Model):
     @property
     def se_puede_facturar(self) -> bool:
         return not self.anulado and not self.factura_id
+
+    @property
+    def direccion_completa(self) -> str:
+        """La dirección con su ciudad, como se lee en la ficha y en la guía."""
+        partes = [
+            (self.direccion or "").strip(),
+            (self.ciudad or "").strip(),
+        ]
+        return ", ".join(parte for parte in partes if parte)
 
     def calcular_totales(self) -> None:
         """Suma las líneas y deja el total escrito en el pedido."""
@@ -1106,3 +1120,225 @@ class Resena(models.Model):
         llenas = "★" * self.calificacion
         vacias = "☆" * (5 - self.calificacion)
         return f"{llenas}{vacias}"
+
+
+class PerfilComprador(models.Model):
+    """Los datos del comprador que se completan solos al confirmar un pedido.
+
+    El correo y el nombre viven en la cuenta; aquí quedan la identificación, el
+    teléfono y la dirección para no volver a escribirlos en cada compra.
+    """
+
+    usuario = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        verbose_name="usuario",
+        on_delete=models.CASCADE,
+        related_name="perfil_comprador",
+    )
+    identificacion = models.CharField("cédula o RUC", max_length=20, blank=True)
+    telefono = models.CharField("teléfono", max_length=20, blank=True)
+    actualizado = models.DateTimeField("actualizado", auto_now=True)
+
+    class Meta:
+        verbose_name = "perfil de comprador"
+        verbose_name_plural = "perfiles de compradores"
+
+    def __str__(self) -> str:
+        return f"Perfil de {self.usuario.get_username()}"
+
+
+class DireccionEntrega(models.Model):
+    """Una dirección guardada por el comprador para elegirla al hacer el pedido."""
+
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="usuario",
+        on_delete=models.CASCADE,
+        related_name="direcciones_entrega",
+    )
+    alias = models.CharField(
+        "nombre de la dirección",
+        max_length=80,
+        help_text="Casa, oficina, casa de un familiar…",
+    )
+    direccion = models.CharField("dirección de entrega", max_length=300)
+    ciudad = models.CharField("ciudad", max_length=120, blank=True)
+    predeterminada = models.BooleanField("dirección principal", default=False)
+    creada = models.DateTimeField("creada", auto_now_add=True)
+    actualizada = models.DateTimeField("actualizada", auto_now=True)
+
+    class Meta:
+        verbose_name = "dirección de entrega"
+        verbose_name_plural = "direcciones de entrega"
+        ordering = ["-predeterminada", "-actualizada", "alias"]
+
+    def __str__(self) -> str:
+        return f"{self.alias} · {self.direccion_completa}"
+
+    @property
+    def direccion_completa(self) -> str:
+        partes = [
+            (self.direccion or "").strip(),
+            (self.ciudad or "").strip(),
+        ]
+        return ", ".join(parte for parte in partes if parte)
+
+
+class EnvioPedido(models.Model):
+    """La preparación del envío de un pedido y su estado de entrega.
+
+    Nace junto con el pedido y su guía de remisión en borrador. El vendedor completa
+    por dónde sale y quién lo lleva, emite la guía y va registrando lo que pasa con
+    la entrega: en tránsito, entregado, devuelto…
+    """
+
+    class Estado(models.TextChoices):
+        PENDIENTE = "pendiente", "Pendiente"
+        PREPARANDO = "preparando", "En preparación"
+        EN_TRANSITO = "en_transito", "En tránsito"
+        ENTREGADO = "entregado", "Entregado"
+        DEVUELTO = "devuelto", "Devuelto"
+        CANCELADO = "cancelado", "Cancelado"
+
+    class TipoGuia(models.TextChoices):
+        PROPIA = "propia", "Guía propia (SRI)"
+        TERCEROS = "terceros", "Guía de terceros"
+
+    pedido = models.OneToOneField(
+        Pedido,
+        verbose_name="pedido",
+        on_delete=models.CASCADE,
+        related_name="envio",
+    )
+    estado = models.CharField(
+        "estado de la entrega",
+        max_length=15,
+        choices=Estado.choices,
+        default=Estado.PENDIENTE.value,
+    )
+    tipo_guia = models.CharField(
+        "tipo de guía",
+        max_length=10,
+        choices=TipoGuia.choices,
+        default=TipoGuia.PROPIA.value,
+        help_text="Propia: la emite la aplicación. Terceros: la emite la mensajería.",
+    )
+    direccion_partida = models.CharField(
+        "dirección de partida", max_length=300, blank=True
+    )
+    direccion_entrega = models.CharField(
+        "dirección de entrega", max_length=300, blank=True
+    )
+    ruta = models.CharField("ruta", max_length=300, blank=True)
+    motivo_traslado = models.CharField(
+        "motivo del traslado",
+        max_length=2,
+        choices=list(DESCRIPCION_MOTIVO_TRASLADO.items()),
+        default="01",
+    )
+    conductor = models.ForeignKey(
+        "sri_fe.Conductor",
+        verbose_name="transportista",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="envios_pedido",
+    )
+    vehiculo = models.ForeignKey(
+        "sri_fe.Vehiculo",
+        verbose_name="vehículo",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="envios_pedido",
+    )
+    fecha_ini_transporte = models.DateField("inicio del transporte", null=True, blank=True)
+    fecha_fin_transporte = models.DateField("fin del transporte", null=True, blank=True)
+    empresa_transporte = models.CharField(
+        "empresa de envío",
+        max_length=120,
+        blank=True,
+        help_text="Si usa un transportista externo: Servientrega, DHL, Correos…",
+    )
+    codigo_seguimiento = models.CharField(
+        "código de seguimiento", max_length=80, blank=True
+    )
+    url_seguimiento = models.URLField(
+        "enlace de seguimiento",
+        max_length=500,
+        blank=True,
+        help_text="El enlace de tracking que le dio la transportadora.",
+    )
+    estado_transportadora = models.CharField(
+        "estado en la transportadora",
+        max_length=120,
+        blank=True,
+        help_text="Último estado informado por la empresa de mensajería.",
+    )
+    detalle_transportadora = models.CharField(
+        "detalle del estado de la transportadora",
+        max_length=500,
+        blank=True,
+    )
+    ultima_consulta_transportadora = models.DateTimeField(
+        "última consulta a la transportadora", null=True, blank=True
+    )
+    observaciones = models.TextField("observaciones del envío", blank=True)
+    guia = models.OneToOneField(
+        "sri_fe.GuiaRemision",
+        verbose_name="guía de remisión",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="envio_pedido",
+    )
+    creado = models.DateTimeField("creado", auto_now_add=True)
+    actualizado = models.DateTimeField("actualizado", auto_now=True)
+
+    class Meta:
+        verbose_name = "envío de pedido"
+        verbose_name_plural = "envíos de pedidos"
+
+    def __str__(self) -> str:
+        return f"Envío de {self.pedido.numero} · {self.get_estado_display()}"
+
+    @property
+    def via_de_entrega(self) -> str:
+        """Quién lleva el pedido: la mensajería contratada o el propio vendedor."""
+        if self.tipo_guia == self.TipoGuia.TERCEROS.value:
+            if self.empresa_transporte:
+                return f"Servicio de mensajería · {self.empresa_transporte}"
+            return "Servicio de mensajería"
+        return "Entrega por el vendedor"
+
+
+class CambioEnvio(models.Model):
+    """Cada estado que se le va registrando a un envío."""
+
+    envio = models.ForeignKey(
+        EnvioPedido,
+        verbose_name="envío",
+        on_delete=models.CASCADE,
+        related_name="cambios",
+    )
+    estado = models.CharField(
+        "estado", max_length=15, choices=EnvioPedido.Estado.choices
+    )
+    nota = models.CharField("nota", max_length=300, blank=True)
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="registrado por",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="cambios_envio",
+    )
+    creado = models.DateTimeField("creado", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "cambio de envío"
+        verbose_name_plural = "cambios de envío"
+        ordering = ["-creado", "-pk"]
+
+    def __str__(self) -> str:
+        return f"{self.envio.pedido.numero} · {self.get_estado_display()}"

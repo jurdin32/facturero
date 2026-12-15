@@ -28,7 +28,13 @@ from multitienda.tenencia import (
 
 from . import servicios
 from .acta import acta as acta_pdf
-from .forms import AbrirCajaForm, CerrarCajaForm, MovimientoCajaForm, ValeCajaForm
+from .forms import (
+    AbrirCajaForm,
+    CerrarCajaForm,
+    CorregirMovimientoForm,
+    MovimientoCajaForm,
+    ValeCajaForm,
+)
 from .models import MovimientoCaja, SesionCaja
 
 __all__ = ["acta", "revision", "tablero", "vale_nuevo", "vale_pdf", "vales"]
@@ -84,6 +90,16 @@ def tablero(request: HttpRequest) -> HttpResponse:
     formulario_abrir = AbrirCajaForm()
     formulario_movimiento = MovimientoCajaForm(initial={"tipo": MovimientoCaja.Tipo.INGRESO.value})
     formulario_cerrar = CerrarCajaForm()
+    formulario_correccion = CorregirMovimientoForm()
+    correccion_movimiento_id = ""
+    correccion_abierta = False
+    formulario_apertura_correccion = AbrirCajaForm(
+        initial={
+            "saldo_inicial": sesion.saldo_inicial if sesion else Decimal("0.00"),
+            "observaciones": sesion.observaciones if sesion else "",
+        }
+    )
+    apertura_abierta = False
 
     if request.method == "POST":
         exigir_escritura(request, "caja")
@@ -119,6 +135,89 @@ def tablero(request: HttpRequest) -> HttpResponse:
                     return redirect("caja:tablero")
                 else:
                     messages.error(request, "Revise los datos del movimiento.")
+
+            elif accion == "corregir_movimiento":
+                if sesion is None:
+                    messages.error(request, "No hay una caja abierta para corregir.")
+                else:
+                    movimiento = get_object_or_404(
+                        MovimientoCaja, pk=request.POST.get("movimiento") or 0, sesion=sesion
+                    )
+                    formulario_correccion = CorregirMovimientoForm(request.POST)
+                    correccion_movimiento_id = str(movimiento.pk)
+                    correccion_abierta = True
+                    if formulario_correccion.is_valid():
+                        datos = formulario_correccion.cleaned_data
+                        servicios.corregir_movimiento(
+                            movimiento,
+                            request.user,
+                            tipo=datos["tipo"],
+                            concepto=datos["concepto"],
+                            importe=datos["importe"],
+                            referencia=datos.get("referencia") or "",
+                            nota=datos.get("nota_correccion") or "",
+                        )
+                        messages.success(
+                            request,
+                            "Movimiento corregido. El saldo esperado de la caja se actualizó.",
+                        )
+                        return redirect("caja:tablero")
+                    messages.error(request, "Revise los datos de la corrección.")
+
+            elif accion == "eliminar_movimiento":
+                if sesion is None:
+                    messages.error(request, "No hay una caja abierta para corregir.")
+                else:
+                    movimiento = get_object_or_404(
+                        MovimientoCaja, pk=request.POST.get("movimiento") or 0, sesion=sesion
+                    )
+                    servicios.eliminar_movimiento(movimiento)
+                    messages.success(
+                        request,
+                        f"Movimiento «{movimiento.concepto}» eliminado. "
+                        "El saldo esperado de la caja se actualizó.",
+                    )
+                    return redirect("caja:tablero")
+
+            elif accion == "corregir_apertura":
+                if sesion is None:
+                    messages.error(request, "No hay una caja abierta para corregir.")
+                else:
+                    formulario_apertura_correccion = AbrirCajaForm(request.POST)
+                    apertura_abierta = True
+                    if formulario_apertura_correccion.is_valid():
+                        datos = formulario_apertura_correccion.cleaned_data
+                        servicios.corregir_apertura(
+                            sesion,
+                            datos.get("saldo_inicial") or Decimal("0.00"),
+                            datos.get("observaciones") or "",
+                        )
+                        messages.success(
+                            request,
+                            "Apertura de caja corregida. El saldo esperado se actualizó.",
+                        )
+                        return redirect("caja:tablero")
+                    messages.error(request, "Revise el saldo inicial.")
+
+            elif accion == "reabrir":
+                cerrada = get_object_or_404(
+                    SesionCaja,
+                    pk=request.POST.get("sesion") or 0,
+                    usuario=request.user,
+                    estado=SesionCaja.Estado.CERRADA.value,
+                )
+                quien = permisos.de_la_peticion(request)
+                servicios.reabrir(
+                    cerrada,
+                    request.user,
+                    permitir_aprobada=quien.puede_escribir("revision_caja"),
+                )
+                messages.success(
+                    request,
+                    "Caja reabierta para corregir. Ajuste los movimientos o el conteo "
+                    "y vuelva a cerrarla.",
+                )
+                return redirect("caja:tablero")
 
             elif accion == "cerrar":
                 formulario_cerrar = CerrarCajaForm(request.POST)
@@ -172,6 +271,11 @@ def tablero(request: HttpRequest) -> HttpResponse:
         "formulario_abrir": formulario_abrir,
         "formulario_movimiento": formulario_movimiento,
         "formulario_cerrar": formulario_cerrar,
+        "formulario_correccion": formulario_correccion,
+        "correccion_movimiento_id": correccion_movimiento_id,
+        "correccion_abierta": correccion_abierta,
+        "formulario_apertura_correccion": formulario_apertura_correccion,
+        "apertura_abierta": apertura_abierta,
         "ultima_cerrada": ultima_cerrada,
         "historial": historial,
     }

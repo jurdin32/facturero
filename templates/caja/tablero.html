@@ -3,6 +3,7 @@
 {% block titulo %}Caja{% endblock %}
 
 {% block contenido %}
+{% puede_escribir "caja" as puede_caja %}
 
 <div class="titulo-fila">
   <div>
@@ -94,6 +95,7 @@
                 <th>Referencia</th>
                 <th class="col-dato">Importe</th>
                 <th>Usuario</th>
+                {% if puede_caja %}<th>Acciones</th>{% endif %}
               </tr>
             </thead>
             <tbody>
@@ -105,12 +107,51 @@
                       <span class="label">{{ movimiento.get_tipo_display }}</span>
                     </span>
                   </td>
-                  <td>{{ movimiento.concepto }}</td>
+                  <td>
+                    {{ movimiento.concepto }}
+                    {% if movimiento.corregido %}
+                      <span class="chip warning soft" title="Corregido{% if movimiento.corregido_por %} por {{ movimiento.corregido_por.get_username }}{% endif %}{% if movimiento.nota_correccion %}: {{ movimiento.nota_correccion }}{% endif %}">Corregido</span>
+                    {% endif %}
+                  </td>
                   <td>{{ movimiento.referencia|default:"—" }}</td>
                   <td class="col-dato cifra {% if movimiento.tipo == 'ingreso' %}entra{% else %}sale{% endif %}">
                     {{ movimiento.signo }}{{ movimiento.importe|floatformat:2 }}
                   </td>
                   <td>{{ movimiento.usuario.get_username|default:"—" }}</td>
+                  {% if puede_caja %}
+                    <td>
+                      <div class="caja-movimiento-acciones">
+                        {% if movimiento.comprobante_id %}
+                          <span class="tenue" title="El cobro de una factura no se edita desde caja">Cobro de factura</span>
+                        {% else %}
+                          <button type="button" class="button small outline dark"
+                                  data-corregir-movimiento
+                                  data-movimiento="{{ movimiento.pk }}"
+                                  data-tipo="{{ movimiento.tipo }}"
+                                  data-concepto="{{ movimiento.concepto }}"
+                                  data-referencia="{{ movimiento.referencia }}"
+                                  data-importe="{{ movimiento.importe|stringformat:'.2f' }}"
+                                  data-nota="{{ movimiento.nota_correccion }}"
+                                  title="Corregir movimiento" aria-label="Corregir movimiento">
+                            <span class="mif-pencil" aria-hidden="true"></span> Corregir
+                          </button>
+                          <form method="post"
+                                data-confirmar="Se eliminará el movimiento «{{ movimiento.concepto }}» por $ {{ movimiento.importe|floatformat:2 }}. El saldo esperado se actualizará."
+                                data-titulo="Eliminar movimiento"
+                                data-aceptar="Sí, eliminar"
+                                data-peligro="1">
+                            {% csrf_token %}
+                            <input type="hidden" name="accion" value="eliminar_movimiento">
+                            <input type="hidden" name="movimiento" value="{{ movimiento.pk }}">
+                            <button type="submit" class="button small outline alert"
+                                    title="Eliminar movimiento" aria-label="Eliminar movimiento">
+                              <span class="mif-bin" aria-hidden="true"></span> Eliminar
+                            </button>
+                          </form>
+                        {% endif %}
+                      </div>
+                    </td>
+                  {% endif %}
                 </tr>
               {% endfor %}
             </tbody>
@@ -136,6 +177,9 @@
           {% puede_escribir "caja" as puede_caja %}{% if puede_caja %}
             <button type="button" class="button success" data-abrir-modal="modal-movimiento">
               <span class="mif-plus" aria-hidden="true"></span> Registrar movimiento
+            </button>
+            <button type="button" class="button outline dark" data-abrir-modal="modal-apertura-correccion">
+              <span class="mif-pencil" aria-hidden="true"></span> Corregir apertura
             </button>
             <button type="button" class="button outline alert" data-abrir-modal="modal-cierre">
               <span class="mif-lock" aria-hidden="true"></span> Cerrar caja
@@ -265,6 +309,79 @@
       </form>
     </div>
   </div>
+  {# ----------------------------------------- la ventana de la corrección #}
+  <div class="modal-caja" id="modal-corregir-movimiento" hidden{% if correccion_abierta %} data-abrir-al-cargar="1"{% endif %}>
+    <div class="modal-caja-panel" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-corregir-movimiento">
+      <header class="modal-caja-cabecera">
+        <h2 class="modal-caja-titulo" id="titulo-modal-corregir-movimiento">
+          <span class="mif-pencil" aria-hidden="true"></span> Corregir movimiento
+        </h2>
+        <button type="button" class="modal-caja-cerrar" data-cerrar-modal aria-label="Cerrar la ventana">
+          <span class="mif-cancel" aria-hidden="true"></span>
+        </button>
+      </header>
+      <form method="post" novalidate class="modal-caja-formulario">
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="corregir_movimiento">
+        <input type="hidden" name="movimiento" value="{{ correccion_movimiento_id }}">
+        <div class="modal-caja-cuerpo">
+          <p class="ayuda">
+            Corrija el dato equivocado. El saldo esperado de la caja se recalcula al guardar
+            y el movimiento quedará marcado como corregido.
+          </p>
+          {% for campo in formulario_correccion %}
+            <div class="campo-caja">
+              <label class="etiqueta" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+              {{ campo }}
+              {% if campo.help_text %}<p class="ayuda">{{ campo.help_text }}</p>{% endif %}
+              {% if campo.errors %}<p class="error">{{ campo.errors.0 }}</p>{% endif %}
+            </div>
+          {% endfor %}
+        </div>
+        <footer class="modal-caja-pie">
+          <button type="button" class="button dark outline" data-cerrar-modal>Cancelar</button>
+          <button type="submit" class="button success">
+            <span class="mif-checkmark" aria-hidden="true"></span> Guardar corrección
+          </button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  {# ------------------------------------------- la ventana de la apertura #}
+  <div class="modal-caja" id="modal-apertura-correccion" hidden{% if apertura_abierta %} data-abrir-al-cargar="1"{% endif %}>
+    <div class="modal-caja-panel" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-apertura-correccion">
+      <header class="modal-caja-cabecera">
+        <h2 class="modal-caja-titulo" id="titulo-modal-apertura-correccion">
+          <span class="mif-pencil" aria-hidden="true"></span> Corregir apertura de caja
+        </h2>
+        <button type="button" class="modal-caja-cerrar" data-cerrar-modal aria-label="Cerrar la ventana">
+          <span class="mif-cancel" aria-hidden="true"></span>
+        </button>
+      </header>
+      <form method="post" novalidate class="modal-caja-formulario">
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="corregir_apertura">
+        <div class="modal-caja-cuerpo">
+          <p class="ayuda">Si el efectivo inicial se escribió equivocado, corríjalo aquí mientras la caja está abierta.</p>
+          {% for campo in formulario_apertura_correccion %}
+            <div class="campo-caja">
+              <label class="etiqueta" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+              {{ campo }}
+              {% if campo.help_text %}<p class="ayuda">{{ campo.help_text }}</p>{% endif %}
+              {% if campo.errors %}<p class="error">{{ campo.errors.0 }}</p>{% endif %}
+            </div>
+          {% endfor %}
+        </div>
+        <footer class="modal-caja-pie">
+          <button type="button" class="button dark outline" data-cerrar-modal>Cancelar</button>
+          <button type="submit" class="button success">
+            <span class="mif-checkmark" aria-hidden="true"></span> Guardar apertura
+          </button>
+        </footer>
+      </form>
+    </div>
+  </div>
 {% else %}
   <div class="columnas">
     <div class="columna-principal">
@@ -340,6 +457,19 @@
             <a class="button small primary" href="{% url 'caja:acta' ultima_cerrada.pk %}" target="_blank" rel="noopener">
               <span class="mif-description"></span> Acta de cierre en PDF
             </a>
+            {% if puede_caja %}
+              <form method="post"
+                    data-confirmar="Se reabrirá este cierre para corregir movimientos o el conteo. Después tendrá que volver a cerrar la caja."
+                    data-titulo="Reabrir caja para corregir"
+                    data-aceptar="Sí, reabrir">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="reabrir">
+                <input type="hidden" name="sesion" value="{{ ultima_cerrada.pk }}">
+                <button type="submit" class="button small outline dark">
+                  <span class="mif-undo"></span> Reabrir para corregir
+                </button>
+              </form>
+            {% endif %}
           </div>
         </section>
       {% endif %}

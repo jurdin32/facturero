@@ -59,10 +59,28 @@
           {% if formulario.telefono.errors %}<p class="error">{{ formulario.telefono.errors.0 }}</p>{% endif %}
         </div>
 
-        <div class="campo">
+        {% if formulario.direccion_guardada %}
+          <div class="campo">
+            <label for="{{ formulario.direccion_guardada.id_for_label }}">{{ formulario.direccion_guardada.label }}</label>
+            {{ formulario.direccion_guardada }}
+            {% if formulario.direccion_guardada.errors %}<p class="error">{{ formulario.direccion_guardada.errors.0 }}</p>{% endif %}
+            <p class="ayuda">
+              Elija una de sus direcciones guardadas o escriba otra abajo.
+              <a href="{% url_tienda 'cuenta' %}#panel-datos">Administrar direcciones</a>.
+            </p>
+          </div>
+        {% endif %}
+        <div class="campo"{% if formulario.direccion_guardada %} data-campo-otra-direccion{% endif %}>
           <label for="{{ formulario.direccion.id_for_label }}">{{ formulario.direccion.label }}</label>
           {{ formulario.direccion }}
           {% if formulario.direccion.errors %}<p class="error">{{ formulario.direccion.errors.0 }}</p>{% endif %}
+        </div>
+
+        <div class="campo"{% if formulario.direccion_guardada %} data-campo-otra-direccion{% endif %}>
+          <label for="{{ formulario.ciudad.id_for_label }}">{{ formulario.ciudad.label }}</label>
+          {{ formulario.ciudad }}
+          {% if formulario.ciudad.help_text %}<p class="ayuda">{{ formulario.ciudad.help_text }}</p>{% endif %}
+          {% if formulario.ciudad.errors %}<p class="error">{{ formulario.ciudad.errors.0 }}</p>{% endif %}
         </div>
 
         <div class="campo">

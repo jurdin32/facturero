@@ -43,8 +43,15 @@ app.conf.update(
     worker_send_task_events=True,
     task_send_sent_event=True,
     # Las tareas periódicas del paquete: revisa la firma a las 7:00 y reintenta
-    # cada 10 minutos los comprobantes que quedaron a medias.
-    beat_schedule={**planificador()},
+    # cada 10 minutos los comprobantes que quedaron a medias. Además se consulta
+    # cada media hora el estado de los envíos con transportadoras que tienen API.
+    beat_schedule={
+        **planificador(),
+        "tienda-actualizar-estados-envios": {
+            "task": "tienda.actualizar_estados_envios",
+            "schedule": 1800.0,
+        },
+    },
 )
 
 # Encuentra las tareas de las apps instaladas, incluida factec.django.

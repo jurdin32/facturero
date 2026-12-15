@@ -28,7 +28,7 @@
         <div class="row">
           <div class="cell-12 cell-md-8">
             <div class="campo-caja">
-              <label class="etiqueta" for="{{ formulario.identificacion.id_for_label }}">RUC o cédula</label>
+              <label class="etiqueta" for="{{ formulario.identificacion.id_for_label }}">RUC del transportista</label>
               {{ formulario.identificacion }}
               {% if formulario.identificacion.errors %}<p class="error">{{ formulario.identificacion.errors.0 }}</p>{% endif %}
             </div>
@@ -44,7 +44,7 @@
               <label class="etiqueta" for="{{ formulario.razon_social.id_for_label }}">Nombre o razón social</label>
               {{ formulario.razon_social }}
               {% if formulario.razon_social.errors %}<p class="error">{{ formulario.razon_social.errors.0 }}</p>{% endif %}
-              <p class="ayuda">Como consta en su RUC o su cédula.</p>
+              <p class="ayuda">13 dígitos, como consta en su RUC.</p>
             </div>
           </div>
           <div class="cell-12 cell-md-6">

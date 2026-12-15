@@ -192,7 +192,7 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 # Entrar y salir de la interfaz
 LOGIN_URL = 'entrar'
-LOGIN_REDIRECT_URL = 'facturacion:facturas'
+LOGIN_REDIRECT_URL = 'facturacion:tablero'
 LOGOUT_REDIRECT_URL = 'entrar'
 CSRF_FAILURE_VIEW = 'facturero.csrf.csrf_failure'
 

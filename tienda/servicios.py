@@ -27,9 +27,81 @@ __all__ = [
     "cliente_para",
     "compras_sin_resenar",
     "crear_pedido",
+    "datos_de_comprador",
     "factura_del_pedido",
+    "guardar_datos_de_comprador",
     "puede_resenar",
 ]
+
+
+def datos_de_comprador(usuario: Any) -> dict:
+    """Lo que ya se sabe del comprador para completar un pedido o su perfil.
+
+    Primero mira su perfil guardado; si todavía no lo tiene, recupera los datos
+    del último pedido hecho con su cuenta o el correo de su cuenta.
+    """
+    from .models import PerfilComprador
+
+    if not getattr(usuario, "is_authenticated", False):
+        return {}
+    datos: dict = {}
+    nombre = (usuario.get_full_name() or usuario.first_name or "").strip()
+    if nombre:
+        datos["nombre"] = nombre
+    if usuario.email:
+        datos["email"] = usuario.email.strip().lower()
+    perfil = PerfilComprador.objects.filter(usuario=usuario).first()
+    if perfil is not None:
+        for campo in ("identificacion", "telefono"):
+            valor = (getattr(perfil, campo) or "").strip()
+            if valor:
+                datos[campo] = valor
+    faltan = [
+        campo for campo in ("identificacion", "telefono", "direccion", "ciudad")
+        if not datos.get(campo)
+    ]
+    if faltan:
+        consulta = Pedido.objects.filter(usuario=usuario)
+        if usuario.email:
+            consulta = Pedido.objects.filter(
+                Q(usuario=usuario) | Q(email__iexact=usuario.email)
+            )
+        ultimo = consulta.order_by("-creado", "-pk").first()
+        if ultimo is not None:
+            if not datos.get("nombre") and ultimo.nombre:
+                datos["nombre"] = ultimo.nombre
+            if not datos.get("email") and ultimo.email:
+                datos["email"] = ultimo.email
+            for campo in faltan:
+                valor = (getattr(ultimo, campo, "") or "").strip()
+                if valor:
+                    datos[campo] = valor
+    return datos
+
+
+def guardar_datos_de_comprador(usuario: Any, datos: dict) -> Any:
+    """Guarda en el perfil los datos que se usaron al confirmar un pedido."""
+    from .models import PerfilComprador
+
+    if not getattr(usuario, "is_authenticated", False):
+        return None
+    perfil, _creado = PerfilComprador.objects.get_or_create(usuario=usuario)
+    for campo in ("identificacion", "telefono"):
+        valor = (datos.get(campo) or "").strip()
+        if valor:
+            setattr(perfil, campo, valor)
+    perfil.save()
+    cambios = []
+    nombre = (datos.get("nombre") or "").strip()
+    if not usuario.first_name and nombre:
+        usuario.first_name = nombre[:150]
+        cambios.append("first_name")
+    if not usuario.email and datos.get("email"):
+        usuario.email = (datos.get("email") or "").strip().lower()[:254]
+        cambios.append("email")
+    if cambios:
+        usuario.save(update_fields=cambios)
+    return perfil
 
 
 def cliente_para(datos: dict, tienda: Any = None) -> Cliente:
@@ -132,6 +204,7 @@ def crear_pedido(
             email=datos.get("email") or "",
             telefono=datos.get("telefono") or "",
             direccion=datos.get("direccion") or "",
+            ciudad=datos.get("ciudad") or "",
             nota=datos.get("nota") or "",
             cliente=cliente_para(datos, tienda=tienda),
             usuario=usuario if getattr(usuario, "pk", None) else None,
@@ -149,6 +222,9 @@ def crear_pedido(
             )
         pedido.calcular_totales()
         pedido.save(update_fields=["subtotal", "iva", "total"])
+        from .envios import crear_envio_para_pedido
+
+        crear_envio_para_pedido(pedido, usuario)
         try:
             from multitienda.servicios import registrar_venta_de_pedido
 
@@ -203,13 +279,16 @@ def puede_resenar(usuario: Any, producto: Any) -> bool:
     )
 
 
-def factura_del_pedido(pedido: Pedido) -> Factura:
+def factura_del_pedido(pedido: Pedido, usuario: Any = None) -> Factura:
     """Arma la factura en borrador para revisarla y emitirla desde la aplicación.
 
     No emite: deja la factura con el cliente y las líneas del pedido, lista para
     abrirla en la pantalla de facturar. Si el pedido ya tenía factura, la devuelve.
     """
+    from facturacion import auditoria
+
     if pedido.factura_id:
+        auditoria.registrar_para_tienda(pedido.factura, pedido.tienda, usuario)
         return pedido.factura
     if pedido.anulado:
         raise ValidationError("Un pedido anulado no se factura.")
@@ -218,7 +297,7 @@ def factura_del_pedido(pedido: Pedido) -> Factura:
         {
             "nombre": pedido.nombre,
             "identificacion": pedido.identificacion,
-            "direccion": pedido.direccion,
+            "direccion": pedido.direccion_completa,
             "email": pedido.email,
             "telefono": pedido.telefono,
         },
@@ -246,6 +325,7 @@ def factura_del_pedido(pedido: Pedido) -> Factura:
         )
     pedido.factura = factura
     pedido.save(update_fields=["factura"])
+    auditoria.registrar_para_tienda(factura, pedido.tienda, usuario)
     return factura
 
 

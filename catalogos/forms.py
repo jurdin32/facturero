@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from decimal import Decimal
 from typing import Any
 
@@ -360,7 +361,7 @@ class FormularioConductor(forms.ModelForm):
         labels = {
             "razon_social": "Nombre o razón social",
             "tipo_identificacion": "Tipo",
-            "identificacion": "RUC o cédula",
+            "identificacion": "RUC del transportista",
             "telefono": "Teléfono",
             "activo": "Se ofrece al hacer la guía",
         }
@@ -377,6 +378,21 @@ class FormularioConductor(forms.ModelForm):
             "telefono": forms.TextInput(attrs=caja(icono="phone")),
             "activo": forms.CheckboxInput(),
         }
+
+    def clean_identificacion(self) -> str:
+        identificacion = re.sub(r"\D+", "", self.cleaned_data.get("identificacion") or "")
+        if len(identificacion) != 13:
+            raise forms.ValidationError(
+                "El SRI pide el RUC de 13 dígitos del transportista. Si transporta "
+                "usted mismo, escriba su RUC completo."
+            )
+        return identificacion
+
+    def clean(self) -> dict[str, Any]:
+        datos = super().clean()
+        if datos.get("identificacion"):
+            datos["tipo_identificacion"] = "04"
+        return datos
 
 
 class FormularioVehiculo(forms.ModelForm):

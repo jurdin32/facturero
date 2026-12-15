@@ -606,27 +606,23 @@
     var confirmar = function () {
       formulario.submit();
     };
-    if (!window.Metro || !Metro.dialog) {
-      if (window.confirm(formulario.dataset.confirmarEliminar || "¿Eliminar el producto?")) {
-        confirmar();
-      }
+    var mensaje = formulario.dataset.confirmarEliminar || "¿Eliminar el producto?";
+    if (window.confirmarAccion) {
+      window.confirmarAccion({
+        titulo: formulario.dataset.titulo || "Eliminar el producto",
+        texto: mensaje,
+        confirmar: formulario.dataset.aceptar || "Eliminarlo",
+        peligro: true,
+      }).then(function (confirmado) {
+        if (confirmado) {
+          confirmar();
+        }
+      });
       return;
     }
-    Metro.dialog.create({
-      title: formulario.dataset.titulo || "Eliminar el producto",
-      content: formulario.dataset.confirmarEliminar,
-      closeButton: true,
-      defaultActions: false,
-      clsDialog: "dialogo-confirmar",
-      customButtons: [
-        {
-          text: formulario.dataset.aceptar || "Eliminarlo",
-          cls: "js-dialog-close primary",
-          onclick: confirmar,
-        },
-        { text: "Cancelar", cls: "js-dialog-close" },
-      ],
-    });
+    if (window.confirm(mensaje)) {
+      confirmar();
+    }
   });
 
   document.addEventListener("click", function (evento) {

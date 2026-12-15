@@ -159,7 +159,7 @@ def bloquear(request: HttpRequest) -> HttpResponse:
     if _es_de_fondo(request):
         return JsonResponse({"bloqueada": True})
     siguiente = _destino_seguro(
-        request, request.POST.get("next"), reverse("facturacion:facturas")
+        request, request.POST.get("next"), reverse("facturacion:tablero")
     )
     return render(
         request,
@@ -173,7 +173,7 @@ def bloquear(request: HttpRequest) -> HttpResponse:
 def bloquear_pantalla(request: HttpRequest) -> HttpResponse:
     """La pantalla de bloqueo, pedida a mano. Si no hay bloqueo, no hay pantalla."""
     if not request.session.get(BLOQUEADA):
-        return redirect("facturacion:facturas")
+        return redirect("facturacion:tablero")
     return render(request, "bloqueado.html", _contexto(request), status=423)
 
 
@@ -195,7 +195,7 @@ def desbloquear(request: HttpRequest) -> HttpResponse:
     request.session[ULTIMA] = timezone.now().isoformat()
 
     destino = _destino_seguro(
-        request, request.POST.get("next"), reverse("facturacion:facturas")
+        request, request.POST.get("next"), reverse("facturacion:tablero")
     )
     if de_fondo:
         return JsonResponse({"ok": True, "siguiente": destino})

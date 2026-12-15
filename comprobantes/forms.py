@@ -14,6 +14,7 @@ paquete, que los pide anidados.
 
 from __future__ import annotations
 
+import re
 from decimal import Decimal
 from typing import Any
 
@@ -308,7 +309,10 @@ class FormularioGuiaRemision(_Cabecera):
         queryset=Conductor.objects.filter(activo=True),
         label="Quién transporta",
         required=False,
-        help_text="Si transporta usted mismo, dése de alta como conductor con su RUC.",
+        help_text=(
+            "El transportista debe tener un RUC de 13 dígitos. Si transporta usted "
+            "mismo, dése de alta como conductor con su RUC."
+        ),
     )
     vehiculo = forms.ModelChoiceField(
         queryset=Vehiculo.objects.filter(activo=True),
@@ -366,6 +370,40 @@ class FormularioGuiaRemision(_Cabecera):
                 "vehiculo",
                 self.tienda,
             ).first()
+
+    def clean(self) -> dict[str, Any]:
+        datos = super().clean()
+        conductor = datos.get("conductor")
+        if conductor is not None:
+            digitos = re.sub(r"\D+", "", conductor.identificacion or "")
+            if len(digitos) != 13:
+                self.add_error(
+                    "conductor",
+                    "Este transportista tiene cédula y la guía exige un RUC de 13 "
+                    "dígitos. Corrija su ficha en el catálogo de conductores.",
+                )
+                datos["razon_social_transportista"] = conductor.razon_social
+                datos["ruc_transportista"] = ""
+            else:
+                datos["razon_social_transportista"] = conductor.razon_social
+                datos["ruc_transportista"] = digitos
+                datos["tipo_identificacion_transportista"] = (
+                    conductor.tipo_identificacion or "04"
+                )
+        elif not datos.get("razon_social_transportista"):
+            self.add_error(
+                "conductor",
+                "Elija quién transporta o regístrelo en el catálogo de conductores.",
+            )
+        vehiculo = datos.get("vehiculo")
+        if vehiculo is not None:
+            datos["placa"] = vehiculo.placa
+        elif not datos.get("placa"):
+            self.add_error(
+                "vehiculo",
+                "Elija el vehículo o regístrelo en el catálogo de vehículos.",
+            )
+        return datos
 
     def save(self, commit: bool = True) -> Any:
         """Lo elegido (conductor y vehículo) es lo que se guarda en el comprobante."""

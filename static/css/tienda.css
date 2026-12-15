@@ -993,6 +993,24 @@ h1, h2, h3 { line-height: 1.22; margin: 0 0 .5rem; letter-spacing: -.01em; }
   margin-top: 1.4rem;
 }
 
+/* El estado del envío en el acuse: solo cuando el pedido ya tiene envío. */
+.acuse-envio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-top: 1rem;
+  padding: .8rem .95rem;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  background: #f8fafc;
+  text-align: left;
+}
+.acuse-envio-via { color: var(--tinta-2); font-size: .82rem; line-height: 1.4; }
+.acuse-envio-transportadora { color: var(--tinta); font-size: .82rem; line-height: 1.4; }
+.acuse-envio-detalle { color: var(--tinta-3); font-size: .78rem; line-height: 1.4; }
+
 /* ------------------------------------------------------------------- vacío y pie */
 
 .vacio {
@@ -6070,13 +6088,13 @@ body { background: var(--fondo); color: var(--tinta); }
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  width: 92px;
-  height: 92px;
+  width: 112px;
+  height: 112px;
   border: 2px solid rgba(255, 255, 255, .3);
-  border-radius: 24px;
+  border-radius: 28px;
   background: rgba(255, 255, 255, .16);
   color: #fff;
-  font-size: 2.4rem;
+  font-size: 2.9rem;
   font-weight: 800;
   box-shadow: 0 10px 24px rgba(0, 0, 0, .16);
 }
@@ -6218,7 +6236,7 @@ body { background: var(--fondo); color: var(--tinta); }
 
 @media (max-width: 760px) {
   .vendor-cabecera .vendor-hero { align-items: flex-start; padding: 1.25rem; }
-  .vendor-cabecera .vendor-avatar { width: 68px; height: 68px; border-radius: 18px; font-size: 1.8rem; }
+  .vendor-cabecera .vendor-avatar { width: 84px; height: 84px; border-radius: 22px; font-size: 2.2rem; }
   .vendor-cabecera .vendor-hero-acciones { width: 100%; }
   .vendor-cabecera .vendor-hero-acciones .boton { flex: 1 1 150px; }
   .vendor-cabecera .vendor-promo { padding: 1rem 1.25rem; }
@@ -6606,7 +6624,176 @@ body { background: var(--fondo); color: var(--tinta); }
   display: block;
   width: 100%;
   height: 100%;
-  padding: 5px;
+  padding: 4px;
   object-fit: contain;
   border-radius: inherit;
 }
+
+/* Los avisos y confirmaciones de la aplicación usan SweetAlert2. */
+.swal2-container { z-index: 20000 !important; }
+.swal2-popup.swal2-app {
+  --swal2-width: min(88vw, 23.5rem);
+  --swal2-padding: .95rem 1.05rem .85rem;
+  --swal2-border-radius: 14px;
+  --swal2-title-padding: .35rem .25rem 0;
+  --swal2-html-container-padding: .35rem .35rem 0;
+  --swal2-actions-margin: .8rem auto 0;
+  --swal2-icon-zoom: .64;
+  border: 1px solid var(--linea);
+  border-radius: 14px;
+  padding: .95rem 1.05rem .85rem;
+  color: var(--tinta);
+  font-family: inherit;
+  box-shadow: 0 20px 48px rgba(16, 24, 40, .28);
+}
+.swal2-popup.swal2-app .swal2-icon { margin: .3rem auto .15rem; }
+.swal2-popup.swal2-app .swal2-title {
+  margin: .25rem 0 .2rem;
+  color: var(--tinta);
+  font-size: 1.04rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.swal2-popup.swal2-app .swal2-html-container {
+  margin: 0;
+  color: var(--tinta-2);
+  font-size: .84rem;
+  line-height: 1.45;
+}
+.swal2-popup.swal2-app .swal2-actions { margin-top: .7rem; gap: .45rem; }
+.swal2-popup.swal2-app .swal2-confirm,
+.swal2-popup.swal2-app .swal2-cancel {
+  min-width: 94px;
+  border-radius: 9px;
+  padding: .48rem .85rem;
+  font-family: inherit;
+  font-size: .81rem;
+  font-weight: 700;
+}
+.swal2-popup.swal2-app .swal2-timer-progress-bar { background: var(--marca); }
+
+
+/* El perfil del comprador y sus direcciones de entrega. */
+.cuenta-perfil { max-width: 36rem; }
+.cuenta-bloque {
+  margin-top: 1.7rem;
+  padding-top: 1.3rem;
+  border-top: 1px solid var(--linea);
+}
+.cuenta-direcciones {
+  list-style: none;
+  display: grid;
+  gap: .65rem;
+  margin: 1rem 0;
+  padding: 0;
+}
+.cuenta-direccion {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .75rem;
+  padding: .8rem .9rem;
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  background: #f8fafc;
+}
+.cuenta-direccion strong { margin-right: .4rem; }
+.cuenta-direccion .tarjeta-meta { display: block; margin: .2rem 0 0; }
+.cuenta-direccion-principal {
+  display: inline-block;
+  padding: .12rem .45rem;
+  border-radius: 999px;
+  background: var(--marca-tinte);
+  color: var(--marca-osc);
+  font-size: .68rem;
+  font-weight: 700;
+}
+.cuenta-direccion-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem;
+}
+.cuenta-direccion-acciones form { margin: 0; }
+.cuenta-direccion-form { margin-top: 1.1rem; }
+.cuenta-direccion-form h3 { margin: 0 0 .7rem; font-size: .98rem; }
+.campo-casilla {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem;
+}
+.campo-casilla input[type="checkbox"] { margin: 0; order: -1; }
+.campo-casilla label { margin: 0; }
+
+
+/* Los desplegables del checkout tienen la misma caja que los campos de texto. */
+.campo select {
+  width: 100%;
+  min-height: 46px;
+  padding: .68rem 2.5rem .68rem .8rem;
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  background-color: var(--blanco);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2355595e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right .85rem center;
+  background-size: 16px;
+  color: var(--tinta);
+  font: inherit;
+  line-height: 1.4;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.campo select:focus {
+  outline: none;
+  border-color: var(--marca);
+  box-shadow: 0 0 0 3px var(--marca-tinte);
+}
+.campo select:hover { border-color: var(--marca-clara); }
+
+
+/* El estado configurado del envío en la consulta del pedido. */
+.seguimiento-envio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin: 1rem 0 .75rem;
+  padding: .85rem .95rem;
+  border: 1px solid var(--linea);
+  border-radius: 12px;
+  background: #f8fafc;
+}
+.seguimiento-envio-info { display: flex; flex-direction: column; gap: .15rem; }
+.seguimiento-envio-etiqueta {
+  color: var(--tinta-3);
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.seguimiento-envio-valor {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  color: var(--tinta);
+  font-size: .98rem;
+  font-weight: 700;
+}
+.seguimiento-envio-punto {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.seguimiento-estado-pendiente { color: var(--tinta-3); }
+.seguimiento-estado-preparando { color: #b54708; }
+.seguimiento-estado-en_transito { color: #175cd3; }
+.seguimiento-estado-entregado { color: #067647; }
+.seguimiento-estado-devuelto,
+.seguimiento-estado-cancelado { color: #b42318; }

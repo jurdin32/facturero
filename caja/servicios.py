@@ -16,7 +16,11 @@ __all__ = [
     "REVISIONES",
     "anular_vale",
     "cobrar_vale",
+    "corregir_apertura",
+    "corregir_movimiento",
     "crear_vale",
+    "eliminar_movimiento",
+    "reabrir",
     "revisar",
     "DENOMINACIONES",
     "MONEDAS",
@@ -135,6 +139,145 @@ def cerrar(
     ):
         setattr(sesion, campo, getattr(cerrada, campo))
     return cerrada
+
+
+def corregir_apertura(
+    sesion: SesionCaja, saldo_inicial: Decimal, observaciones: str = ""
+) -> SesionCaja:
+    """Corrige el efectivo inicial o las observaciones mientras la caja está abierta."""
+    if not sesion.abierta:
+        raise ValidationError("La caja está cerrada: reábrala para corregir la apertura.")
+    if saldo_inicial is None or saldo_inicial < CERO:
+        raise ValidationError("El saldo inicial no puede ser negativo.")
+    with transaction.atomic():
+        actual = SesionCaja.objects.select_for_update().get(pk=sesion.pk)
+        actual.saldo_inicial = saldo_inicial or CERO
+        actual.observaciones = (observaciones or "").strip()
+        actual.full_clean()
+        actual.save(update_fields=["saldo_inicial", "observaciones", "actualizado"])
+    for campo in ("saldo_inicial", "observaciones", "actualizado"):
+        setattr(sesion, campo, getattr(actual, campo))
+    return actual
+
+
+def corregir_movimiento(
+    movimiento: MovimientoCaja,
+    usuario: Any,
+    *,
+    tipo: str,
+    concepto: str,
+    importe: Decimal,
+    referencia: str = "",
+    nota: str = "",
+) -> MovimientoCaja:
+    """Corrige un movimiento manual de una caja abierta y deja constancia."""
+    if not movimiento.sesion.abierta:
+        raise ValidationError("La caja está cerrada: reábrala para corregir movimientos.")
+    if movimiento.comprobante_id:
+        raise ValidationError(
+            "Este movimiento viene de un cobro de factura: no se edita desde caja. "
+            "Registre un movimiento de ajuste."
+        )
+    if tipo not in {MovimientoCaja.Tipo.INGRESO.value, MovimientoCaja.Tipo.EGRESO.value}:
+        raise ValidationError("El movimiento debe ser un ingreso o un egreso.")
+    if importe is None or importe <= CERO:
+        raise ValidationError("El importe debe ser mayor que cero.")
+    concepto = (concepto or "").strip()
+    if not concepto:
+        raise ValidationError("Escriba el concepto del movimiento.")
+    with transaction.atomic():
+        actual = MovimientoCaja.objects.select_for_update().get(pk=movimiento.pk)
+        if not actual.sesion.abierta:
+            raise ValidationError("La caja está cerrada: reábrala para corregir movimientos.")
+        actual.tipo = tipo
+        actual.concepto = concepto
+        actual.referencia = (referencia or "").strip()
+        actual.importe = importe
+        actual.corregido = True
+        actual.corregido_por = usuario if getattr(usuario, "is_authenticated", False) else None
+        actual.corregido_en = timezone.now()
+        actual.nota_correccion = (nota or "").strip()[:200]
+        actual.full_clean()
+        actual.save()
+    return actual
+
+
+def eliminar_movimiento(movimiento: MovimientoCaja) -> None:
+    """Elimina un movimiento manual equivocado de una caja todavía abierta."""
+    if not movimiento.sesion.abierta:
+        raise ValidationError("La caja está cerrada: reábrala para corregir movimientos.")
+    if movimiento.comprobante_id:
+        raise ValidationError(
+            "Este movimiento viene de un cobro de factura: no se elimina desde caja. "
+            "Registre un movimiento de ajuste."
+        )
+    with transaction.atomic():
+        MovimientoCaja.objects.filter(pk=movimiento.pk).delete()
+
+
+def reabrir(
+    sesion: SesionCaja, usuario: Any, *, permitir_aprobada: bool = False
+) -> SesionCaja:
+    """Reabre un cierre para corregir el conteo o los movimientos del turno.
+
+    El cierre queda anotado en las observaciones de apertura; la revisión vuelve a
+    quedar pendiente. Si ya había un cuadre aprobado, solo lo puede reabrir quien
+    tenga permiso de supervisión.
+    """
+    from .models import ValeCaja
+
+    if sesion.abierta:
+        raise ValidationError("La caja ya está abierta.")
+    if sesion.revision == "aprobada" and not permitir_aprobada:
+        raise ValidationError(
+            "Este cuadre ya fue aprobado por supervisión. Pida que lo reabran para corregirlo."
+        )
+    activos = sesion.vales.exclude(estado=ValeCaja.Estado.ANULADO.value).exists()
+    if activos:
+        raise ValidationError(
+            "Esta caja tiene vales asociados: anúlelos antes de reabrirla para corregirla."
+        )
+    if SesionCaja.objects.filter(
+        usuario_id=sesion.usuario_id, estado=SesionCaja.Estado.ABIERTA.value
+    ).exists():
+        raise ValidationError("Este usuario ya tiene otra caja abierta.")
+    with transaction.atomic():
+        actual = SesionCaja.objects.select_for_update().get(pk=sesion.pk)
+        anterior = (
+            f"Reabierta el {timezone.localtime():%d/%m/%Y %H:%M} por "
+            f"{getattr(usuario, 'get_username', lambda: 'usuario')()}. "
+            f"Cierre anterior: contado $ {actual.saldo_declarado or CERO:.2f}, "
+            f"diferencia $ {actual.diferencia:.2f}."
+        )
+        observaciones = (actual.observaciones or "").strip()
+        actual.observaciones = "\n".join(
+            parte for parte in (observaciones, anterior) if parte
+        )
+        actual.estado = SesionCaja.Estado.ABIERTA.value
+        actual.cerrada_en = None
+        actual.saldo_declarado = None
+        actual.desglose = {}
+        actual.observaciones_cierre = ""
+        actual.revision = "sin_revisar"
+        actual.revisada_por = None
+        actual.revisada_en = None
+        actual.nota_revision = ""
+        actual.save()
+    for campo in (
+        "estado",
+        "cerrada_en",
+        "saldo_declarado",
+        "desglose",
+        "observaciones_cierre",
+        "observaciones",
+        "revision",
+        "revisada_por",
+        "revisada_en",
+        "nota_revision",
+        "actualizado",
+    ):
+        setattr(sesion, campo, getattr(actual, campo))
+    return actual
 
 
 def registrar_ingreso_factura(factura: Any, usuario: Any) -> Optional[MovimientoCaja]:

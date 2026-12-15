@@ -287,6 +287,22 @@ class PruebasDelTransporte(TestCase):
         self.assertEqual(conductor.identificacion, "1790012345001")
         self.assertTrue(conductor.activo)
 
+    def test_el_conductor_pide_ruc_de_13_digitos(self) -> None:
+        respuesta = self.client.post(
+            "/panel_usuario/catalogos/conductores/nuevo/",
+            {
+                "razon_social": "URDIN GONZALEZ JOHNNY EDGAR",
+                "tipo_identificacion": "05",
+                "identificacion": "0703886697",
+                "telefono": "0999999999",
+                "activo": "on",
+            },
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "RUC de 13 dígitos")
+        self.assertEqual(Conductor.objects.count(), 0)
+
     def test_se_da_de_alta_un_vehiculo(self) -> None:
         respuesta = self.client.post(
             "/panel_usuario/catalogos/vehiculos/nuevo/",

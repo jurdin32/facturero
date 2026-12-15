@@ -487,11 +487,56 @@
           activar(panel.id);
         }
       });
+    } else {
+      var inicial = caja.getAttribute("data-panel-inicial");
+      if (inicial) {
+        activar(inicial);
+      }
     }
     var parametros = window.URLSearchParams ? new URLSearchParams(window.location.search) : null;
     if (parametros && parametros.get("preguntas_pagina")) {
       activar("panel-preguntas");
     }
+    if (parametros && parametros.get("editar_direccion")) {
+      activar("panel-datos");
+      var formularioDireccion = document.getElementById("formulario-direccion");
+      if (formularioDireccion) {
+        formularioDireccion.scrollIntoView({ block: "center" });
+      }
+    }
+  }
+
+  function direccionCheckout() {
+    var seleccion = document.querySelector("[data-direccion-guardada]");
+    var cajasOtra = document.querySelectorAll("[data-campo-otra-direccion]");
+    if (!seleccion || !cajasOtra.length) {
+      return;
+    }
+    var campos = [];
+    Array.prototype.forEach.call(cajasOtra, function (caja) {
+      var campo = caja.querySelector("input, textarea");
+      if (campo) {
+        campos.push(campo);
+      }
+    });
+    function actualizar(enfocar) {
+      var usarOtra = !seleccion.value;
+      Array.prototype.forEach.call(cajasOtra, function (caja) {
+        caja.hidden = !usarOtra;
+      });
+      if (!usarOtra) {
+        campos.forEach(function (campo) {
+          campo.value = "";
+        });
+      }
+      if (usarOtra && enfocar && campos.length) {
+        campos[0].focus();
+      }
+    }
+    seleccion.addEventListener("change", function () {
+      actualizar(true);
+    });
+    actualizar(false);
   }
 
   function menuMovil() {
@@ -549,6 +594,7 @@
     cantidadFicha();
     pasosCarrito();
     cuentaTabs();
+    direccionCheckout();
   }
 
   if (document.readyState === "loading") {

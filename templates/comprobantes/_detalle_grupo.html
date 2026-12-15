@@ -14,12 +14,12 @@ con la marca ``hijo-__prefix__``, que el navegador numera al añadir otra.
     <p class="aviso aviso-error">{{ grupo.form.non_field_errors.0 }}</p>
   {% endif %}
 
-  <div class="row">
+  <div class="grupo-campos-rejilla">
     {% for campo in grupo.form %}
       {% if campo.field.widget.attrs.buscador %}
         {% include "comprobantes/_parte.html" with campo=campo valor=grupo.nombre %}
       {% elif not campo.is_hidden and campo.name != "DELETE" %}
-        <div class="cell-12 cell-md-4">
+        <div class="grupo-campo{% if campo.name == 'direccion' or campo.name == 'observaciones' %} grupo-campo-ancho{% endif %}">
           <div class="campo-caja">
             <label class="etiqueta" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
             {{ campo }}

@@ -403,6 +403,14 @@ def formulario(request: HttpRequest, clave: str, pk: Optional[int] = None) -> Ht
         if pk
         else documento.modelo()
     )
+    if clave == "guias-remision" and pk and not objeto.comprobante_id:
+        try:
+            from tienda.envios import sincronizar_documento_sustento
+
+            envio = objeto.envio_pedido
+            sincronizar_documento_sustento(envio.pedido, request.user)
+        except Exception:  # noqa: BLE001 - la guía se puede editar aunque no tenga pedido
+            pass
 
     if pk and objeto.autorizado:
         messages.info(

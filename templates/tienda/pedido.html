@@ -1,127 +1,466 @@
 {% extends "base.html" %}
+{% load static %}
 {% load tiendas %}
 {% load personalize_options %}
 {% block titulo %}Pedido {{ pedido.numero }}{% endblock %}
 
 {% block contenido %}
 {% puede_escribir "pedidos" as puede_gestionar %}
+{% puede_leer "guias_remision" as puede_guias %}
 
-<div class="titulo-fila">
-  <div>
-    <h1 class="titulo">Pedido {{ pedido.numero }}</h1>
-    <p class="subtitulo">
-      {{ pedido.creado|date:"d/m/Y H:i" }} ·
-      <a class="enlace" href="{% url 'gestion_tienda:pedidos' %}">volver a los pedidos</a>
-    </p>
-  </div>
-  <div class="titulo-acciones">
-    {% if puede_gestionar and pedido.se_puede_facturar %}
-      <form method="post" action="{% url 'gestion_tienda:facturar' pedido.pk %}">
-        {% csrf_token %}
-        <button class="button primary" type="submit"><span class="mif-file-text"></span> Facturar</button>
-      </form>
-      <form method="post" action="{% url 'gestion_tienda:anular' pedido.pk %}"
-            onsubmit="return confirm('¿Anular el pedido {{ pedido.numero }}?');">
-        {% csrf_token %}
-        <button class="button outline alert" type="submit"><span class="mif-cancel"></span> Anular</button>
-      </form>
-    {% endif %}
-    {% if pedido.usuario_id %}
-      <a class="button outline" href="{% url 'gestion_tienda:mensaje_desde_pedido' pedido.pk %}">
-        <span class="mif-chat-bubble-outline"></span> Chatear con el cliente
-      </a>
-    {% endif %}
-    {% if pedido.factura_id %}
-      {% if pedido.facturado %}
-        <a class="button success" href="{% url 'facturacion:factura' pedido.factura.pk %}">
-          <span class="mif-checkmark"></span> Ver la factura
-        </a>
-      {% else %}
-        <a class="button warning" href="{% url 'facturacion:editar_factura' pedido.factura.pk %}">
-          <span class="mif-file-text"></span> Seguir la factura
+<div class="pedido-ficha">
+  <div class="titulo-fila pedido-cabecera">
+    <div>
+      <p class="seccion-eyebrow">Pedido de la tienda</p>
+      <h1 class="titulo">Pedido {{ pedido.numero }}</h1>
+      <p class="subtitulo">
+        {{ pedido.creado|date:"d/m/Y H:i" }} ·
+        <a class="enlace" href="{% url 'gestion_tienda:pedidos' %}">volver a los pedidos</a>
+      </p>
+    </div>
+    <div class="titulo-acciones">
+      {% if puede_gestionar and pedido.se_puede_facturar %}
+        <form method="post" action="{% url 'gestion_tienda:facturar' pedido.pk %}">
+          {% csrf_token %}
+          <button class="button primary" type="submit"><span class="mif-file-text"></span> Facturar</button>
+        </form>
+        <form method="post" action="{% url 'gestion_tienda:anular' pedido.pk %}"
+              data-confirmar="¿Anular el pedido {{ pedido.numero }}?"
+              data-titulo="Anular el pedido"
+              data-aceptar="Sí, anular"
+              data-peligro="1">
+          {% csrf_token %}
+          <button class="button outline alert" type="submit"><span class="mif-cancel"></span> Anular</button>
+        </form>
+      {% endif %}
+      {% if pedido.usuario_id %}
+        <a class="button outline" href="{% url 'gestion_tienda:mensaje_desde_pedido' pedido.pk %}">
+          <span class="mif-chat-bubble-outline"></span> Chatear con el cliente
         </a>
       {% endif %}
-    {% endif %}
+      {% if pedido.factura_id %}
+        {% if pedido.facturado %}
+          <a class="button success" href="{% url 'facturacion:factura' pedido.factura.pk %}">
+            <span class="mif-checkmark"></span> Ver la factura
+          </a>
+        {% else %}
+          <a class="button warning" href="{% url 'facturacion:editar_factura' pedido.factura.pk %}">
+            <span class="mif-file-text"></span> Seguir la factura
+          </a>
+        {% endif %}
+      {% endif %}
+    </div>
   </div>
-</div>
 
-<div class="columnas">
-  <div class="columna-principal">
-    <section class="bloque">
-      <h2 class="bloque-titulo">Lo que pidió</h2>
-      <div class="desliza">
-        <table class="table small libro">
-          <thead>
-            <tr>
-              <th>Producto</th>
-              <th>Cantidad</th>
-              <th>Precio sin IVA</th>
-              <th>IVA</th>
-              <th>Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for linea in pedido.lineas.all %}
-              <tr>
-                <td>
-                  <span class="listado-titulo">{{ linea.descripcion }}</span>
-                  {% if linea.codigo %}<span class="listado-meta cifra">{{ linea.codigo }}</span>{% endif %}
-                </td>
-                <td class="cifra">{{ linea.cantidad|floatformat:"-3" }}</td>
-                <td class="cifra">$ {{ linea.precio_unitario|floatformat:2 }}</td>
-                <td class="cifra">$ {{ linea.iva|floatformat:2 }} ({{ linea.tarifa_iva|floatformat:"-2" }} %)</td>
-                <td class="cifra">$ {{ linea.total|floatformat:2 }}</td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
+  <div class="pedido-tabs" data-pedido-tabs data-pedido-tab-inicial="{{ tab_inicial|default:'panel-pedido' }}">
+    <div class="pedido-tab-botones" role="tablist" aria-label="Secciones del pedido">
+      <button type="button" class="pedido-tab activa" id="tab-pedido"
+              data-pedido-tab="panel-pedido" role="tab" aria-controls="panel-pedido" aria-selected="true">
+        <span class="mif-shopping-basket" aria-hidden="true"></span> Pedido
+      </button>
+      <button type="button" class="pedido-tab" id="tab-envio"
+              data-pedido-tab="panel-envio" role="tab" aria-controls="panel-envio" aria-selected="false">
+        <span class="mif-truck" aria-hidden="true"></span> Envío y guía
+      </button>
+      <button type="button" class="pedido-tab" id="tab-seguimiento"
+              data-pedido-tab="panel-seguimiento" role="tab" aria-controls="panel-seguimiento" aria-selected="false">
+        <span class="mif-location" aria-hidden="true"></span> Seguimiento
+      </button>
+    </div>
 
-      <div class="resumen" style="margin-top:1rem">
-        <dl>
-          <dt>Subtotal</dt><dd class="cifra">$ {{ pedido.subtotal|floatformat:2 }}</dd>
-          <dt>IVA</dt><dd class="cifra">$ {{ pedido.iva|floatformat:2 }}</dd>
-          <dt class="total">Total</dt><dd class="total cifra">$ {{ pedido.total|floatformat:2 }}</dd>
-        </dl>
+    <section class="pedido-tab-panel activa" id="panel-pedido" role="tabpanel" aria-labelledby="tab-pedido">
+      <div class="pedido-resumen-grid">
+        <div class="pedido-resumen-principal">
+          <section class="bloque pedido-bloque">
+            <div class="bloque-cabecera">
+              <h2 class="bloque-titulo">Lo que pidió</h2>
+              {% with total_lineas=pedido.lineas.all|length %}
+                <span class="pedido-articulos">{{ total_lineas }} artículo{{ total_lineas|pluralize }}</span>
+              {% endwith %}
+            </div>
+            <div class="desliza">
+              <table class="table small libro pedido-lineas">
+                <thead>
+                  <tr>
+                    <th>Producto</th>
+                    <th class="col-dato">Cantidad</th>
+                    <th class="col-dato">Precio sin IVA</th>
+                    <th class="col-dato">IVA</th>
+                    <th class="col-dato">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for linea in pedido.lineas.all %}
+                    <tr>
+                      <td>
+                        <span class="listado-titulo">{{ linea.descripcion }}</span>
+                        {% if linea.codigo %}<span class="listado-meta cifra">{{ linea.codigo }}</span>{% endif %}
+                      </td>
+                      <td class="col-dato cifra">{{ linea.cantidad|floatformat:"-3" }}</td>
+                      <td class="col-dato cifra">$ {{ linea.precio_unitario|floatformat:2 }}</td>
+                      <td class="col-dato cifra">
+                        $ {{ linea.iva|floatformat:2 }}
+                        <span class="pedido-tarifa">{{ linea.tarifa_iva|floatformat:"-2" }} %</span>
+                      </td>
+                      <td class="col-dato cifra"><strong>$ {{ linea.total|floatformat:2 }}</strong></td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+
+            <div class="pedido-totales-caja">
+              <dl class="pedido-totales">
+                <dt>Subtotal</dt>
+                <dd class="cifra">$ {{ pedido.subtotal|floatformat:2 }}</dd>
+                <dt>IVA</dt>
+                <dd class="cifra">$ {{ pedido.iva|floatformat:2 }}</dd>
+                <dt class="total">Total del pedido</dt>
+                <dd class="total cifra">$ {{ pedido.total|floatformat:2 }}</dd>
+              </dl>
+            </div>
+          </section>
+
+          {% if pedido.nota %}
+            <section class="bloque pedido-bloque pedido-nota">
+              <h2 class="bloque-titulo">Nota del cliente</h2>
+              <p>{{ pedido.nota|linebreaksbr }}</p>
+            </section>
+          {% endif %}
+        </div>
+
+        <aside class="pedido-resumen-lateral">
+          <div class="resumen pedido-lateral">
+            <div class="pedido-lateral-cabecera">
+              <h2 class="bloque-titulo">Estado del pedido</h2>
+              {% if pedido.anulado %}
+                <span class="chip"><span class="label">anulado</span></span>
+              {% elif pedido.facturado %}
+                <span class="chip success soft"><span class="label">facturado</span></span>
+              {% elif pedido.factura_id %}
+                <span class="chip warning soft"><span class="label">en facturación</span></span>
+              {% else %}
+                <span class="chip info soft"><span class="label">sin facturar</span></span>
+              {% endif %}
+            </div>
+
+            <div class="pedido-dato">
+              <span class="pedido-dato-etiqueta">Entrega</span>
+              <span class="pedido-estado-envio pedido-estado-{{ envio.estado }}">
+                <span class="pedido-estado-punto" aria-hidden="true"></span>
+                {{ envio.get_estado_display }}
+              </span>
+              <span class="pedido-dato-valor">{{ envio.via_de_entrega }}</span>
+            </div>
+
+            <h2 class="bloque-titulo pedido-lateral-titulo">Quién compró</h2>
+            <div class="pedido-datos">
+              <div class="pedido-dato">
+                <span class="pedido-dato-etiqueta">Nombre</span>
+                <span class="pedido-dato-valor pedido-nombre">{{ pedido.nombre }}</span>
+              </div>
+              {% if pedido.identificacion %}
+                <div class="pedido-dato">
+                  <span class="pedido-dato-etiqueta">Cédula o RUC</span>
+                  <span class="pedido-dato-valor cifra">{{ pedido.identificacion }}</span>
+                </div>
+              {% endif %}
+              {% if pedido.telefono %}
+                <div class="pedido-dato">
+                  <span class="pedido-dato-etiqueta">Teléfono</span>
+                  <span class="pedido-dato-valor">{{ pedido.telefono }}</span>
+                </div>
+              {% endif %}
+              {% if pedido.email %}
+                <div class="pedido-dato">
+                  <span class="pedido-dato-etiqueta">Correo</span>
+                  <span class="pedido-dato-valor">{{ pedido.email }}</span>
+                </div>
+              {% endif %}
+              {% if pedido.direccion_completa %}
+                <div class="pedido-dato">
+                  <span class="pedido-dato-etiqueta">Dirección de entrega</span>
+                  <span class="pedido-dato-valor">{{ pedido.direccion_completa }}</span>
+                </div>
+              {% endif %}
+              {% if pedido.cliente %}
+                <div class="pedido-dato">
+                  <span class="pedido-dato-etiqueta">Cliente del catálogo</span>
+                  <a class="enlace pedido-dato-valor" href="{% url 'catalogos:cliente' pedido.cliente.pk %}">
+                    {{ pedido.cliente.razon_social }}
+                  </a>
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        </aside>
       </div>
     </section>
 
-    {% if pedido.nota %}
-      <section class="bloque">
-        <h2 class="bloque-titulo">Nota del cliente</h2>
-        <p>{{ pedido.nota|linebreaksbr }}</p>
-      </section>
-    {% endif %}
+    <section class="pedido-tab-panel" id="panel-envio" role="tabpanel" aria-labelledby="tab-envio">
+      {{ empresas_mensajeria|json_script:"datos-mensajerias" }}
+      <form method="post" class="pedido-envio-formulario" data-envio-form novalidate>
+        {% csrf_token %}
+
+        <div class="pedido-guia-selector">
+          <div class="pedido-guia-selector-texto">
+            <span class="etiqueta">¿Quién entrega el pedido?</span>
+            <p class="ayuda">Elija si la guía la emite la aplicación o una empresa de mensajería.</p>
+          </div>
+          <div class="pedido-tipo-guia" role="radiogroup" aria-label="Tipo de guía">
+            {% for valor, etiqueta in formulario_envio.tipo_guia.field.choices %}
+              <label class="pedido-tipo-opcion">
+                <input type="radio" name="tipo_guia" value="{{ valor }}"
+                       {% if formulario_envio.tipo_guia.value == valor %}checked{% endif %}>
+                <span class="pedido-tipo-opcion-texto">
+                  <strong>{{ etiqueta }}</strong>
+                  <em>
+                    {% if valor == 'propia' %}La emite la aplicación y se envía al SRI.
+                    {% else %}La emite la empresa de mensajería; aquí guarda su número de guía.{% endif %}
+                  </em>
+                </span>
+              </label>
+            {% endfor %}
+          </div>
+          {% if formulario_envio.tipo_guia.errors %}
+            <p class="error">{{ formulario_envio.tipo_guia.errors.0 }}</p>
+          {% endif %}
+        </div>
+
+        <div class="pedido-envio-resumen">
+          <div class="resumen pedido-lateral pedido-guia-resumen"
+               data-solo-propia{% if formulario_envio.tipo_guia.value == 'terceros' %} hidden{% endif %}>
+            <div class="pedido-lateral-cabecera">
+              <h2 class="bloque-titulo">Guía de remisión (SRI)</h2>
+              {% if envio.guia.comprobante_id %}
+                <span class="chip success soft"><span class="label">autorizada</span></span>
+              {% else %}
+                <span class="chip warning soft"><span class="label">borrador</span></span>
+              {% endif %}
+            </div>
+            {% if envio.guia %}
+              {% if envio.guia.comprobante_id %}
+                <p class="pedido-guia-numero cifra">{{ envio.guia.comprobante.numero_comprobante }}</p>
+              {% else %}
+                <p class="pedido-guia-numero">Sin emitir al SRI</p>
+              {% endif %}
+              <p class="ayuda">
+                Se generó al confirmar el pedido. Complete los datos de salida y el
+                transporte, y emítala cuando esté listo.
+              </p>
+              {% if puede_guias %}
+                <div class="acciones-fila">
+                  {% if envio.guia.comprobante_id %}
+                    <a class="button small primary" href="{% url 'comprobantes:ficha' 'guias-remision' envio.guia.pk %}">
+                      <span class="mif-file-text"></span> Ver guía
+                    </a>
+                    <a class="button small outline" href="{% url 'comprobantes:ride' 'guias-remision' envio.guia.pk %}" target="_blank" rel="noopener">
+                      <span class="mif-description"></span> RIDE
+                    </a>
+                  {% else %}
+                    <a class="button small outline primary" href="{% url 'comprobantes:editar' 'guias-remision' envio.guia.pk %}">
+                      <span class="mif-pencil"></span> Revisar guía
+                    </a>
+                  {% endif %}
+                </div>
+              {% endif %}
+            {% else %}
+              <p class="ayuda">Todavía no hay una guía de remisión para este pedido.</p>
+            {% endif %}
+          </div>
+
+          <div class="resumen pedido-lateral pedido-guia-terceros"
+               data-solo-terceros{% if formulario_envio.tipo_guia.value != 'terceros' %} hidden{% endif %}>
+            <div class="pedido-lateral-cabecera">
+              <h2 class="bloque-titulo">Guía de la transportadora</h2>
+              {% if envio.empresa_transporte %}
+                <span class="chip info soft"><span class="label">{{ envio.empresa_transporte }}</span></span>
+              {% endif %}
+            </div>
+            {% if envio.empresa_transporte or envio.codigo_seguimiento or envio.url_seguimiento or envio.estado_transportadora %}
+              <div class="pedido-tracking">
+                {% if envio.codigo_seguimiento %}
+                  <span class="pedido-tracking-empresa cifra">{{ envio.codigo_seguimiento }}</span>
+                {% endif %}
+                {% if envio.estado_transportadora %}
+                  <span class="pedido-tracking-estado">
+                    Transportadora: <strong>{{ envio.estado_transportadora }}</strong>
+                  </span>
+                  {% if envio.detalle_transportadora %}
+                    <span class="pedido-tracking-detalle">{{ envio.detalle_transportadora }}</span>
+                  {% endif %}
+                  {% if envio.ultima_consulta_transportadora %}
+                    <span class="pedido-tracking-codigo">
+                      Consultado {{ envio.ultima_consulta_transportadora|date:"d/m/Y H:i" }}
+                    </span>
+                  {% endif %}
+                {% endif %}
+                {% if envio.url_seguimiento %}
+                  <a class="button small primary" href="{{ envio.url_seguimiento }}" target="_blank" rel="noopener">
+                    <span class="mif-link" aria-hidden="true"></span> Ver tracking
+                  </a>
+                {% endif %}
+              </div>
+            {% else %}
+              <p class="ayuda">
+                Elija la empresa de mensajería y escriba el número de guía: el enlace
+                de seguimiento se arma solo.
+              </p>
+            {% endif %}
+            {% if envio.guia and puede_guias %}
+              <p class="pedido-guia-interna">
+                Guía interna SRI:
+                {% if envio.guia.comprobante_id %}
+                  <span class="cifra">{{ envio.guia.comprobante.numero_comprobante }}</span> ·
+                  <a class="enlace" href="{% url 'comprobantes:ficha' 'guias-remision' envio.guia.pk %}">ver</a> ·
+                  <a class="enlace" href="{% url 'comprobantes:ride' 'guias-remision' envio.guia.pk %}" target="_blank" rel="noopener">RIDE</a>
+                {% else %}
+                  <span>borrador</span> ·
+                  <a class="enlace" href="{% url 'comprobantes:editar' 'guias-remision' envio.guia.pk %}">revisar</a>
+                {% endif %}
+              </p>
+            {% endif %}
+          </div>
+        </div>
+
+        <section class="bloque pedido-envio" id="envio">
+          <div class="pedido-envio-cabecera">
+            <div>
+              <h3 class="pedido-envio-subtitulo">Datos de salida y transporte</h3>
+              <p class="ayuda">Los mismos datos sirven para la guía y para el seguimiento del envío.</p>
+            </div>
+            <div class="pedido-envio-estado">
+              <span class="pedido-estado-envio pedido-estado-{{ envio.estado }}">
+                <span class="pedido-estado-punto" aria-hidden="true"></span>
+                {{ envio.get_estado_display }}
+              </span>
+            </div>
+          </div>
+
+          <div class="pedido-envio-campos">
+            {% for campo in formulario_envio %}
+              {% if campo.name != 'tipo_guia' %}
+                <div class="campo-caja{% if campo.name == 'observaciones' or campo.name == 'url_seguimiento' %} pedido-envio-ancho{% endif %}"
+                  {% if campo.name == 'conductor' or campo.name == 'vehiculo' %}data-solo-propia{% if formulario_envio.tipo_guia.value == 'terceros' %} hidden{% endif %}{% endif %}
+                  {% if campo.name == 'empresa_transporte' or campo.name == 'codigo_seguimiento' or campo.name == 'url_seguimiento' %}data-solo-terceros{% if formulario_envio.tipo_guia.value != 'terceros' %} hidden{% endif %}{% endif %}
+                  {% if campo.name == 'otra_empresa' %}data-solo-terceros data-campo-otra-empresa{% if formulario_envio.tipo_guia.value != 'terceros' or formulario_envio.empresa_transporte.value != '__otra__' %} hidden{% endif %}{% endif %}>
+                  <label class="etiqueta" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                  {{ campo }}
+                  {% if campo.help_text %}<p class="ayuda"{% if campo.name == 'empresa_transporte' %} data-mensajeria-ayuda{% endif %}>{{ campo.help_text }}</p>{% endif %}
+                  {% if campo.errors %}<p class="error">{{ campo.errors.0 }}</p>{% endif %}
+                </div>
+              {% endif %}
+            {% endfor %}
+          </div>
+          {% if formulario_envio.non_field_errors %}
+            <p class="error">{{ formulario_envio.non_field_errors.0 }}</p>
+          {% endif %}
+          <div class="pedido-envio-acciones">
+            {% if puede_gestionar %}
+              <button type="submit" name="accion" value="guardar_envio" class="button outline primary">
+                <span class="mif-floppy-disk" aria-hidden="true"></span> Guardar datos de envío
+              </button>
+              <button type="submit" name="accion" value="emitir_guia" class="button success" data-solo-propia>
+                <span class="mif-truck" aria-hidden="true"></span> Emitir guía de remisión
+              </button>
+              <button type="submit" name="accion" value="consultar_estado" class="button outline dark" data-solo-terceros>
+                <span class="mif-refresh" aria-hidden="true"></span> Consultar estado en transportadora
+              </button>
+            {% else %}
+              <p class="ayuda">Solo puede mirar el envío: hace falta permiso de escritura en pedidos.</p>
+            {% endif %}
+          </div>
+        </section>
+      </form>
+    </section>
+
+    <section class="pedido-tab-panel" id="panel-seguimiento" role="tabpanel" aria-labelledby="tab-seguimiento">
+      <div class="pedido-seguimiento-grid">
+        <div class="pedido-seguimiento-columna">
+          <div class="resumen pedido-lateral pedido-estado-entrega">
+            <div class="pedido-lateral-cabecera">
+              <h2 class="bloque-titulo">Estado de la entrega</h2>
+              <span class="pedido-estado-envio pedido-estado-{{ envio.estado }}">
+                <span class="pedido-estado-punto" aria-hidden="true"></span>
+                {{ envio.get_estado_display }}
+              </span>
+            </div>
+            <p class="pedido-dato-valor">{{ envio.via_de_entrega }}</p>
+            {% if envio.tipo_guia == 'terceros' %}
+              {% if envio.codigo_seguimiento %}
+                <p class="pedido-dato-valor">Guía: <span class="cifra">{{ envio.codigo_seguimiento }}</span></p>
+              {% endif %}
+              {% if envio.estado_transportadora %}
+                <div class="pedido-dato">
+                  <span class="pedido-dato-etiqueta">Estado en la transportadora</span>
+                  <span class="pedido-dato-valor">{{ envio.estado_transportadora }}</span>
+                  {% if envio.detalle_transportadora %}<span class="ayuda">{{ envio.detalle_transportadora }}</span>{% endif %}
+                  {% if envio.ultima_consulta_transportadora %}
+                    <span class="ayuda">Consultado {{ envio.ultima_consulta_transportadora|date:"d/m/Y H:i" }}</span>
+                  {% endif %}
+                </div>
+              {% else %}
+                <p class="ayuda">Aún no hay un estado informado por la transportadora.</p>
+              {% endif %}
+            {% else %}
+              <p class="ayuda">El estado lo va registrando la tienda a medida que prepara y entrega el pedido.</p>
+            {% endif %}
+          </div>
+
+          {% if puede_gestionar %}
+            <form method="post" class="pedido-envio-estado-formulario" novalidate>
+              {% csrf_token %}
+              <input type="hidden" name="accion" value="cambiar_estado">
+              <h3 class="pedido-envio-subtitulo">Registrar estado de entrega</h3>
+              <div class="campo-caja">
+                <label class="etiqueta" for="{{ formulario_estado.estado.id_for_label }}">{{ formulario_estado.estado.label }}</label>
+                {{ formulario_estado.estado }}
+                {% if formulario_estado.estado.errors %}<p class="error">{{ formulario_estado.estado.errors.0 }}</p>{% endif %}
+              </div>
+              <div class="campo-caja">
+                <label class="etiqueta" for="{{ formulario_estado.estado_transportadora.id_for_label }}">{{ formulario_estado.estado_transportadora.label }}</label>
+                {{ formulario_estado.estado_transportadora }}
+                {% if formulario_estado.estado_transportadora.help_text %}<p class="ayuda">{{ formulario_estado.estado_transportadora.help_text }}</p>{% endif %}
+                {% if formulario_estado.estado_transportadora.errors %}<p class="error">{{ formulario_estado.estado_transportadora.errors.0 }}</p>{% endif %}
+              </div>
+              <div class="campo-caja">
+                <label class="etiqueta" for="{{ formulario_estado.nota.id_for_label }}">{{ formulario_estado.nota.label }}</label>
+                {{ formulario_estado.nota }}
+                {% if formulario_estado.nota.errors %}<p class="error">{{ formulario_estado.nota.errors.0 }}</p>{% endif %}
+              </div>
+              <button type="submit" class="button primary">
+                <span class="mif-checkmark" aria-hidden="true"></span> Guardar estado
+              </button>
+            </form>
+          {% endif %}
+        </div>
+
+        <div class="pedido-envio-historial">
+          <h3 class="pedido-envio-subtitulo">Historial del envío</h3>
+          <ol class="pedido-timeline">
+            {% for cambio in cambios_envio %}
+              <li>
+                <span class="pedido-timeline-punto pedido-estado-{{ cambio.estado }}" aria-hidden="true"></span>
+                <div>
+                  <strong>{{ cambio.get_estado_display }}</strong>
+                  <span class="tarjeta-meta">
+                    {{ cambio.creado|date:"d/m/Y H:i" }}
+                    {% if cambio.usuario %}· {% firstof cambio.usuario.get_full_name cambio.usuario.get_username %}{% endif %}
+                  </span>
+                  {% if cambio.nota %}<p>{{ cambio.nota }}</p>{% endif %}
+                </div>
+              </li>
+            {% empty %}
+              <li class="pedido-timeline-vacio">Todavía no hay estados registrados.</li>
+            {% endfor %}
+          </ol>
+        </div>
+      </div>
+    </section>
   </div>
-
-  <aside class="columna-lateral">
-    <div class="resumen">
-      <h2 class="bloque-titulo">Estado</h2>
-      <p>
-        {% if pedido.anulado %}
-          <span class="chip"><span class="label">anulado</span></span>
-        {% elif pedido.facturado %}
-          <span class="chip success soft"><span class="label">facturado</span></span>
-        {% elif pedido.factura_id %}
-          <span class="chip warning soft"><span class="label">en facturación</span></span>
-        {% else %}
-          <span class="chip info soft"><span class="label">sin facturar</span></span>
-        {% endif %}
-      </p>
-
-      <h2 class="bloque-titulo" style="margin-top:1.2rem">Quién compró</h2>
-      <p class="pedido-nombre">{{ pedido.nombre }}</p>
-      {% if pedido.identificacion %}<p class="cifra">{{ pedido.identificacion }}</p>{% endif %}
-      {% if pedido.telefono %}<p>{{ pedido.telefono }}</p>{% endif %}
-      {% if pedido.email %}<p>{{ pedido.email }}</p>{% endif %}
-      {% if pedido.direccion %}<p>{{ pedido.direccion }}</p>{% endif %}
-      {% if pedido.cliente %}
-        <p class="ayuda">
-          Cliente del catálogo:
-          <a class="enlace" href="{% url 'catalogos:cliente' pedido.cliente.pk %}">{{ pedido.cliente.razon_social }}</a>
-        </p>
-      {% endif %}
-    </div>
-  </aside>
 </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/envios.js' %}?v={{ sello_estatico }}"></script>
 {% endblock %}

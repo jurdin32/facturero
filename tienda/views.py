@@ -25,12 +25,14 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 from factec.django import conf
 from factec.django.models import EstadoComprobante
+from factec.excepciones import ErrorFacturacion, ErrorRevision
 from factec.modelos import cuantizar
 from personalize_options.decoradores import (
     exigir_escritura,
     requiere_lectura,
 )
 
+from facturero.documentos_sri import estado_de
 from facturero.marco import marco
 from multitienda.models import Tienda
 
@@ -42,10 +44,16 @@ from .eventos import (
     guardar_mensaje,
     marcar_leidos,
 )
+from . import envios as envios_servicios
+from .mensajerias import ConsultaTransportadoraError, empresas_para_json
 from .forms import (
     FormularioCategoria,
+    FormularioDireccionEntrega,
     FormularioEntradaComprador,
+    FormularioEnvioPedido,
+    FormularioEstadoEnvio,
     FormularioPedido,
+    FormularioPerfilComprador,
     FormularioPregunta,
     FormularioRegistroComprador,
     FormularioResena,
@@ -54,6 +62,7 @@ from .forms import (
 from .models import (
     Categoria,
     Conversacion,
+    DireccionEntrega,
     Mensaje,
     Pedido,
     Pregunta,
@@ -64,7 +73,9 @@ from .models import (
 from .servicios import (
     compras_sin_resenar,
     crear_pedido,
+    datos_de_comprador,
     factura_del_pedido,
+    guardar_datos_de_comprador,
     puede_resenar,
 )
 
@@ -984,28 +995,28 @@ def confirmar(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpRe
         messages.info(request, "El carrito está vacío: elija algo primero.")
         return redirect(_url(request, "portada"))
 
+    usuario = request.user if request.user.is_authenticated else None
     if request.method == "POST":
-        formulario = FormularioPedido(request.POST)
+        formulario = FormularioPedido(request.POST, usuario=usuario)
         if formulario.is_valid():
             try:
                 pedido = crear_pedido(
                     el_carrito,
                     formulario.cleaned_data,
                     tienda=tienda,
-                    usuario=request.user if request.user.is_authenticated else None,
+                    usuario=usuario,
                 )
             except ValidationError as error:
                 messages.error(request, error.messages[0])
             else:
+                if usuario is not None:
+                    guardar_datos_de_comprador(usuario, formulario.cleaned_data)
                 return redirect(_url(request, "gracias", referencia=pedido.referencia))
     else:
-        iniciales: Dict[str, Any] = {}
-        if request.user.is_authenticated:
-            if request.user.first_name:
-                iniciales["nombre"] = request.user.get_full_name() or request.user.first_name
-            if request.user.email:
-                iniciales["email"] = request.user.email
-        formulario = FormularioPedido(initial=iniciales)
+        iniciales: Dict[str, Any] = (
+            datos_de_comprador(usuario) if usuario is not None else {}
+        )
+        formulario = FormularioPedido(initial=iniciales, usuario=usuario)
 
     contexto = {
         **_publico_de(request, tienda),
@@ -1020,7 +1031,8 @@ def gracias(request: HttpRequest, referencia: Any, tienda_slug: Optional[str] = 
     tienda = _tienda(request, tienda_slug)
     pedido = get_object_or_404(
         _en_tienda(
-            Pedido.objects.select_related("cliente").prefetch_related("lineas"), tienda
+            Pedido.objects.select_related("cliente", "envio").prefetch_related("lineas"),
+            tienda,
         ),
         referencia=referencia,
     )
@@ -1052,16 +1064,100 @@ def cuenta(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpRespo
         )
     correo = (request.user.email or "").strip()
     ambito_de_la_cuenta = tienda if tienda_slug is not None else None
-    pedidos = (
-        _en_tienda(
-            Pedido.objects.select_related("factura").prefetch_related("lineas"),
-            ambito_de_la_cuenta,
-        )
-        .filter(email__iexact=correo)
-        .order_by("-creado", "-pk")
-        if correo
-        else Pedido.objects.none()
+    consulta_pedidos = _en_tienda(
+        Pedido.objects.select_related("factura", "tienda", "envio").prefetch_related("lineas"),
+        ambito_de_la_cuenta,
     )
+    filtro_pedidos = Q(usuario=request.user)
+    if correo:
+        filtro_pedidos |= Q(email__iexact=correo)
+    pedidos = consulta_pedidos.filter(filtro_pedidos).order_by("-creado", "-pk")
+
+    direcciones = DireccionEntrega.objects.filter(usuario=request.user).order_by(
+        "-predeterminada", "-actualizada", "-pk"
+    )
+    formulario_perfil = FormularioPerfilComprador(usuario=request.user)
+    formulario_direccion = FormularioDireccionEntrega(usuario=request.user)
+    direccion_editada = None
+    panel_inicial = ""
+    if request.method == "POST":
+        accion = request.POST.get("accion") or ""
+        if accion == "guardar_perfil":
+            formulario_perfil = FormularioPerfilComprador(
+                request.POST, usuario=request.user
+            )
+            if formulario_perfil.is_valid():
+                formulario_perfil.save()
+                messages.success(
+                    request,
+                    "Sus datos personales quedaron guardados. Se usarán para "
+                    "completar sus próximos pedidos.",
+                )
+                return redirect(f"{_url(request, 'cuenta')}#panel-datos")
+            panel_inicial = "panel-datos"
+        elif accion == "guardar_direccion":
+            direccion_id = request.POST.get("direccion_id") or ""
+            if str(direccion_id).isdigit():
+                direccion_editada = get_object_or_404(
+                    DireccionEntrega, pk=int(direccion_id), usuario=request.user
+                )
+            formulario_direccion = FormularioDireccionEntrega(
+                request.POST, instance=direccion_editada, usuario=request.user
+            )
+            if formulario_direccion.is_valid():
+                direccion = formulario_direccion.save()
+                messages.success(
+                    request, f"La dirección «{direccion.alias}» quedó guardada."
+                )
+                return redirect(f"{_url(request, 'cuenta')}#panel-datos")
+            panel_inicial = "panel-datos"
+        elif accion == "eliminar_direccion":
+            direccion = get_object_or_404(
+                DireccionEntrega,
+                pk=request.POST.get("direccion") or 0,
+                usuario=request.user,
+            )
+            alias = direccion.alias
+            era_predeterminada = direccion.predeterminada
+            direccion.delete()
+            if era_predeterminada:
+                siguiente = (
+                    DireccionEntrega.objects.filter(usuario=request.user)
+                    .order_by("-actualizada", "-pk")
+                    .first()
+                )
+                if siguiente is not None:
+                    siguiente.predeterminada = True
+                    siguiente.save(update_fields=["predeterminada", "actualizada"])
+            messages.success(request, f"La dirección «{alias}» quedó eliminada.")
+            return redirect(f"{_url(request, 'cuenta')}#panel-datos")
+        elif accion == "predeterminada_direccion":
+            direccion = get_object_or_404(
+                DireccionEntrega,
+                pk=request.POST.get("direccion") or 0,
+                usuario=request.user,
+            )
+            DireccionEntrega.objects.filter(usuario=request.user).update(
+                predeterminada=False
+            )
+            direccion.predeterminada = True
+            direccion.save(update_fields=["predeterminada", "actualizada"])
+            messages.success(
+                request, f"«{direccion.alias}» quedó como dirección principal."
+            )
+            return redirect(f"{_url(request, 'cuenta')}#panel-datos")
+        else:
+            messages.error(request, "No se reconoció la acción.")
+            panel_inicial = "panel-datos"
+    else:
+        editar_id = request.GET.get("editar_direccion") or ""
+        if str(editar_id).isdigit():
+            direccion_editada = direcciones.filter(pk=int(editar_id)).first()
+            if direccion_editada is not None:
+                formulario_direccion = FormularioDireccionEntrega(
+                    instance=direccion_editada, usuario=request.user
+                )
+                panel_inicial = "panel-datos"
     preguntas = (
         Pregunta.objects.filter(usuario=request.user)
         .select_related("producto")
@@ -1088,6 +1184,11 @@ def cuenta(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpRespo
             total_preguntas=pagina_preguntas.paginator.count,
             pagina_preguntas=pagina_preguntas,
             conversaciones=conversaciones,
+            direcciones=direcciones,
+            formulario_perfil=formulario_perfil,
+            formulario_direccion=formulario_direccion,
+            direccion_editada=direccion_editada,
+            panel_inicial=panel_inicial,
         ),
     )
 
@@ -1330,7 +1431,7 @@ def _pedido_buscado(
     if not limpio.isdigit():
         return None
     return (
-        _en_tienda(Pedido.objects.select_related("factura"), tienda)
+        _en_tienda(Pedido.objects.select_related("factura", "envio"), tienda)
         .prefetch_related("lineas")
         .filter(pk=int(limpio))
         .filter(Q(email__iexact=contacto) | Q(identificacion=contacto))
@@ -1379,7 +1480,7 @@ def categoria_form(request: HttpRequest, pk: Optional[int] = None) -> HttpRespon
         if formulario.is_valid():
             guardada = formulario.save()
             messages.success(request, f"«{guardada.nombre}» quedó guardada.")
-            return redirect("gestion_tienda:categorias")
+            return redirect("gestion_tienda:categoria_editar", pk=guardada.pk)
         messages.error(request, "Revise lo que está marcado en rojo.")
     else:
         formulario = FormularioCategoria(instance=objeto)
@@ -1439,21 +1540,154 @@ def pedidos(request: HttpRequest) -> HttpResponse:
 @login_required
 @requiere_lectura("pedidos")
 def pedido(request: HttpRequest, pk: int) -> HttpResponse:
-    """Un pedido, con lo que se pidió y lo que se cobra."""
+    """Un pedido, con lo que se pidió, lo que se cobra y su envío."""
     tienda, _todas = _espacio_de_trabajo(request)
     el_pedido = get_object_or_404(
         _en_tienda(
-            Pedido.objects.select_related("cliente", "factura").prefetch_related(
+            Pedido.objects.select_related("cliente", "factura", "envio").prefetch_related(
                 "lineas__producto"
             ),
             tienda,
         ),
         pk=pk,
     )
+    envio = envios_servicios.crear_envio_para_pedido(el_pedido, request.user)
+    if el_pedido.factura_id:
+        envios_servicios.sincronizar_documento_sustento(el_pedido, request.user)
+        envio.refresh_from_db()
+    formulario_envio = FormularioEnvioPedido(instance=envio, tienda=tienda)
+    formulario_estado = FormularioEstadoEnvio(
+        initial={
+            "estado": envio.estado,
+            "estado_transportadora": envio.estado_transportadora,
+        }
+    )
+
+    tab_inicial = "panel-pedido"
+    if request.method == "POST":
+        exigir_escritura(request, "pedidos")
+        accion = request.POST.get("accion") or ""
+        if accion in {"guardar_envio", "emitir_guia"}:
+            tab_inicial = "panel-envio"
+            formulario_envio = FormularioEnvioPedido(
+                request.POST, instance=envio, tienda=tienda
+            )
+            if formulario_envio.is_valid():
+                envio = formulario_envio.save()
+                envios_servicios.sincronizar_guia(envio, request.user)
+                if accion == "guardar_envio":
+                    messages.success(
+                        request,
+                        "Datos de envío guardados. La guía de remisión quedó actualizada.",
+                    )
+                    return redirect(
+                        f"{reverse('gestion_tienda:pedido', args=[el_pedido.pk])}#envio"
+                    )
+                try:
+                    registro = envios_servicios.emitir_guia(envio, request.user)
+                except ValidationError as error:
+                    messages.error(
+                        request,
+                        error.messages[0] if error.messages else str(error),
+                    )
+                except ErrorRevision as error:
+                    messages.error(request, f"No se emitió la guía: {error}")
+                except ErrorFacturacion as error:
+                    messages.error(request, f"Falló la emisión de la guía: {error}")
+                else:
+                    if registro.autorizado:
+                        messages.success(
+                            request,
+                            f"Guía de remisión {registro.secuencial} autorizada por el SRI.",
+                        )
+                    elif getattr(registro, "mensajes", None):
+                        for aviso in registro.mensajes:
+                            messages.warning(request, aviso.get("mensaje") or str(aviso))
+                    else:
+                        messages.warning(
+                            request,
+                            f"La guía quedó en {estado_de(registro)}. "
+                            "Puede reintentar desde aquí.",
+                        )
+                    return redirect(
+                        f"{reverse('gestion_tienda:pedido', args=[el_pedido.pk])}#envio"
+                    )
+            else:
+                messages.error(request, "Revise los datos de envío.")
+        elif accion == "cambiar_estado":
+            tab_inicial = "panel-seguimiento"
+            formulario_estado = FormularioEstadoEnvio(request.POST)
+            if formulario_estado.is_valid():
+                try:
+                    envio = envios_servicios.cambiar_estado(
+                        envio,
+                        formulario_estado.cleaned_data["estado"],
+                        formulario_estado.cleaned_data.get("nota") or "",
+                        request.user,
+                        estado_transportadora=(
+                            formulario_estado.cleaned_data.get("estado_transportadora")
+                            or None
+                        ),
+                    )
+                except ValidationError as error:
+                    messages.error(request, error.messages[0])
+                else:
+                    messages.success(
+                        request,
+                        f"Estado del envío actualizado a «{envio.get_estado_display()}».",
+                    )
+                    return redirect(
+                        f"{reverse('gestion_tienda:pedido', args=[el_pedido.pk])}#seguimiento"
+                    )
+            else:
+                messages.error(request, "Revise el estado del envío.")
+        elif accion == "consultar_estado":
+            tab_inicial = "panel-envio"
+            estado_antes = envio.estado
+            try:
+                envio, resultado = envios_servicios.consultar_estado_transportadora(
+                    envio, request.user
+                )
+            except ValidationError as error:
+                messages.error(
+                    request,
+                    error.messages[0] if error.messages else str(error),
+                )
+            except ConsultaTransportadoraError as error:
+                messages.error(request, str(error))
+            else:
+                if envio.estado != estado_antes:
+                    messages.success(
+                        request,
+                        "El estado del envío cambió a «"
+                        f"{envio.get_estado_display()}» según "
+                        f"{envio.empresa_transporte or 'la transportadora'}.",
+                    )
+                else:
+                    messages.info(
+                        request,
+                        f"{envio.empresa_transporte or 'La transportadora'} informa: "
+                        f"{envio.estado_transportadora or 'sin novedades'}.",
+                    )
+                return redirect(
+                    f"{reverse('gestion_tienda:pedido', args=[el_pedido.pk])}#envio"
+                )
+        else:
+            messages.error(request, "No se reconoció la acción.")
+
     return render(
         request,
         "tienda/pedido.html",
-        {**marco(request), "pedido": el_pedido},
+        {
+            **marco(request),
+            "pedido": el_pedido,
+            "envio": envio,
+            "formulario_envio": formulario_envio,
+            "formulario_estado": formulario_estado,
+            "cambios_envio": envio.cambios.select_related("usuario")[:30],
+            "empresas_mensajeria": empresas_para_json(),
+            "tab_inicial": tab_inicial,
+        },
     )
 
 
@@ -1469,7 +1703,7 @@ def facturar(request: HttpRequest, pk: int) -> HttpResponse:
         messages.info(request, "Ese pedido ya tiene factura.")
         return redirect("gestion_tienda:pedido", pk=pk)
     try:
-        factura = factura_del_pedido(el_pedido)
+        factura = factura_del_pedido(el_pedido, usuario=request.user)
     except ValidationError as error:
         messages.error(request, error.messages[0])
         return redirect("gestion_tienda:pedido", pk=pk)

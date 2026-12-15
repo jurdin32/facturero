@@ -14,41 +14,84 @@
 </div>
 {% include "multitienda/_invitaciones.html" %}
 
-<div class="row">
-  {% for t in tiendas %}
-    <div class="cell-12 cell-md-6 cell-lg-4">
-      <article class="reporte-tarjeta">
-        <h2 class="reporte-tarjeta-titulo">
-          <span class="mif-shop"></span> {{ t.nombre }}
-          {% if not t.activa %}<span class="chip small warning soft"><span class="label">inactiva</span></span>{% endif %}
-        </h2>
-        <p class="reporte-tarjeta-texto">/{{ t.slug }}/ · RUC {{ t.ruc|default:"—" }} · {{ t.descripcion|default:"Sin descripción" }}</p>
-        <p class="reporte-tarjeta-base">
-          Administrador: {% if t.administrador %}{{ t.administrador.get_full_name|default:t.administrador.username }}{% else %}Sin asignar{% endif %}<br>
-          {% with pct=t.porcentaje_ganancia|default_if_none:porcentaje_global %}Ganancia: {{ pct|floatformat:"-2" }} %{% endwith %}
-        </p>
-        {% if t.reputacion_datos %}
-          <p class="reporte-tarjeta-texto">
-            {% if t.reputacion_datos.total_resenas %}
-              <span class="reputacion-estrellas" aria-hidden="true">{% for i in "12345" %}{% if forloop.counter <= t.reputacion_datos.estrellas %}★{% else %}☆{% endif %}{% endfor %}</span>
-              {{ t.reputacion_datos.promedio|floatformat:1 }} · {{ t.reputacion_datos.nivel }} ({{ t.reputacion_datos.total_resenas }})
-            {% else %}Sin reseñas todavía · Nuevo{% endif %}
-          </p>
-        {% endif %}
-        <p class="listado-chips">
-          <span class="chip small info soft"><span class="label">{{ t.usuarios_cantidad }} usuario{{ t.usuarios_cantidad|pluralize }}</span></span>
-          <span class="chip small success soft"><span class="label">$ {{ t.total_ventas|floatformat:2 }} en ventas</span></span>
-          <span class="chip small primary soft"><span class="label">$ {{ t.total_ganancia|floatformat:2 }} de ganancia</span></span>
-        </p>
-        <div class="reporte-tarjeta-acciones">
-          <a class="button primary small" href="{% url 'multitienda:tienda_detalle' t.pk %}"><span class="mif-eye"></span> Ver</a>
-          <a class="button small" href="{% url 'multitienda:tienda_editar' t.pk %}"><span class="mif-pencil"></span> Editar</a>
-          <a class="button small outline" href="{{ t.url_publica }}" target="_blank" rel="noopener"><span class="mif-external"></span> Vitrina</a>
+{% if tiendas %}
+  <div class="tiendas-rejilla">
+    {% for t in tiendas %}
+      <article class="tienda-ficha{% if not t.activa %} tienda-ficha-inactiva{% endif %}">
+        <header class="tienda-ficha-cabecera">
+          <span class="tienda-ficha-marca" aria-hidden="true"><span class="mif-shop"></span></span>
+          <div class="tienda-ficha-identidad">
+            <div class="tienda-ficha-nombre-linea">
+              <h2 class="tienda-ficha-nombre">{{ t.nombre }}</h2>
+              <span class="tienda-estado {% if t.activa %}activa{% else %}inactiva{% endif %}">
+                <i aria-hidden="true"></i>{% if t.activa %}Activa{% else %}Inactiva{% endif %}
+              </span>
+            </div>
+            <a class="tienda-ficha-url" href="{{ t.url_publica }}" target="_blank" rel="noopener">
+              /{{ t.slug }}/ <span class="mif-external" aria-hidden="true"></span>
+            </a>
+          </div>
+        </header>
+
+        <p class="tienda-ficha-descripcion">{{ t.descripcion|default:"Sin descripción" }}</p>
+
+        <dl class="tienda-ficha-datos">
+          <div class="tienda-dato tienda-dato-ancho">
+            <dt>Administrador</dt>
+            <dd>{% if t.administrador %}{{ t.administrador.get_full_name|default:t.administrador.username }}{% else %}<span class="tenue">Sin asignar</span>{% endif %}</dd>
+          </div>
+          <div class="tienda-dato">
+            <dt>RUC</dt>
+            <dd class="cifra">{{ t.ruc|default:"—" }}</dd>
+          </div>
+          <div class="tienda-dato">
+            <dt>Ganancia</dt>
+            <dd>
+              {% with pct=t.porcentaje_ganancia|default_if_none:porcentaje_global %}
+                <span class="tienda-porcentaje">{{ pct|floatformat:"-2" }} %</span>
+              {% endwith %}
+            </dd>
+          </div>
+          <div class="tienda-dato tienda-dato-ancho">
+            <dt>Reputación</dt>
+            <dd>
+              {% if t.reputacion_datos.total_resenas %}
+                <span class="tienda-reputacion">
+                  <span class="reputacion-estrellas" aria-hidden="true">{% for i in "12345" %}{% if forloop.counter <= t.reputacion_datos.estrellas %}★{% else %}☆{% endif %}{% endfor %}</span>
+                  <strong>{{ t.reputacion_datos.promedio|floatformat:1 }}</strong>
+                  <span class="tenue">{{ t.reputacion_datos.nivel }} ({{ t.reputacion_datos.total_resenas }})</span>
+                </span>
+              {% else %}
+                <span class="tenue">Sin reseñas todavía · Nuevo</span>
+              {% endif %}
+            </dd>
+          </div>
+        </dl>
+
+        <div class="tienda-ficha-metricas">
+          <div class="tienda-metrica">
+            <span>Usuarios</span>
+            <strong>{{ t.usuarios_cantidad }}</strong>
+          </div>
+          <div class="tienda-metrica">
+            <span>Ventas</span>
+            <strong class="cifra">$ {{ t.total_ventas|floatformat:2 }}</strong>
+          </div>
+          <div class="tienda-metrica tienda-metrica-destacada">
+            <span>Ganancia</span>
+            <strong class="cifra">$ {{ t.total_ganancia|floatformat:2 }}</strong>
+          </div>
         </div>
+
+        <footer class="tienda-ficha-acciones">
+          <a class="button primary small" href="{% url 'multitienda:tienda_detalle' t.pk %}"><span class="mif-eye"></span> Ver</a>
+          <a class="button outline small" href="{% url 'multitienda:tienda_editar' t.pk %}"><span class="mif-pencil"></span> Editar</a>
+          <a class="button outline small" href="{{ t.url_publica }}" target="_blank" rel="noopener"><span class="mif-external"></span> Vitrina</a>
+        </footer>
       </article>
-    </div>
-  {% empty %}
-    <div class="cell-12"><div class="vacio"><p>Todavía no hay tiendas.</p><p class="tenue">Cree la primera con su usuario administrador.</p></div></div>
-  {% endfor %}
-</div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="vacio"><p>Todavía no hay tiendas.</p><p class="tenue">Cree la primera con su usuario administrador.</p></div>
+{% endif %}
 {% endblock %}

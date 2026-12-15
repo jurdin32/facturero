@@ -115,12 +115,24 @@
   }
 
   function notificarInventario(texto) {
-    if (!texto || !window.Metro || !Metro.notify) return;
-    Metro.notify.create(texto, "Inventario", {
-      clsNotify: "notify-error",
-      width: Math.min(380, window.innerWidth - 40),
-      timeout: 5000,
-    });
+    if (!texto) return;
+    if (window.mensajeSistema) {
+      window.mensajeSistema({
+        tipo: "error",
+        eyebrow: "Inventario",
+        titulo: "No se pudo agregar la cantidad",
+        texto: texto,
+        boton: "Entendido",
+      });
+      return;
+    }
+    if (window.Metro && Metro.notify) {
+      Metro.notify.create(texto, "Inventario", {
+        clsNotify: "notify-error",
+        width: Math.min(380, window.innerWidth - 40),
+        timeout: 5000,
+      });
+    }
   }
 
   function limitarCantidad(fila) {
@@ -794,12 +806,24 @@
   }
 
   function notificarCliente(texto, tipo) {
-    if (!texto || !window.Metro || !Metro.notify) return;
-    Metro.notify.create(texto, "Cliente", {
-      clsNotify: tipo === "ok" ? "notify-cliente-ok" : "",
-      width: Math.min(380, window.innerWidth - 40),
-      timeout: tipo === "ok" ? 6000 : 4000,
-    });
+    if (!texto) return;
+    if (window.mensajeSistema) {
+      window.mensajeSistema({
+        tipo: tipo === "ok" ? "success" : "info",
+        eyebrow: "Cliente",
+        titulo: tipo === "ok" ? "Cliente agregado" : "Aviso del cliente",
+        texto: texto,
+        boton: "Aceptar",
+      });
+      return;
+    }
+    if (window.Metro && Metro.notify) {
+      Metro.notify.create(texto, "Cliente", {
+        clsNotify: tipo === "ok" ? "notify-cliente-ok" : "",
+        width: Math.min(380, window.innerWidth - 40),
+        timeout: tipo === "ok" ? 6000 : 4000,
+      });
+    }
   }
 
   function limpiarCliente(mensaje) {

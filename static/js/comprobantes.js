@@ -785,8 +785,8 @@
     var caja = abrirModal({
       titulo: tabla.dataset.titulo + " " + numeroDeLaFila(fila),
       icono: '<span class="mif-file-text"></span>',
-      ancho: Math.min(940, window.innerWidth - 40),
-      alto: Math.min(620, window.innerHeight - 80),
+      ancho: Math.min(1020, window.innerWidth - 40),
+      alto: Math.min(760, window.innerHeight - 80),
       formulario: fila.closest("form"),
     });
     if (!caja) return;
@@ -1263,8 +1263,19 @@
     return claves;
   }
 
-  /** Un aviso de los de la casa, si Metro está a mano. */
+  /** Un aviso de los de la casa: modal si está el componente, si no un toast. */
   function avisar(texto) {
+    if (!texto) return;
+    if (window.mensajeSistema) {
+      window.mensajeSistema({
+        tipo: "warning",
+        eyebrow: "Líneas del comprobante",
+        titulo: "Hay líneas repetidas",
+        texto: texto,
+        boton: "Entendido",
+      });
+      return;
+    }
     if (window.Metro && window.Metro.toast) {
       window.Metro.toast.create({ message: texto, timeout: 4000 });
     }

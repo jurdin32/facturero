@@ -74,6 +74,25 @@ class MovimientoCajaForm(forms.Form):
     )
 
 
+class CorregirMovimientoForm(MovimientoCajaForm):
+    """Corrige un movimiento manual: los mismos datos y el motivo de la corrección."""
+
+    nota_correccion = forms.CharField(
+        label="Motivo de la corrección",
+        max_length=200,
+        required=False,
+        widget=forms.TextInput(
+            attrs=caja(icono="pencil", placeholder="Por qué se corrige (opcional)")
+        ),
+    )
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["tipo"].widget = forms.RadioSelect(
+            attrs={"class": "correccion-tipo"}
+        )
+
+
 class CerrarCajaForm(forms.Form):
     """El cierre: el desglose de lo contado manda, con el total a la vista.
 

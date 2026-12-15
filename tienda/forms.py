@@ -15,16 +15,35 @@ from django import forms
 from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 from django.utils.http import url_has_allowed_host_and_scheme
 
-from facturero.controles import caja, desplegable
+from factec.django.documentos import Conductor, Vehiculo
+from facturero.controles import caja, de_fecha, desplegable
 
-from .models import Categoria, Pedido, Pregunta, Resena
+from .mensajerias import (
+    EMPRESAS_MENSAJERIA,
+    construir_url,
+    detectar_desde_url,
+    empresa_por_nombre,
+)
+from .models import (
+    Categoria,
+    DireccionEntrega,
+    EnvioPedido,
+    Pedido,
+    Pregunta,
+    Resena,
+)
 
 __all__ = [
     "FormularioCategoria",
+    "FormularioDireccionEntrega",
+    "FormularioEnvioPedido",
     "FormularioEntradaComprador",
+    "FormularioEstadoEnvio",
     "FormularioPedido",
+    "FormularioPerfilComprador",
     "FormularioPregunta",
     "FormularioRegistroComprador",
     "FormularioResena",
@@ -171,18 +190,203 @@ class FormularioRegistroComprador(forms.Form):
         return usuario
 
 
+class FormularioPerfilComprador(forms.Form):
+    """Los datos personales del comprador para completar sus pedidos solos."""
+
+    nombre = forms.CharField(
+        label="Nombre y apellido",
+        max_length=150,
+        widget=forms.TextInput(
+            attrs={"autocomplete": "name", "placeholder": "Como consta en la cédula"}
+        ),
+    )
+    email = forms.EmailField(
+        label="Correo electrónico",
+        max_length=254,
+        widget=forms.EmailInput(
+            attrs={"autocomplete": "email", "placeholder": "nombre@ejemplo.com"}
+        ),
+    )
+    identificacion = forms.CharField(
+        label="Cédula o RUC",
+        max_length=20,
+        required=False,
+        widget=forms.TextInput(
+            attrs={
+                "inputmode": "numeric",
+                "autocomplete": "off",
+                "placeholder": "Opcional: sin ella se factura a consumidor final",
+            }
+        ),
+        help_text="Opcional. Con ella su factura sale a su nombre.",
+    )
+    telefono = forms.CharField(
+        label="Teléfono",
+        max_length=20,
+        required=False,
+        widget=forms.TextInput(
+            attrs={
+                "type": "tel",
+                "autocomplete": "tel",
+                "placeholder": "Para coordinar la entrega",
+            }
+        ),
+    )
+    def __init__(self, *args: Any, usuario: Any = None, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.usuario = usuario
+        if usuario is not None and not self.is_bound:
+            from .servicios import datos_de_comprador
+
+            for campo, valor in datos_de_comprador(usuario).items():
+                if campo in self.fields and valor:
+                    self.initial.setdefault(campo, valor)
+
+    def clean_nombre(self) -> str:
+        nombre = (self.cleaned_data.get("nombre") or "").strip()
+        if not nombre:
+            raise forms.ValidationError("Escriba su nombre.")
+        return nombre
+
+    def clean_email(self) -> str:
+        email = (self.cleaned_data.get("email") or "").strip().lower()
+        usuarios = get_user_model().objects.filter(email__iexact=email)
+        if self.usuario is not None:
+            usuarios = usuarios.exclude(pk=self.usuario.pk)
+        if usuarios.exists():
+            raise forms.ValidationError("Ya existe otra cuenta con ese correo.")
+        return email
+
+    def clean_identificacion(self) -> str:
+        identificacion = re.sub(r"\D", "", self.cleaned_data.get("identificacion") or "")
+        if identificacion and len(identificacion) not in (10, 13):
+            raise forms.ValidationError("La cédula tiene 10 dígitos y el RUC, 13.")
+        return identificacion
+
+    def save(self) -> Any:
+        from .models import PerfilComprador
+
+        usuario = self.usuario
+        usuario.first_name = self.cleaned_data["nombre"][:150]
+        usuario.last_name = ""
+        usuario.email = self.cleaned_data["email"]
+        usuario.save(update_fields=["first_name", "last_name", "email"])
+        perfil, _creado = PerfilComprador.objects.get_or_create(usuario=usuario)
+        perfil.identificacion = self.cleaned_data.get("identificacion") or ""
+        perfil.telefono = (self.cleaned_data.get("telefono") or "").strip()
+        perfil.save()
+        return perfil
+
+
+class FormularioDireccionEntrega(forms.ModelForm):
+    """Una dirección de entrega guardada por el comprador."""
+
+    class Meta:
+        model = DireccionEntrega
+        fields = ["alias", "direccion", "ciudad", "predeterminada"]
+        labels = {
+            "alias": "Nombre de la dirección",
+            "direccion": "Dirección de entrega",
+            "ciudad": "Ciudad",
+            "predeterminada": "Usar como dirección principal",
+        }
+        widgets = {
+            "alias": forms.TextInput(
+                attrs={"placeholder": "Casa, trabajo, familia…", "maxlength": 80}
+            ),
+            "direccion": forms.TextInput(
+                attrs={
+                    "autocomplete": "street-address",
+                    "placeholder": "Calle, número, sector, referencia",
+                    "maxlength": 300,
+                }
+            ),
+            "ciudad": forms.TextInput(
+                attrs={
+                    "autocomplete": "address-level2",
+                    "placeholder": "Quito, Guayaquil, Cuenca…",
+                    "maxlength": 120,
+                }
+            ),
+        }
+
+    def __init__(self, *args: Any, usuario: Any = None, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.usuario = usuario
+        self.fields["ciudad"].required = True
+        self.fields["ciudad"].error_messages["required"] = (
+            "Escriba la ciudad de la dirección."
+        )
+        if (
+            usuario is not None
+            and not self.instance.pk
+            and not DireccionEntrega.objects.filter(usuario=usuario).exists()
+        ):
+            self.fields["predeterminada"].initial = True
+
+    def clean_ciudad(self) -> str:
+        ciudad = (self.cleaned_data.get("ciudad") or "").strip()
+        if not ciudad:
+            raise forms.ValidationError("Escriba la ciudad de la dirección.")
+        return ciudad
+
+    def clean_direccion(self) -> str:
+        direccion = (self.cleaned_data.get("direccion") or "").strip()
+        ciudad = (self.cleaned_data.get("ciudad") or "").strip()
+        if self.usuario is not None:
+            repetidas = DireccionEntrega.objects.filter(
+                usuario=self.usuario,
+                direccion__iexact=direccion,
+                ciudad__iexact=ciudad,
+            )
+            if self.instance.pk:
+                repetidas = repetidas.exclude(pk=self.instance.pk)
+            if repetidas.exists():
+                raise forms.ValidationError("Ya tiene guardada esa dirección.")
+        return direccion
+
+    def save(self, commit: bool = True) -> Any:
+        objeto = super().save(commit=False)
+        if self.usuario is not None:
+            objeto.usuario = self.usuario
+        if commit:
+            if self.usuario is not None and objeto.predeterminada:
+                DireccionEntrega.objects.filter(usuario=self.usuario).exclude(
+                    pk=objeto.pk
+                ).update(predeterminada=False)
+            if self.usuario is not None and not objeto.predeterminada:
+                otras = DireccionEntrega.objects.filter(
+                    usuario=self.usuario, predeterminada=True
+                )
+                if objeto.pk:
+                    otras = otras.exclude(pk=objeto.pk)
+                if not otras.exists():
+                    objeto.predeterminada = True
+            objeto.save()
+        return objeto
+
+
 class FormularioPedido(forms.ModelForm):
     """Los datos del pedido, con la identificación tal como la escribe la gente."""
 
     class Meta:
         model = Pedido
-        fields = ["identificacion", "nombre", "email", "telefono", "direccion", "nota"]
+        fields = [
+            "identificacion",
+            "nombre",
+            "email",
+            "telefono",
+            "direccion",
+            "ciudad",
+            "nota",
+        ]
         labels = {
             "nombre": "Nombre y apellido",
             "identificacion": "Cédula o RUC",
             "email": "Correo",
             "telefono": "Teléfono",
             "direccion": "Dirección de entrega",
+            "ciudad": "Ciudad",
             "nota": "Nota para el pedido",
         }
         widgets = {
@@ -199,12 +403,68 @@ class FormularioPedido(forms.ModelForm):
             "email": forms.EmailInput(attrs=caja(icono="envelope", placeholder="Para avisarle")),
             "telefono": forms.TextInput(attrs=caja(icono="phone", placeholder="Para la entrega")),
             "direccion": forms.TextInput(
-                attrs=caja(icono="location", placeholder="Dónde se entrega")
+                attrs=caja(icono="location", placeholder="Calle, número, referencia")
+            ),
+            "ciudad": forms.TextInput(
+                attrs=caja(icono="location", placeholder="Quito, Guayaquil, Cuenca…")
             ),
             "nota": forms.Textarea(
                 attrs={"rows": 3, "data-role": "textarea", "placeholder": "Opcional"}
             ),
         }
+
+    def __init__(self, *args: Any, usuario: Any = None, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.usuario = usuario
+        self.direcciones_guardadas = []
+        if not getattr(usuario, "is_authenticated", False):
+            return
+        consulta = DireccionEntrega.objects.filter(usuario=usuario).order_by(
+            "-predeterminada", "-actualizada", "-pk"
+        )
+        self.direcciones_guardadas = list(consulta)
+        self.fields["direccion_guardada"] = forms.ModelChoiceField(
+            queryset=consulta,
+            required=False,
+            label="Dirección de entrega",
+            empty_label="Escribir otra dirección",
+            widget=forms.Select(
+                attrs={"class": "campo-select", "data-direccion-guardada": "1"}
+            ),
+        )
+        if self.direcciones_guardadas:
+            self.fields["direccion"].label = "Otra dirección"
+            self.fields["direccion"].widget.attrs["placeholder"] = (
+                "O escriba una dirección diferente"
+            )
+            self.fields["direccion"].widget.attrs["data-otra-direccion"] = "1"
+            if not self.is_bound:
+                predeterminada = next(
+                    (d for d in self.direcciones_guardadas if d.predeterminada),
+                    self.direcciones_guardadas[0],
+                )
+                self.initial["direccion_guardada"] = predeterminada.pk
+                self.initial["ciudad"] = predeterminada.ciudad
+                self.initial.pop("direccion", None)
+        self.fields["ciudad"].required = False
+
+    def clean(self) -> dict:
+        datos = super().clean()
+        nueva = (datos.get("direccion") or "").strip()
+        ciudad = (datos.get("ciudad") or "").strip()
+        guardada = datos.get("direccion_guardada")
+        if nueva:
+            datos["direccion"] = nueva
+            datos["ciudad"] = ciudad
+            if not ciudad:
+                self.add_error("ciudad", "Escriba la ciudad de entrega.")
+        elif guardada is not None:
+            datos["direccion"] = guardada.direccion
+            datos["ciudad"] = guardada.ciudad
+        else:
+            datos["direccion"] = ""
+            datos["ciudad"] = ciudad
+        return datos
 
     def clean_identificacion(self) -> str:
         """Solo números, y con la longitud de una cédula o de un RUC.
@@ -216,6 +476,273 @@ class FormularioPedido(forms.ModelForm):
         if identificacion and len(identificacion) not in (10, 13):
             raise forms.ValidationError("La cédula tiene 10 dígitos y el RUC, 13.")
         return identificacion
+
+
+class FormularioEnvioPedido(forms.ModelForm):
+    """Datos que prepara el vendedor para sacar y llevar el pedido."""
+
+    OTRA_EMPRESA = "__otra__"
+
+    tipo_guia = forms.ChoiceField(
+        label="Tipo de guía",
+        required=False,
+        choices=EnvioPedido.TipoGuia.choices,
+        widget=forms.RadioSelect(attrs={"class": "pedido-tipo-guia"}),
+        help_text=(
+            "Elija si la guía la emite la aplicación (propia) o una empresa de "
+            "mensajería (de terceros)."
+        ),
+    )
+    empresa_transporte = forms.ChoiceField(
+        label="Empresa de mensajería",
+        required=False,
+        choices=(
+            [("", "Sin transportadora externa / envío propio")]
+            + [(empresa.nombre, empresa.nombre) for empresa in EMPRESAS_MENSAJERIA]
+            + [(OTRA_EMPRESA, "Otra empresa de mensajería")]
+        ),
+        widget=forms.Select(attrs=desplegable(icono="truck")),
+        help_text=(
+            "Elija la empresa; con el número de guía el enlace de rastreo se arma solo."
+        ),
+    )
+    otra_empresa = forms.CharField(
+        label="Nombre de la empresa",
+        max_length=120,
+        required=False,
+        widget=forms.TextInput(
+            attrs=caja(icono="truck", placeholder="Ej.: Transportes del Pacífico")
+        ),
+    )
+    url_seguimiento = forms.CharField(
+        label="Enlace de seguimiento",
+        max_length=500,
+        required=False,
+        widget=forms.URLInput(
+            attrs=caja(
+                icono="link",
+                placeholder="Se completa solo con la empresa y el número de guía",
+            )
+        ),
+        help_text=(
+            "Opcional. Se arma automáticamente con el número de guía; si la empresa "
+            "no está en la lista, pegue aquí su enlace de tracking."
+        ),
+    )
+
+    class Meta:
+        model = EnvioPedido
+        fields = [
+            "tipo_guia",
+            "direccion_partida",
+            "direccion_entrega",
+            "ruta",
+            "motivo_traslado",
+            "fecha_ini_transporte",
+            "fecha_fin_transporte",
+            "conductor",
+            "vehiculo",
+            "empresa_transporte",
+            "otra_empresa",
+            "codigo_seguimiento",
+            "url_seguimiento",
+            "observaciones",
+        ]
+        labels = {
+            "tipo_guia": "Tipo de guía",
+            "direccion_partida": "Sale desde",
+            "direccion_entrega": "Se entrega en",
+            "ruta": "Ruta",
+            "motivo_traslado": "Motivo del traslado",
+            "conductor": "Quién transporta",
+            "vehiculo": "Vehículo",
+            "fecha_ini_transporte": "Inicio del transporte",
+            "fecha_fin_transporte": "Fin del transporte",
+            "empresa_transporte": "Empresa de mensajería",
+            "otra_empresa": "Nombre de la empresa",
+            "codigo_seguimiento": "Número de guía o tracking",
+            "url_seguimiento": "Enlace de seguimiento",
+            "observaciones": "Observaciones del envío",
+        }
+        widgets = {
+            "direccion_partida": forms.TextInput(
+                attrs=caja(icono="location", placeholder="Bodega o local de salida")
+            ),
+            "direccion_entrega": forms.TextInput(
+                attrs=caja(icono="location", placeholder="Calle, ciudad, referencia")
+            ),
+            "ruta": forms.TextInput(
+                attrs=caja(icono="map", placeholder="Quito → Ambato por la Panamericana")
+            ),
+            "motivo_traslado": forms.Select(attrs=desplegable(icono="truck")),
+            "conductor": forms.Select(attrs=desplegable(icono="user")),
+            "vehiculo": forms.Select(attrs=desplegable(icono="car")),
+            "codigo_seguimiento": forms.TextInput(
+                attrs=caja(icono="tag", placeholder="Número de guía de la transportadora")
+            ),
+            "observaciones": forms.Textarea(
+                attrs={"rows": 2, "data-role": "textarea"}
+            ),
+        }
+
+    def __init__(self, *args: Any, tienda: Any = None, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        from multitienda.tenencia import filtrar
+
+        conductores = Conductor.objects.filter(activo=True)
+        vehiculos = Vehiculo.objects.filter(activo=True)
+        self.fields["conductor"].queryset = filtrar(conductores, "conductor", tienda)
+        self.fields["vehiculo"].queryset = filtrar(vehiculos, "vehiculo", tienda)
+        self.fields["conductor"].required = False
+        self.fields["vehiculo"].required = False
+        self.fields["conductor"].label_from_instance = lambda c: (
+            f"{c.razon_social} · {c.identificacion}"
+        )
+        self.fields["vehiculo"].label_from_instance = lambda v: (
+            f"{v.placa} {v.descripcion}".strip()
+        )
+        self.fields["conductor"].help_text = (
+            "Se elige del catálogo de conductores y debe tener RUC de 13 dígitos; "
+            "puede dejarlo para después."
+        )
+        self.fields["vehiculo"].help_text = (
+            "La placa sale de aquí; puede dejarlo para después."
+        )
+        # Una empresa guardada antes del desplegable se conserva como opción.
+        if not self.is_bound:
+            self.initial.setdefault(
+                "tipo_guia",
+                getattr(self.instance, "tipo_guia", "")
+                or EnvioPedido.TipoGuia.PROPIA.value,
+            )
+        actual = (self.instance.empresa_transporte or "").strip() if self.instance else ""
+        opciones = list(self.fields["empresa_transporte"].choices)
+        if actual and actual not in {valor for valor, _ in opciones}:
+            opciones.insert(0, (actual, actual))
+            self.fields["empresa_transporte"].choices = opciones
+        for nombre in ("fecha_ini_transporte", "fecha_fin_transporte"):
+            de_fecha(self.fields[nombre])
+
+    def clean_url_seguimiento(self) -> str:
+        enlace = (self.cleaned_data.get("url_seguimiento") or "").strip()
+        if not enlace:
+            return ""
+        if not re.match(r"^https?://", enlace, re.IGNORECASE):
+            enlace = "https://" + enlace
+        try:
+            URLValidator(schemes=["http", "https"])(enlace)
+        except ValidationError:
+            raise forms.ValidationError(
+                "Escriba un enlace completo, por ejemplo https://www.servientrega.com.ec/Tracking/"
+            )
+        return enlace
+
+    def clean(self) -> dict:
+        datos = super().clean()
+        conductor = datos.get("conductor")
+        if conductor is not None:
+            digitos = re.sub(r"\D+", "", conductor.identificacion or "")
+            if len(digitos) != 13:
+                self.add_error(
+                    "conductor",
+                    "El SRI pide un RUC de 13 dígitos para el transportista. "
+                    "Corrija este conductor en el catálogo de conductores.",
+                )
+        inicio = datos.get("fecha_ini_transporte")
+        fin = datos.get("fecha_fin_transporte")
+        if inicio and fin and fin < inicio:
+            self.add_error(
+                "fecha_fin_transporte",
+                "El fin del transporte no puede ser anterior al inicio.",
+            )
+        tipo = (datos.get("tipo_guia") or "").strip()
+        if not tipo:
+            externo = any(
+                (datos.get(campo) or "").strip()
+                for campo in (
+                    "empresa_transporte",
+                    "codigo_seguimiento",
+                    "url_seguimiento",
+                )
+            )
+            tipo = (
+                EnvioPedido.TipoGuia.TERCEROS.value
+                if externo
+                else (
+                    getattr(self.instance, "tipo_guia", "")
+                    or EnvioPedido.TipoGuia.PROPIA.value
+                )
+            )
+            datos["tipo_guia"] = tipo
+        empresa = (datos.get("empresa_transporte") or "").strip()
+        if empresa == self.OTRA_EMPRESA:
+            nombre = (datos.get("otra_empresa") or "").strip()
+            if not nombre:
+                self.add_error(
+                    "otra_empresa",
+                    "Escriba el nombre de la empresa de mensajería.",
+                )
+            else:
+                conocida = empresa_por_nombre(nombre)
+                empresa = conocida.nombre if conocida else nombre[:120]
+                datos["empresa_transporte"] = empresa
+        codigo = (datos.get("codigo_seguimiento") or "").strip()
+        enlace = (datos.get("url_seguimiento") or "").strip()
+
+        # Si pegaron un enlace conocido, se reconocen la empresa y la guía.
+        if enlace and (not empresa or not codigo):
+            detectada, codigo_detectado = detectar_desde_url(enlace)
+            if detectada:
+                empresa = empresa or detectada
+                codigo = codigo or codigo_detectado
+                datos["empresa_transporte"] = empresa
+                if codigo_detectado and not datos.get("codigo_seguimiento"):
+                    datos["codigo_seguimiento"] = codigo_detectado
+
+        if empresa and codigo:
+            generado = construir_url(empresa, codigo)
+            anterior = construir_url(
+                getattr(self.instance, "empresa_transporte", ""),
+                getattr(self.instance, "codigo_seguimiento", ""),
+            )
+            era_automatico = bool(
+                enlace
+                and anterior
+                and enlace == anterior
+            )
+            if generado and (not enlace or era_automatico):
+                datos["url_seguimiento"] = generado
+        return datos
+
+
+class FormularioEstadoEnvio(forms.Form):
+    """El estado que se le anota al envío en este momento."""
+
+    estado = forms.ChoiceField(
+        label="Nuevo estado",
+        choices=EnvioPedido.Estado.choices,
+        widget=forms.Select(attrs=desplegable(icono="truck")),
+    )
+    estado_transportadora = forms.CharField(
+        label="Estado en la transportadora",
+        max_length=120,
+        required=False,
+        widget=forms.TextInput(
+            attrs=caja(
+                icono="truck",
+                placeholder="Ej.: En tránsito, En reparto, Entregado…",
+            )
+        ),
+        help_text="Opcional: lo que informa la empresa de mensajería.",
+    )
+    nota = forms.CharField(
+        label="Nota del cambio",
+        max_length=300,
+        required=False,
+        widget=forms.TextInput(
+            attrs=caja(icono="pencil", placeholder="Ej.: salió de bodega, lo recibió el cliente…")
+        ),
+    )
 
 
 class FormularioCategoria(forms.ModelForm):

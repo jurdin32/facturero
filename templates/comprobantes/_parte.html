@@ -4,7 +4,7 @@ entrega una guía): el campo va oculto y se ve el nombre. El botón abre la vent
 clientes y llena los campos que dice ``data-llena`` —el nombre, la identificación, el
 tipo y la dirección—, buscándolos dentro de esa misma cabecera.
 {% endcomment %}
-<div class="cell-12 cell-md-4">
+<div class="grupo-campo grupo-campo-ancho">
   <div class="campo-caja">
     <label class="etiqueta" for="{{ campo.id_for_label }}_nombre">{{ campo.label }}</label>
     <div class="buscador-barra" data-buscador="{{ campo.field.widget.attrs.buscador }}"

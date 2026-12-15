@@ -365,7 +365,7 @@ def movimiento_nuevo(request: HttpRequest) -> HttpResponse:
                 f"Movimiento registrado: {movimiento.get_tipo_display()} por "
                 f"$ {movimiento.monto:.2f} en {movimiento.tienda}.",
             )
-            return redirect("multitienda:movimientos")
+            return redirect("multitienda:movimiento_nuevo")
         messages.error(request, "Revise lo que está marcado en rojo.")
     else:
         inicial = {}
@@ -441,7 +441,7 @@ def tienda_form(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
                         rol=rol,
                     )
             messages.success(request, f"Tienda «{tienda.nombre}» guardada.")
-            return redirect("multitienda:tienda_detalle", pk=tienda.pk)
+            return redirect("multitienda:tienda_editar", pk=tienda.pk)
         messages.error(request, "Revise lo que está marcado en rojo.")
     else:
         formulario = FormularioTienda(instance=objeto)
@@ -699,7 +699,9 @@ def rol_tienda_form(
                     request,
                     f"Rol «{objeto.nombre}» guardado con {cuantas} permiso(s).",
                 )
-                return redirect("multitienda:roles_tienda", slug=tienda.slug)
+                return redirect(
+                    "multitienda:rol_tienda_editar", slug=tienda.slug, pk=objeto.pk
+                )
         else:
             for lista in formulario_rol.errors.values():
                 for texto in lista:
@@ -757,7 +759,9 @@ def usuario_tienda_form(
         if formulario.is_valid():
             guardada = formulario.save()
             messages.success(request, f"Usuario «{guardada.username}» guardado en {tienda.nombre}.")
-            return redirect("multitienda:usuarios_tienda", slug=tienda.slug)
+            return redirect(
+                "multitienda:usuario_tienda_editar", slug=tienda.slug, pk=guardada.pk
+            )
         messages.error(request, "Revise lo que está marcado en rojo.")
     else:
         formulario = FormularioUsuarioTienda(tienda=tienda, persona=persona, instance=persona)
@@ -954,7 +958,7 @@ def mi_tienda_config(request: HttpRequest, slug: Optional[str] = None) -> HttpRe
             messages.success(
                 request, f"La configuración de «{guardada.nombre}» quedó guardada."
             )
-            return redirect("multitienda:mi_tienda", slug=tienda.slug)
+            return redirect("multitienda:mi_tienda_config", slug=guardada.slug)
         messages.error(request, "Revise lo que está marcado en rojo.")
     else:
         formulario = FormularioConfiguracionTienda(instance=tienda)

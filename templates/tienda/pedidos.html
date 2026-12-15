@@ -83,6 +83,11 @@
               {% else %}
                 <span class="chip info soft"><span class="label">sin facturar</span></span>
               {% endif %}
+              {% if p.envio %}
+                <span class="chip soft{% if p.envio.estado == 'entregado' %} success{% elif p.envio.estado == 'devuelto' or p.envio.estado == 'cancelado' %} alert{% elif p.envio.estado == 'en_transito' or p.envio.estado == 'preparando' %} warning{% endif %}">
+                  <span class="label">envío: {{ p.envio.get_estado_display }}</span>
+                </span>
+              {% endif %}
             </span>
           </td>
           <td class="col-acciones">

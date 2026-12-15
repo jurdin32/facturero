@@ -10,6 +10,7 @@
   <meta property="og:title" content="{% block og_titulo %}{{ nombre_tienda }}{% endblock %}">
   <meta property="og:description" content="{% block og_descripcion %}El catálogo de la tienda.{% endblock %}">
   {% block og_extra %}{% endblock %}
+  <link rel="stylesheet" href="{% static 'vendor/sweetalert2/sweetalert2.min.css' %}?v={{ sello_estatico }}">
   <link rel="stylesheet" href="{% static 'css/tienda.css' %}?v={{ sello_estatico }}">
   <style>
     :root {
@@ -250,9 +251,9 @@
 </header>
 
 {% if messages %}
-  <div class="lienzo">
+  <div data-mensajes-sistema hidden>
     {% for message in messages %}
-      <p class="aviso {{ message.tags }}">{{ message }}</p>
+      <span data-aviso="{{ message.tags|default:'info' }}">{{ message }}</span>
     {% endfor %}
   </div>
 {% endif %}
@@ -355,6 +356,8 @@
   </div>
 </footer>
 
+<script src="{% static 'vendor/sweetalert2/sweetalert2.all.min.js' %}?v={{ sello_estatico }}"></script>
+<script src="{% static 'js/notificaciones.js' %}?v={{ sello_estatico }}"></script>
 <script src="{% static 'js/tienda.js' %}?v={{ sello_estatico }}"></script>
 <script src="{% static 'js/chat.js' %}?v={{ sello_estatico }}"></script>
 </body>

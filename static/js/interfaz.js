@@ -1,8 +1,7 @@
 /* El comportamiento de la interfaz, encima de los componentes de Metro.
  *
  *   · el menú del móvil (el lateral de escritorio no necesita JavaScript)
- *   · los avisos del servidor, como avisos flotantes de Metro
- *   · los formularios que piden confirmación, con un diálogo de Metro
+ *   · los formularios que piden confirmación, con SweetAlert2
  *   · los formularios que tardan (emitir al SRI), con el anillo de espera
  *
  * Todo es mejora progresiva: si este archivo no carga, la pantalla sigue
@@ -141,115 +140,6 @@
   if (!Metro) {
     return;
   }
-
-  /* -------------------------------------------------- los avisos del servidor */
-
-  var ICONO = {
-    success: "mif-checkmark",
-    error: "mif-cross",
-    warning: "mif-warning",
-    info: "mif-info",
-  };
-
-  document.querySelectorAll(".avisos .aviso").forEach(function (aviso) {
-    var tipo = aviso.dataset.aviso || "info";
-    var icono = ICONO[tipo] || ICONO.info;
-    var duracion = tipo === "error" ? 9000 : 5000;
-
-    Metro.toast.create(
-      '<span class="mif-' + icono + ' aviso-icono"></span><span>' + aviso.innerHTML + "</span>",
-      { position: "top", timeout: duracion, clsToast: "aviso-flotante aviso-flotante-" + tipo }
-    );
-
-    aviso.remove();
-    apilarAvisos();
-  });
-
-  /* Metro pone todos los avisos flotantes en el mismo sitio —arriba— y el segundo
-   * tapa al primero. Aquí se les da su altura: cada uno debajo del anterior. */
-  function apilarAvisos() {
-    var alto = 20; // el mismo aire que Metro deja por arriba
-    document.querySelectorAll(".toast.aviso-flotante").forEach(function (aviso) {
-      aviso.style.top = alto + "px";
-      alto += aviso.getBoundingClientRect().height + 8;
-    });
-  }
-
-  document.querySelectorAll(".avisos").forEach(function (caja) {
-    if (!caja.children.length) {
-      caja.remove();
-    }
-  });
-
-  /* -------------------------------------------- lo que hay que confirmar antes */
-
-  document.querySelectorAll("form[data-confirmar]").forEach(function (formulario) {
-    formulario.addEventListener("submit", function (evento) {
-      evento.preventDefault();
-
-      Metro.dialog.create({
-        title: formulario.dataset.titulo || "¿Seguimos?",
-        content: formulario.dataset.confirmar,
-        closeButton: true,
-        defaultActions: false,
-        clsDialog: "dialogo-confirmar",
-        customButtons: [
-          {
-            text: formulario.dataset.aceptar || "Sí, seguir",
-            cls: "js-dialog-close primary",
-            onclick: function () {
-              formulario.submit();
-            },
-          },
-          { text: "Cancelar", cls: "js-dialog-close" },
-        ],
-      });
-    });
-  });
-
-  /* Un mismo formulario puede tener varias acciones —guardar, contabilizar,
-   * cerrar—, así que la confirmación también se puede poner en el botón. Antes
-   * solo se leía en el formulario y los botones con data-confirmar no hacían
-   * nada: el proceso seguía sin avisar. */
-  document.querySelectorAll("button[data-confirmar]").forEach(function (boton) {
-    boton.addEventListener("click", function (evento) {
-      var formulario = boton.form;
-      if (!formulario) {
-        return;
-      }
-      if (!formulario.noValidate && formulario.checkValidity && !formulario.checkValidity()) {
-        return;
-      }
-      evento.preventDefault();
-
-      Metro.dialog.create({
-        title: boton.dataset.titulo || "¿Seguimos?",
-        content: boton.dataset.confirmar,
-        closeButton: true,
-        defaultActions: false,
-        clsDialog: "dialogo-confirmar",
-        customButtons: [
-          {
-            text: boton.dataset.aceptar || "Sí, seguir",
-            cls: "js-dialog-close primary",
-            onclick: function () {
-              // `form.submit()` no envía el botón que se pulsó; se guarda su
-              // nombre y su valor para que el servidor sepa qué acción ejecutar.
-              if (boton.name) {
-                var oculto = document.createElement("input");
-                oculto.type = "hidden";
-                oculto.name = boton.name;
-                oculto.value = boton.value;
-                formulario.appendChild(oculto);
-              }
-              formulario.submit();
-            },
-          },
-          { text: "Cancelar", cls: "js-dialog-close" },
-        ],
-      });
-    });
-  });
 
   /* ------------------------------------------------- lo que tarda en volver */
 

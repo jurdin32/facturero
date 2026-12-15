@@ -86,7 +86,7 @@ class PruebasDeTiendas(TestCase):
             },
         )
         self.assertRedirects(
-            respuesta, reverse("multitienda:mi_tienda", args=[tienda.slug])
+            respuesta, reverse("multitienda:mi_tienda_config", args=[tienda.slug])
         )
         tienda.refresh_from_db()
         self.assertEqual(tienda.resena, resena)
@@ -180,7 +180,7 @@ class PruebasDeTiendas(TestCase):
             },
         )
         tienda = Tienda.objects.get(slug="compuventas")
-        self.assertRedirects(respuesta, f"/panel_usuario/control/tiendas/{tienda.pk}/")
+        self.assertRedirects(respuesta, f"/panel_usuario/control/tiendas/{tienda.pk}/editar/")
         self.assertIsNotNone(tienda.administrador)
         self.assertEqual(tienda.administrador.username, "admin_compuventas")
         self.assertTrue(tienda.administrador.check_password("Clave-Segura-2026!"))
@@ -261,8 +261,11 @@ class PruebasDeTiendas(TestCase):
                 "rol": MiembroTienda.Rol.VENDEDOR,
             },
         )
-        self.assertRedirects(respuesta, reverse("multitienda:usuarios_tienda", args=[tienda.slug]))
         nuevo = get_user_model().objects.get(username="vendedor1")
+        self.assertRedirects(
+            respuesta,
+            reverse("multitienda:usuario_tienda_editar", args=[tienda.slug, nuevo.pk]),
+        )
         self.assertTrue(nuevo.check_password("Clave-Segura-2026!"))
         self.assertFalse(nuevo.is_staff)
         self.assertTrue(
@@ -461,14 +464,15 @@ class PruebasDeTiendas(TestCase):
                 "escribir_facturar": "on",
             },
         )
-        self.assertRedirects(
-            respuesta, reverse("multitienda:roles_tienda", args=[tienda.slug])
-        )
         from personalize_options.models import Permiso
 
         from .models import RolTienda
 
         ficha = RolTienda.objects.get(tienda=tienda, nombre="Facturador")
+        self.assertRedirects(
+            respuesta,
+            reverse("multitienda:rol_tienda_editar", args=[tienda.slug, ficha.pk]),
+        )
         self.assertTrue(ficha.rol.activo)
         self.assertTrue(
             Permiso.objects.filter(
@@ -672,6 +676,47 @@ class PruebasDeTiendas(TestCase):
         self.assertTrue(viejo.activo)
 
 
+    def test_el_administrador_de_tienda_entra_al_tablero(self):
+        tienda = self._crear_tienda(slug="compuventas")
+        admin = get_user_model().objects.create_user(
+            "admin_compuventas", password="Clave-Segura-2026!"
+        )
+        tienda.administrador = admin
+        tienda.save(update_fields=["administrador"])
+        self.client.logout()
+        respuesta = self.client.post(
+            "/panel_usuario/entrar/",
+            {"username": "admin_compuventas", "password": "Clave-Segura-2026!"},
+        )
+        self.assertRedirects(respuesta, reverse("facturacion:tablero"))
+
+    def test_al_guardar_la_configuracion_el_mensaje_es_un_modal_claro(self):
+        tienda = self._crear_tienda(slug="compuventas")
+        admin = get_user_model().objects.create_user(
+            "admin_compuventas", password="Clave-Segura-2026!"
+        )
+        tienda.administrador = admin
+        tienda.save(update_fields=["administrador"])
+        self.client.force_login(admin)
+        respuesta = self.client.post(
+            reverse("multitienda:mi_tienda_config", args=[tienda.slug]),
+            {
+                "nombre": "Compuventas",
+                "descripcion": "Equipos de cómputo",
+                "color_primario": "#1570ef",
+                "whatsapp": "",
+            },
+            follow=True,
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "data-mensajes-sistema")
+        self.assertContains(respuesta, 'data-aviso="success"')
+        self.assertContains(respuesta, "vendor/sweetalert2/sweetalert2.all.min.js")
+        self.assertContains(respuesta, "js/notificaciones.js")
+        self.assertContains(respuesta, "La configuración de «Compuventas» quedó guardada.")
+        self.assertNotContains(respuesta, 'class="aviso aviso-success"')
+        self.assertNotContains(respuesta, "mensajes-sistema-caja")
+
 class PruebasDelControlMonetario(TestCase):
     def setUp(self):
         self.dueno = get_user_model().objects.create_superuser(
@@ -745,7 +790,7 @@ class PruebasDelControlMonetario(TestCase):
                 "descripcion": "Compra de insumos",
             },
         )
-        self.assertRedirects(respuesta, reverse("multitienda:movimientos"))
+        self.assertRedirects(respuesta, reverse("multitienda:movimiento_nuevo"))
         movimiento = MovimientoMonetario.objects.get(descripcion="Compra de insumos")
         self.assertEqual(movimiento.monto, Decimal("50.00"))
         self.assertEqual(movimiento.ganancia, Decimal("0.00"))
@@ -1060,7 +1105,7 @@ class PruebasDeEnlacesDeRegistro(TestCase):
             },
         )
         self.assertRedirects(
-            respuesta, reverse("multitienda:mi_tienda", args=[tienda.slug])
+            respuesta, reverse("multitienda:mi_tienda_config", args=[tienda.slug])
         )
         tienda = Tienda.objects.get(ruc=self.ruc)
         self.assertEqual(tienda.nombre, "Compuventas Ecuador")

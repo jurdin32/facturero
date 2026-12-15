@@ -106,6 +106,39 @@
   }
 
   document.addEventListener("click", function (evento) {
+    var corregirBoton = evento.target.closest("[data-corregir-movimiento]");
+    if (corregirBoton) {
+      evento.preventDefault();
+      var ventanaCorreccion = document.getElementById("modal-corregir-movimiento");
+      if (!ventanaCorreccion) {
+        return;
+      }
+      var poner = function (nombre, valor) {
+        var campo = ventanaCorreccion.querySelector('[name="' + nombre + '"]');
+        if (campo && campo.type !== "radio") {
+          campo.value = valor || "";
+        }
+      };
+      poner("movimiento", corregirBoton.dataset.movimiento);
+      poner("concepto", corregirBoton.dataset.concepto);
+      poner("referencia", corregirBoton.dataset.referencia);
+      poner("importe", corregirBoton.dataset.importe);
+      poner("nota_correccion", corregirBoton.dataset.nota);
+      var tipo = corregirBoton.dataset.tipo || "ingreso";
+      Array.prototype.forEach.call(
+        ventanaCorreccion.querySelectorAll('input[name="tipo"]'),
+        function (radio) {
+          radio.checked = radio.value === tipo;
+        }
+      );
+      var selectTipo = ventanaCorreccion.querySelector('select[name="tipo"]');
+      if (selectTipo) {
+        selectTipo.value = tipo;
+      }
+      abrir(ventanaCorreccion, corregirBoton);
+      return;
+    }
+
     var abrirBoton = evento.target.closest("[data-abrir-modal]");
     if (abrirBoton) {
       evento.preventDefault();
@@ -144,6 +177,12 @@
       cerrar();
     }
   });
+
+  var ventanaAlCargar = document.querySelector(".modal-caja[data-abrir-al-cargar]");
+  if (ventanaAlCargar) {
+    ventanaAlCargar.removeAttribute("data-abrir-al-cargar");
+    abrir(ventanaAlCargar, null);
+  }
 })();
 
 /* ---------------------------------------------------- la revisión del cuadre

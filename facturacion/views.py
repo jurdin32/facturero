@@ -380,6 +380,17 @@ def _emitir(request: HttpRequest, factura: Factura) -> HttpResponse:
             logging.getLogger(__name__).exception(
                 "No se pudo registrar el movimiento monetario de la factura %s", factura.pk
             )
+        try:
+            pedido = getattr(factura, "pedido_de_tienda", None)
+            if pedido is not None:
+                from tienda.envios import sincronizar_documento_sustento
+
+                sincronizar_documento_sustento(pedido, request.user)
+        except Exception:  # noqa: BLE001 - la guía no puede tumbar la emisión
+            logging.getLogger(__name__).exception(
+                "No se pudo actualizar la guía de remisión del pedido de la factura %s",
+                factura.pk,
+            )
     elif registro.mensajes:
         for aviso in registro.mensajes:
             messages.warning(request, aviso.get("mensaje") or str(aviso))

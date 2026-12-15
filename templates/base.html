@@ -6,6 +6,7 @@
   <title>{% block titulo %}Facturar{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'css/metro/metro.css' %}?v={{ sello_estatico }}">
   <link rel="stylesheet" href="{% static 'icons/core/style.css' %}?v={{ sello_estatico }}">
+  <link rel="stylesheet" href="{% static 'vendor/sweetalert2/sweetalert2.min.css' %}?v={{ sello_estatico }}">
   <link rel="stylesheet" href="{% static 'css/interfaz.css' %}?v={{ sello_estatico }}">
   {% block estilos %}{% endblock %}
   {% include "fragmentos/estilo_marca.html" %}
@@ -93,18 +94,12 @@
 
     <main class="contenido">
 
-      {% if messages or sin_emisor and request.user.is_authenticated and not ocultar_aviso_emisor and not aviso_emisor and not solo_globales %}
+      {% if sin_emisor and request.user.is_authenticated and not ocultar_aviso_emisor and not aviso_emisor and not solo_globales %}
         <div class="avisos">
-          {% for aviso in messages %}
-            {# Sin JavaScript se lee aquí; con JavaScript, interfaz.js lo pasa a aviso flotante de Metro. #}
-            <div class="aviso aviso-{{ aviso.tags|default:'info' }}" data-aviso="{{ aviso.tags|default:'info' }}">{{ aviso }}</div>
-          {% endfor %}
-          {% if sin_emisor and request.user.is_authenticated and not ocultar_aviso_emisor and not aviso_emisor and not solo_globales %}
-            <div class="aviso aviso-warning">
-              Todavía no hay configuración del emisor. Sin ella no se puede firmar nada:
-              <a href="{% url 'configuracion:sri' %}">configúrela con su certificado .p12</a>.
-            </div>
-          {% endif %}
+          <div class="aviso aviso-warning">
+            Todavía no hay configuración del emisor. Sin ella no se puede firmar nada:
+            <a href="{% url 'configuracion:sri' %}">configúrela con su certificado .p12</a>.
+          </div>
         </div>
       {% endif %}
 
@@ -214,6 +209,8 @@
     window.clearInterval = window.__temporizadoresNativos.clearInterval;
   }
 </script>
+<script src="{% static 'vendor/sweetalert2/sweetalert2.all.min.js' %}?v={{ sello_estatico }}"></script>
+<script src="{% static 'js/notificaciones.js' %}?v={{ sello_estatico }}"></script>
 <script src="{% static 'js/interfaz.js' %}?v={{ sello_estatico }}"></script>
 <script src="{% static 'js/imprimir.js' %}?v={{ sello_estatico }}"></script>
 <script src="{% static 'js/facturacion.js' %}?v={{ sello_estatico }}"></script>
@@ -228,5 +225,13 @@
   <script src="{% static 'js/bloqueo.js' %}?v={{ sello_estatico }}"></script>
 {% endif %}
 
+
+{% if messages %}
+  <div data-mensajes-sistema hidden>
+    {% for aviso in messages %}
+      <span data-aviso="{{ aviso.tags|default:'info' }}">{{ aviso }}</span>
+    {% endfor %}
+  </div>
+{% endif %}
 </body>
 </html>

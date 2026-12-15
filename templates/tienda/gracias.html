@@ -28,6 +28,32 @@
       </div>
     </div>
 
+    {% if pedido.envio %}
+      <div class="acuse-envio">
+        <div class="seguimiento-envio-info">
+          <span class="seguimiento-envio-etiqueta">Estado del envío</span>
+          <strong class="seguimiento-envio-valor seguimiento-estado-{{ pedido.envio.estado }}">
+            <span class="seguimiento-envio-punto" aria-hidden="true"></span>
+            {{ pedido.envio.get_estado_display }}
+          </strong>
+          <span class="acuse-envio-via">{{ pedido.envio.via_de_entrega }}</span>
+          {% if pedido.envio.tipo_guia == 'terceros' and pedido.envio.estado_transportadora %}
+            <span class="acuse-envio-transportadora">
+              Transportadora: <strong>{{ pedido.envio.estado_transportadora }}</strong>
+            </span>
+            {% if pedido.envio.detalle_transportadora %}
+              <span class="acuse-envio-detalle">{{ pedido.envio.detalle_transportadora }}</span>
+            {% endif %}
+          {% endif %}
+        </div>
+        {% if pedido.envio.tipo_guia == 'terceros' and pedido.envio.url_seguimiento %}
+          <a class="boton pequeno" href="{{ pedido.envio.url_seguimiento }}" target="_blank" rel="noopener">
+            Seguir envío
+          </a>
+        {% endif %}
+      </div>
+    {% endif %}
+
     <p style="margin-top:1.5rem;display:flex;flex-wrap:wrap;gap:.6rem">
       <a class="boton" href="{% url_tienda 'portada' %}">Volver a la tienda</a>
       <a class="boton claro" href="{% url_tienda 'mensajes' %}?pedido={{ pedido.pk }}">Hablar con la tienda</a>

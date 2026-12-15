@@ -64,6 +64,11 @@
         {% if formulario.non_field_errors %}
           <p class="aviso aviso-error">{{ formulario.non_field_errors.0 }}</p>
         {% endif %}
+        {% for oculto in formulario.hidden_fields %}
+          {% if oculto.errors %}
+            <p class="aviso aviso-error" role="alert">{{ oculto.errors.0 }}</p>
+          {% endif %}
+        {% endfor %}
         <div class="row">
           {% for campo in formulario %}
             {% if campo.field.widget.attrs.buscador %}

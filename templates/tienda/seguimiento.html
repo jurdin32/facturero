@@ -33,7 +33,37 @@
       {% if buscado %}
         {% if pedido %}
           <h2>Pedido {{ pedido.numero }}</h2>
-          <p class="tarjeta-meta">{{ pedido.creado|date:"d/m/Y H:i" }} · {{ pedido.estado }}</p>
+          <p class="tarjeta-meta">
+            {{ pedido.creado|date:"d/m/Y H:i" }} · Pedido: {{ pedido.estado }}
+          </p>
+
+          {% if pedido.envio %}
+            <div class="seguimiento-envio">
+              <div class="seguimiento-envio-info">
+                <span class="seguimiento-envio-etiqueta">Estado del envío</span>
+                <strong class="seguimiento-envio-valor seguimiento-estado-{{ pedido.envio.estado }}">
+                  <span class="seguimiento-envio-punto" aria-hidden="true"></span>
+                  {{ pedido.envio.get_estado_display }}
+                </strong>
+                <span class="acuse-envio-via">{{ pedido.envio.via_de_entrega }}</span>
+              </div>
+              {% if pedido.envio.tipo_guia == 'terceros' and pedido.envio.url_seguimiento %}
+                <a class="boton pequeno" href="{{ pedido.envio.url_seguimiento }}" target="_blank" rel="noopener">
+                  Seguir envío{% if pedido.envio.empresa_transporte %} · {{ pedido.envio.empresa_transporte }}{% endif %}
+                </a>
+              {% endif %}
+            </div>
+            {% if pedido.envio.tipo_guia == 'terceros' and pedido.envio.codigo_seguimiento %}
+              <p class="tarjeta-meta">Guía de la transportadora: <span class="cifra">{{ pedido.envio.codigo_seguimiento }}</span></p>
+            {% endif %}
+            {% if pedido.envio.tipo_guia == 'terceros' and pedido.envio.estado_transportadora %}
+              <p class="tarjeta-meta">
+                Estado en {{ pedido.envio.empresa_transporte|default:"la transportadora" }}:
+                <strong>{{ pedido.envio.estado_transportadora }}</strong>
+                {% if pedido.envio.detalle_transportadora %}· {{ pedido.envio.detalle_transportadora }}{% endif %}
+              </p>
+            {% endif %}
+          {% endif %}
 
           {% for linea in pedido.lineas.all %}
             <p>
@@ -51,10 +81,18 @@
           </div>
 
           <p class="tarjeta-meta" style="margin-top:1rem">
-            {% if pedido.facturado %}
-              La factura ya está autorizada.
-            {% elif pedido.anulado %}
+            {% if pedido.anulado %}
               Este pedido fue anulado. Si tiene dudas, escríbanos.
+            {% elif pedido.envio and pedido.envio.estado == 'entregado' %}
+              Su pedido ya fue entregado.
+            {% elif pedido.envio and pedido.envio.estado == 'devuelto' %}
+              El envío fue devuelto. Escríbanos para coordinar la entrega.
+            {% elif pedido.envio and pedido.envio.estado == 'en_transito' %}
+              Su pedido está en tránsito.
+            {% elif pedido.envio and pedido.envio.estado == 'preparando' %}
+              Estamos preparando su pedido para el envío.
+            {% elif pedido.facturado %}
+              La factura ya está autorizada.
             {% else %}
               Estamos preparando su factura; el pedido sigue en proceso.
             {% endif %}

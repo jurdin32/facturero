@@ -4,7 +4,7 @@
 {% block titulo %}Mi cuenta{% endblock %}
 
 {% block contenido %}
-<div class="lienzo cuenta-ek">
+<div class="lienzo cuenta-ek"{% if panel_inicial %} data-panel-inicial="{{ panel_inicial }}"{% endif %}>
   {% firstof request.user.get_full_name request.user.first_name request.user.email as nombre_cuenta %}
   <nav class="migas migas-ek" aria-label="Ruta de navegación">
     <a href="{% url_tienda 'portada' %}">Inicio</a>
@@ -105,12 +105,25 @@
               <li>
                 <div>
                   <strong>{{ pedido.numero }}</strong>
-                  <span class="tarjeta-meta">{{ pedido.creado|date:"d/m/Y" }} · {{ pedido.estado }}</span>
+                  <span class="tarjeta-meta">
+                    {{ pedido.creado|date:"d/m/Y" }} · {{ pedido.estado }}
+                    {% if pedido.envio %}· Envío: {{ pedido.envio.get_estado_display }} · {{ pedido.envio.via_de_entrega }}{% if pedido.envio.tipo_guia == 'terceros' and pedido.envio.estado_transportadora %} ({{ pedido.envio.estado_transportadora }}){% endif %}{% endif %}
+                  </span>
                 </div>
                 <div class="cuenta-pedido-derecha">
                   <span class="cifra">$ {{ pedido.total|floatformat:2 }}</span>
-                  <a href="{% url_tienda 'gracias' pedido.referencia %}">Ver</a>
-                  <a href="{% url_tienda 'mensajes' %}?pedido={{ pedido.pk }}">Chatear</a>
+                  {% if pedido.tienda %}
+                    <a href="{% url 'tienda:gracias_tienda' pedido.tienda.slug pedido.referencia %}">Ver</a>
+                    <a href="{% url 'tienda:mensajes_tienda' pedido.tienda.slug %}?pedido={{ pedido.pk }}">Chatear</a>
+                  {% else %}
+                    <a href="{% url_tienda 'gracias' pedido.referencia %}">Ver</a>
+                    <a href="{% url_tienda 'mensajes' %}?pedido={{ pedido.pk }}">Chatear</a>
+                  {% endif %}
+                  {% if pedido.envio %}
+                    {% if pedido.envio.tipo_guia == 'terceros' and pedido.envio.url_seguimiento %}
+                      <a href="{{ pedido.envio.url_seguimiento }}" target="_blank" rel="noopener">Seguir envío</a>
+                    {% endif %}
+                  {% endif %}
                 </div>
               </li>
             {% endfor %}
@@ -262,24 +275,117 @@
             <h2>Datos de la cuenta</h2>
           </div>
         </div>
-        <dl class="cuenta-ek-ficha">
-          <div>
-            <dt>Nombre</dt>
-            <dd>{{ nombre_cuenta }}</dd>
+        <p class="tarjeta-meta">
+          Estos datos se guardan en su perfil y se completan automáticamente al confirmar sus pedidos.
+        </p>
+        <form method="post" action="{% url_tienda 'cuenta' %}" novalidate class="cuenta-perfil">
+          {% csrf_token %}
+          <input type="hidden" name="accion" value="guardar_perfil">
+          {% if formulario_perfil.non_field_errors %}
+            <p class="aviso error" role="alert">{{ formulario_perfil.non_field_errors.0 }}</p>
+          {% endif %}
+          {% for campo in formulario_perfil %}
+            <div class="campo">
+              <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+              {{ campo }}
+              {% if campo.help_text %}<p class="ayuda">{{ campo.help_text }}</p>{% endif %}
+              {% if campo.errors %}<p class="error">{{ campo.errors.0 }}</p>{% endif %}
+            </div>
+          {% endfor %}
+          <div class="cuenta-acciones">
+            <button class="boton" type="submit">Guardar mis datos</button>
+            <a class="boton claro" href="{% url_tienda 'cambiar_clave' %}">Cambiar mi clave</a>
           </div>
-          <div>
-            <dt>Correo</dt>
-            <dd>{{ request.user.email }}</dd>
+        </form>
+
+        <section class="cuenta-bloque" id="direcciones">
+          <div class="cuenta-ek-panel-cabecera">
+            <div>
+              <p class="seccion-eyebrow">Entrega</p>
+              <h2>Direcciones de entrega</h2>
+            </div>
+            <span class="cuenta-ek-contador">{{ direcciones|length }}</span>
           </div>
-          <div>
-            <dt>Pedidos y facturas</dt>
-            <dd>Sus pedidos se guardan con el correo de su cuenta y se facturan a su nombre.</dd>
-          </div>
-        </dl>
-        <div class="cuenta-acciones">
-          <a class="boton claro" href="{% url_tienda 'cambiar_clave' %}">Cambiar mi clave</a>
-          <a class="boton claro" href="{% url_tienda 'portada' %}">Seguir comprando</a>
-        </div>
+          <p class="tarjeta-meta">
+            Guarde sus direcciones y, al confirmar un pedido, solo elija una de la lista.
+          </p>
+          {% if direcciones %}
+            <ul class="cuenta-direcciones">
+              {% for direccion in direcciones %}
+                <li class="cuenta-direccion">
+                  <div>
+                    <strong>{{ direccion.alias }}</strong>
+                    {% if direccion.predeterminada %}
+                      <span class="cuenta-direccion-principal">Principal</span>
+                    {% endif %}
+                    <span class="tarjeta-meta">{{ direccion.direccion_completa }}</span>
+                  </div>
+                  <div class="cuenta-direccion-acciones">
+                    {% if not direccion.predeterminada %}
+                      <form method="post" action="{% url_tienda 'cuenta' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="accion" value="predeterminada_direccion">
+                        <input type="hidden" name="direccion" value="{{ direccion.pk }}">
+                        <button class="boton pequeno claro" type="submit">Hacer principal</button>
+                      </form>
+                    {% endif %}
+                    <a class="boton pequeno claro" href="?editar_direccion={{ direccion.pk }}#panel-datos">Editar</a>
+                    <form method="post" action="{% url_tienda 'cuenta' %}"
+                          data-confirmar="Se eliminará la dirección «{{ direccion.alias }}» de su perfil."
+                          data-titulo="Eliminar dirección"
+                          data-aceptar="Sí, eliminar"
+                          data-peligro="1">
+                      {% csrf_token %}
+                      <input type="hidden" name="accion" value="eliminar_direccion">
+                      <input type="hidden" name="direccion" value="{{ direccion.pk }}">
+                      <button class="boton pequeno claro" type="submit">Eliminar</button>
+                    </form>
+                  </div>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="tarjeta-meta">Todavía no tiene direcciones guardadas.</p>
+          {% endif %}
+
+          <form method="post" action="{% url_tienda 'cuenta' %}" novalidate
+                class="cuenta-perfil cuenta-direccion-form" id="formulario-direccion">
+            {% csrf_token %}
+            <input type="hidden" name="accion" value="guardar_direccion">
+            {% if direccion_editada %}
+              <input type="hidden" name="direccion_id" value="{{ direccion_editada.pk }}">
+            {% endif %}
+            <h3>{% if direccion_editada %}Editar dirección{% else %}Agregar dirección{% endif %}</h3>
+            {% if formulario_direccion.non_field_errors %}
+              <p class="aviso error" role="alert">{{ formulario_direccion.non_field_errors.0 }}</p>
+            {% endif %}
+            {% for campo in formulario_direccion %}
+              {% if campo.name == "predeterminada" %}
+                <div class="campo campo-casilla">
+                  {{ campo }}
+                  <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                  {% if campo.help_text %}<p class="ayuda">{{ campo.help_text }}</p>{% endif %}
+                  {% if campo.errors %}<p class="error">{{ campo.errors.0 }}</p>{% endif %}
+                </div>
+              {% else %}
+                <div class="campo">
+                  <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                  {{ campo }}
+                  {% if campo.help_text %}<p class="ayuda">{{ campo.help_text }}</p>{% endif %}
+                  {% if campo.errors %}<p class="error">{{ campo.errors.0 }}</p>{% endif %}
+                </div>
+              {% endif %}
+            {% endfor %}
+            <div class="cuenta-acciones">
+              <button class="boton" type="submit">
+                {% if direccion_editada %}Guardar dirección{% else %}Agregar dirección{% endif %}
+              </button>
+              {% if direccion_editada %}
+                <a class="boton claro" href="{% url_tienda 'cuenta' %}#panel-datos">Cancelar</a>
+              {% endif %}
+            </div>
+          </form>
+        </section>
       </div>
     </section>
   </div>
