@@ -1247,6 +1247,12 @@ class PruebasDeLasCategorias(TestCase):
         ):
             self.assertIn(clave, claves)
 
+    def test_el_selector_de_iconos_tiene_buscador(self):
+        respuesta = self.client.get("/panel_usuario/tienda/categorias/nueva/")
+        self.assertContains(respuesta, "data-icono-buscar")
+        self.assertContains(respuesta, "Buscar icono")
+        self.assertContains(respuesta, "data-icono-sin-resultados")
+
     def test_todos_los_iconos_salen_en_el_selector_con_su_vista_previa(self):
         from tienda.iconos import ICONOS_CATEGORIA
 

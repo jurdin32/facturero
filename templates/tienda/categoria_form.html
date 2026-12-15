@@ -70,6 +70,31 @@
   .icono-vista-previa-caja .icono-categoria-imagen { width: 100%; height: 100%; border-radius: 12px; object-fit: contain; }
   .icono-vista-previa-texto strong { display: block; color: #0f172a; font-size: .82rem; }
   .icono-vista-previa-texto small { display: block; margin-top: .15rem; color: #667085; font-size: .74rem; }
+  .icono-buscador { position: relative; margin-bottom: .6rem; }
+  .icono-buscador input {
+    width: 100%;
+    padding: .55rem .8rem .55rem 2.1rem;
+    border: 1px solid #d0d5dd;
+    border-radius: 8px;
+    background: #fff;
+    color: #101828;
+    font: inherit;
+    font-size: .82rem;
+  }
+  .icono-buscador input:focus { outline: 2px solid #93c5fd; outline-offset: 1px; border-color: #2563eb; }
+  .icono-buscador::before {
+    content: "⌕";
+    position: absolute;
+    top: 50%;
+    left: .7rem;
+    transform: translateY(-50%);
+    color: #667085;
+    font-size: 1rem;
+    pointer-events: none;
+  }
+  .icono-opcion[hidden] { display: none; }
+  .icono-sin-resultados { margin: .4rem 0 0; padding: .8rem; border: 1px dashed #d0d5dd; border-radius: 8px; color: #667085; font-size: .8rem; text-align: center; }
+  .icono-sin-resultados[hidden] { display: none; }
 </style>
 {% endblock %}
 
@@ -124,6 +149,10 @@
             <div class="campo-caja">
               <span class="etiqueta">Icono predefinido</span>
               {% if formulario.icono.errors %}<p class="error">{{ formulario.icono.errors.0 }}</p>{% endif %}
+              <div class="icono-buscador">
+                <input type="search" placeholder="Buscar icono: calzado, software, herramientas…"
+                       aria-label="Buscar icono" autocomplete="off" data-icono-buscar>
+              </div>
               <div class="icono-selector" role="radiogroup" aria-label="Icono predefinido">
                 <label class="icono-opcion icono-opcion-auto{% if not formulario.icono.value %} activa{% endif %}">
                   <input type="radio" name="{{ formulario.icono.html_name }}" value=""{% if not formulario.icono.value %} checked{% endif %}>
@@ -140,6 +169,7 @@
                   {% endif %}
                 {% endfor %}
               </div>
+              <p class="icono-sin-resultados" data-icono-sin-resultados hidden>No se encontraron iconos con ese nombre.</p>
               <p class="ayuda">Todos los iconos están disponibles; haga clic en uno para seleccionarlo.</p>
             </div>
           </div>
@@ -219,7 +249,31 @@
     var auto = formulario.querySelector("[data-icono-preview-auto]");
     var archivo = formulario.querySelector('input[type="file"][name="imagen_icono"]');
     var limpiar = formulario.querySelector('input[type="checkbox"][name="imagen_icono-clear"]');
+    var buscador = formulario.querySelector("[data-icono-buscar]");
+    var sinResultados = formulario.querySelector("[data-icono-sin-resultados]");
     var tieneImagen = {% if categoria.imagen_icono %}true{% else %}false{% endif %};
+
+    function normalizarTexto(texto) {
+      var base = (texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      return base.toLowerCase();
+    }
+
+    if (buscador) {
+      buscador.addEventListener("input", function () {
+        var termino = normalizarTexto(this.value.trim());
+        var visibles = 0;
+        Array.prototype.forEach.call(selector.querySelectorAll(".icono-opcion"), function (opcion) {
+          var coincide = !termino || normalizarTexto(opcion.textContent).indexOf(termino) !== -1;
+          opcion.hidden = !coincide;
+          if (coincide) {
+            visibles += 1;
+          }
+        });
+        if (sinResultados) {
+          sinResultados.hidden = visibles !== 0;
+        }
+      });
+    }
 
     function marcarActiva() {
       var opciones = selector.querySelectorAll(".icono-opcion");
