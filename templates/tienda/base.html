@@ -133,9 +133,9 @@
         {% if es_admin_tienda %}<a href="{% url 'multitienda:mi_tienda' tienda_usuario.slug %}">Administrar tienda</a>{% endif %}
       {% endif %}
     {% endif %}
-    {% if descuento_maximo %}
-      <a class="navegacion-promo" href="{% if mercado %}{% url 'tienda:explorar' %}?oferta=1{% else %}{% url_tienda 'ofertas' %}{% endif %}">
-        <span class="navegacion-promo-texto">Obtenga {{ descuento_maximo }} % de descuento ahora</span>
+    {% if producto and producto.descuento %}
+      <a class="navegacion-promo" href="{% url_tienda 'ofertas' %}">
+        <span class="navegacion-promo-texto">Obtenga {{ producto.descuento }} % de descuento ahora</span>
         <span class="navegacion-promo-sale">Oferta</span>
       </a>
     {% endif %}

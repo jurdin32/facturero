@@ -621,39 +621,53 @@ class PruebasDeLaFichaConOferta(TestCase):
 
 
 class PruebasDelAvisoDeDescuento(TestCase):
-    """La navegación avisa cuando hay algún producto con descuento vigente."""
+    """El aviso de descuento sale solo en la ficha del producto rebajado."""
 
-    def test_sin_descuentos_no_sale_el_aviso(self):
-        crear_en_tienda(codigo="P-001", publicado=True, precio_web=Decimal("10.00"))
+    def test_un_producto_sin_descuento_no_muestra_aviso(self):
+        producto = crear_en_tienda(
+            codigo="P-001", publicado=True, precio_web=Decimal("10.00")
+        )
+
+        respuesta = self.client.get(
+            reverse("tienda:producto", args=[producto.slug])
+        )
+
+        self.assertNotContains(respuesta, "navegacion-promo")
+
+    def test_un_producto_con_descuento_muestra_su_porcentaje(self):
+        producto = crear_en_tienda(
+            codigo="P-001", publicado=True,
+            precio_web=Decimal("10.00"), precio_oferta=Decimal("7.50"),
+        )
+
+        respuesta = self.client.get(
+            reverse("tienda:producto", args=[producto.slug])
+        )
+
+        self.assertContains(respuesta, "navegacion-promo")
+        self.assertContains(respuesta, "Obtenga 25 % de descuento ahora")
+        self.assertContains(respuesta, "/ofertas/")
+
+    def test_la_portada_no_muestra_el_aviso_aunque_haya_ofertas(self):
+        crear_en_tienda(
+            codigo="P-001", publicado=True,
+            precio_web=Decimal("10.00"), precio_oferta=Decimal("7.50"),
+        )
 
         respuesta = self.client.get("/")
 
         self.assertNotContains(respuesta, "navegacion-promo")
 
-    def test_con_descuento_avisa_el_mayor_porcentaje(self):
-        crear_en_tienda(
-            codigo="P-001", descripcion="Uno", publicado=True,
-            precio_web=Decimal("10.00"), precio_oferta=Decimal("8.00"),
-        )
-        crear_en_tienda(
-            codigo="P-002", descripcion="Dos", publicado=True,
-            precio_web=Decimal("10.00"), precio_oferta=Decimal("7.50"),
-        )
-
-        respuesta = self.client.get("/")
-
-        self.assertContains(respuesta, "navegacion-promo")
-        self.assertContains(respuesta, "Obtenga 25 % de descuento ahora")
-        self.assertContains(respuesta, "/explorar/?oferta=1")
-
-    def test_una_oferta_programada_no_avisa(self):
-        crear_en_tienda(
+    def test_una_oferta_programada_no_avisa_en_la_ficha(self):
+        producto = crear_en_tienda(
             codigo="P-001", publicado=True,
             precio_web=Decimal("10.00"), precio_oferta=Decimal("7.50"),
             oferta_desde=timezone.localdate() + timedelta(days=5),
         )
 
-        respuesta = self.client.get("/")
+        respuesta = self.client.get(
+            reverse("tienda:producto", args=[producto.slug])
+        )
 
         self.assertNotContains(respuesta, "navegacion-promo")
 

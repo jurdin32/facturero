@@ -1388,20 +1388,6 @@ def anular(request: HttpRequest, pk: int) -> HttpResponse:
 # ------------------------------------------------------------------ ayudas
 
 
-def _mayor_descuento(tienda: Optional[Tienda] = None, *, mercado: bool = False) -> int:
-    """El mayor descuento vigente de la vitrina, para el aviso de la navegación."""
-    if mercado:
-        publicados = _publicados_en_todas_las_tiendas()
-    else:
-        publicados = _en_tienda(ProductoTienda.objects.publicadas(), tienda)
-    descuentos = [
-        producto.descuento
-        for producto in publicados.filter(precio_oferta__isnull=False)
-        if producto.descuento
-    ]
-    return max(descuentos, default=0)
-
-
 def _publico(tienda: Optional[Tienda] = None, *, mercado: bool = False) -> Dict[str, Any]:
     """Lo que lleva la cabecera y el pie de la tienda en todas sus pantallas.
 
@@ -1417,7 +1403,6 @@ def _publico(tienda: Optional[Tienda] = None, *, mercado: bool = False) -> Dict[
             "reputacion_tienda": None,
             "categorias_del_menu": [],
             "mercado": True,
-            "descuento_maximo": _mayor_descuento(None, mercado=True),
         }
     emisor = conf.configuracion_activa()
     reputacion = None
@@ -1446,7 +1431,6 @@ def _publico(tienda: Optional[Tienda] = None, *, mercado: bool = False) -> Dict[
             activa=True, padre__isnull=True
         ).prefetch_related("hijas"),
         "mercado": False,
-        "descuento_maximo": _mayor_descuento(tienda),
     }
 
 
