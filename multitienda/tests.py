@@ -383,6 +383,65 @@ class PruebasDeTiendas(TestCase):
         self.assertContains(listado, "activo")
         self.assertNotContains(listado, "inactivo")
 
+    def test_el_usuario_de_la_tienda_entra_a_mi_tienda_si_su_rol_lo_permite(self):
+        from personalize_options.models import Permiso
+
+        from .servicios import crear_rol_de_tienda
+
+        tienda = self._crear_tienda()
+        admin = get_user_model().objects.create_user("admin_permisos", password="clave-admin")
+        MiembroTienda.objects.create(
+            tienda=tienda, usuario=admin, rol=MiembroTienda.Rol.ADMINISTRADOR
+        )
+        tienda.administrador = admin
+        tienda.save()
+
+        vendedor = get_user_model().objects.create_user(
+            "vendedor_permisos", password="clave-vendedor"
+        )
+        MiembroTienda.objects.create(
+            tienda=tienda, usuario=vendedor, rol=MiembroTienda.Rol.VENDEDOR
+        )
+        ficha = crear_rol_de_tienda(tienda, "Vendedor")
+        Permiso.objects.create(
+            rol=ficha.rol, opcion="mi_tienda", nivel="escritura"
+        )
+        vendedor.roles.set([ficha.rol])
+        self.client.force_login(vendedor)
+
+        respuesta = self.client.get(
+            reverse("multitienda:mi_tienda", args=[tienda.slug])
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertNotContains(
+            respuesta, reverse("multitienda:usuarios_tienda", args=[tienda.slug])
+        )
+        self.assertNotContains(
+            respuesta, reverse("multitienda:mi_tienda_config", args=[tienda.slug])
+        )
+        self.assertEqual(
+            self.client.get(
+                reverse("multitienda:usuarios_tienda", args=[tienda.slug])
+            ).status_code,
+            403,
+        )
+
+        sin_permiso = get_user_model().objects.create_user(
+            "sin_mi_tienda", password="clave-sin"
+        )
+        MiembroTienda.objects.create(
+            tienda=tienda, usuario=sin_permiso, rol=MiembroTienda.Rol.VENDEDOR
+        )
+        vacio = crear_rol_de_tienda(tienda, "Solo facturar")
+        sin_permiso.roles.set([vacio.rol])
+        self.client.force_login(sin_permiso)
+        self.assertEqual(
+            self.client.get(
+                reverse("multitienda:mi_tienda", args=[tienda.slug])
+            ).status_code,
+            403,
+        )
+
     def test_el_administrador_no_toca_usuarios_de_otra_tienda(self):
         tienda_a = self._crear_tienda("tienda-a")
         tienda_b = self._crear_tienda("tienda-b")

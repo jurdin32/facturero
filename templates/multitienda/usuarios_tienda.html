@@ -9,12 +9,16 @@
     <p class="subtitulo">{{ miembros|length }} usuario{{ miembros|length|pluralize }} en esta tienda · cada usuario pertenece solo a una tienda</p>
   </div>
   <div class="titulo-acciones">
-    <a class="button small" href="{% url 'multitienda:roles_tienda' tienda.slug %}">
-      <span class="mif-security"></span> Roles de la tienda
-    </a>
-    <button type="button" class="button primary small" data-abrir-modal="modal-usuario">
-      <span class="mif-plus"></span> Nuevo usuario
-    </button>
+    {% if puede_ver_roles %}
+      <a class="button small" href="{% url 'multitienda:roles_tienda' tienda.slug %}">
+        <span class="mif-security"></span> Roles de la tienda
+      </a>
+    {% endif %}
+    {% if puede_escribir_usuarios %}
+      <button type="button" class="button primary small" data-abrir-modal="modal-usuario">
+        <span class="mif-plus"></span> Nuevo usuario
+      </button>
+    {% endif %}
   </div>
 </div>
 <div class="bloque">
@@ -30,6 +34,7 @@
           <td>{% for rol in m.usuario.roles.all %}<span class="chip small primary soft"><span class="label">{{ rol.de_tienda.nombre|default:rol.nombre }}</span></span> {% empty %}<span class="ayuda">Sin rol</span>{% endfor %}</td>
           <td>{% if m.usuario.is_active %}<span class="chip small success soft"><span class="label">activo</span></span>{% else %}<span class="chip small warning soft"><span class="label">inactivo</span></span>{% endif %}</td>
           <td class="col-acciones">
+            {% if puede_escribir_usuarios %}
             <button type="button" class="button small square outline primary" title="Editar usuario"
                     aria-label="Editar usuario {{ m.usuario.username }}"
                     data-abrir-modal="modal-usuario"
@@ -43,6 +48,7 @@
                     data-usuario-roles="{% for rol in m.usuario.roles.all %}{% if forloop.first %}{{ rol.pk }}{% endif %}{% endfor %}">
               <span class="mif-pencil"></span>
             </button>
+            {% endif %}
           </td>
         </tr>
       {% endfor %}</tbody>
@@ -52,6 +58,7 @@
   {% endif %}
 </div>
 
+{% if puede_escribir_usuarios %}
 <div class="modal-caja" id="modal-usuario"{% if not abrir_modal_usuario %} hidden{% endif %}>
   <div class="modal-caja-panel modal-caja-ancha" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-usuario">
     <header class="modal-caja-cabecera">
@@ -151,6 +158,7 @@
     </form>
   </div>
 </div>
+{% endif %}
 {% endblock %}
 {% block scripts %}
 <script src="{% static 'js/multitienda.js' %}?v={{ sello_estatico }}"></script>

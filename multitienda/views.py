@@ -27,7 +27,9 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from personalize_options import ajustes
+from personalize_options.decoradores import exigir_escritura, exigir_lectura
 from personalize_options.models import Nivel, Rol
+from personalize_options.permisos import de_la_peticion
 
 from facturero.marco import marco
 
@@ -122,6 +124,36 @@ def _tienda_administrada(request: HttpRequest, slug: Optional[str] = None) -> Ti
         raise PermissionDenied("Esta pantalla es del administrador de la tienda.")
     if slug is not None and tienda.slug != slug:
         raise Http404("Esa tienda no es la suya.")
+    return tienda
+
+
+def _tienda_del_usuario(request: HttpRequest, slug: Optional[str] = None) -> Tienda:
+    """La tienda del usuario, sin exigir que sea su administrador."""
+    if not request.user.is_authenticated:
+        raise PermissionDenied("Inicie sesión para entrar a su tienda.")
+    tienda = tienda_de_usuario(request.user)
+    if tienda is None:
+        raise PermissionDenied("Esta pantalla es de una tienda.")
+    if slug is not None and tienda.slug != slug:
+        raise Http404("Esa tienda no es la suya.")
+    return tienda
+
+
+def _tienda_con_permiso(
+    request: HttpRequest,
+    slug: Optional[str],
+    clave: str,
+    *,
+    escritura: bool = False,
+) -> Tienda:
+    """La tienda del usuario si es su administrador o si su rol se lo permite."""
+    tienda = _tienda_del_usuario(request, slug)
+    if es_administrador_de_tienda(request.user, tienda):
+        return tienda
+    if escritura:
+        exigir_escritura(request, clave)
+    else:
+        exigir_lectura(request, clave)
     return tienda
 
 
@@ -490,7 +522,9 @@ def mi_tienda(request: HttpRequest, slug: Optional[str] = None) -> HttpResponse:
     redireccion = _volver_al_control(request)
     if redireccion is not None:
         return redireccion
-    tienda = _tienda_administrada(request, slug)
+    tienda = _tienda_con_permiso(request, slug, "mi_tienda")
+    permisos = de_la_peticion(request)
+    es_admin = es_administrador_de_tienda(request.user, tienda)
     filtro, periodos = _periodo(request)
     movs = list(
         tienda.movimientos.filter(
@@ -508,6 +542,10 @@ def mi_tienda(request: HttpRequest, slug: Optional[str] = None) -> HttpResponse:
         "porcentaje_aplicado": porcentaje_de(tienda),
         "reputacion": reputacion_de_tienda(tienda),
         "titulo_seccion": tienda.nombre,
+        "puede_configurar": es_admin or permisos.puede_leer("configuracion_tienda"),
+        "puede_ver_usuarios": es_admin or permisos.puede_leer("usuarios_tienda"),
+        "puede_editar_usuarios": es_admin or permisos.puede_escribir("usuarios_tienda"),
+        "puede_ver_movimientos": es_admin or permisos.puede_leer("movimientos_tienda"),
     }
     return render(request, "multitienda/mi_tienda.html", contexto)
 
@@ -518,11 +556,17 @@ def usuarios_tienda(request: HttpRequest, slug: Optional[str] = None) -> HttpRes
     redireccion = _volver_al_control(request)
     if redireccion is not None:
         return redireccion
-    tienda = _tienda_administrada(request, slug)
+    tienda = _tienda_con_permiso(request, slug, "usuarios_tienda")
+    permisos = de_la_peticion(request)
+    es_admin = es_administrador_de_tienda(request.user, tienda)
+    puede_escribir = es_admin or permisos.puede_escribir("usuarios_tienda")
+    pueden_roles = es_admin or permisos.puede_leer("roles_tienda")
     persona = None
     abrir_modal = False
 
     if request.method == "POST":
+        if not puede_escribir:
+            exigir_escritura(request, "usuarios_tienda")
         usuario_id = (request.POST.get("usuario_id") or "").strip()
         if usuario_id:
             membresia = get_object_or_404(
@@ -564,7 +608,9 @@ def usuarios_tienda(request: HttpRequest, slug: Optional[str] = None) -> HttpRes
             "miembros": lista,
             "formulario_usuario": formulario_usuario,
             "usuario_editado": persona,
-            "abrir_modal_usuario": abrir_modal,
+            "abrir_modal_usuario": abrir_modal and puede_escribir,
+            "puede_escribir_usuarios": puede_escribir,
+            "puede_ver_roles": pueden_roles,
             "titulo_seccion": f"Usuarios de {tienda.nombre}",
         },
     )
@@ -576,7 +622,9 @@ def roles_tienda(request: HttpRequest, slug: Optional[str] = None) -> HttpRespon
     redireccion = _volver_al_control(request)
     if redireccion is not None:
         return redireccion
-    tienda = _tienda_administrada(request, slug)
+    tienda = _tienda_con_permiso(request, slug, "roles_tienda")
+    permisos = de_la_peticion(request)
+    es_admin = es_administrador_de_tienda(request.user, tienda)
     roles = list(roles_de_tienda(tienda))
     for rol in roles:
         rol.etiqueta = etiqueta_de_rol(rol)
@@ -590,6 +638,8 @@ def roles_tienda(request: HttpRequest, slug: Optional[str] = None) -> HttpRespon
             **marco(request),
             "tienda": tienda,
             "roles": roles,
+            "puede_escribir_roles": es_admin or permisos.puede_escribir("roles_tienda"),
+            "puede_ver_usuarios": es_admin or permisos.puede_leer("usuarios_tienda"),
             "titulo_seccion": f"Roles de {tienda.nombre}",
         },
     )
@@ -605,7 +655,7 @@ def rol_tienda_form(
     redireccion = _volver_al_control(request)
     if redireccion is not None:
         return redireccion
-    tienda = _tienda_administrada(request, slug)
+    tienda = _tienda_con_permiso(request, slug, "roles_tienda", escritura=True)
     objeto = (
         get_object_or_404(
             RolTienda.objects.select_related("rol", "tienda"),
@@ -690,7 +740,7 @@ def usuario_tienda_form(
     redireccion = _volver_al_control(request)
     if redireccion is not None:
         return redireccion
-    tienda = _tienda_administrada(request, slug)
+    tienda = _tienda_con_permiso(request, slug, "usuarios_tienda", escritura=True)
     persona = None
     if pk is not None:
         membresia = get_object_or_404(
@@ -731,7 +781,7 @@ def movimientos_tienda(request: HttpRequest, slug: Optional[str] = None) -> Http
     redireccion = _volver_al_control(request)
     if redireccion is not None:
         return redireccion
-    tienda = _tienda_administrada(request, slug)
+    tienda = _tienda_con_permiso(request, slug, "movimientos_tienda")
     filtro, periodos = _periodo(request)
     lista = list(
         _movimientos_filtrados(
@@ -892,7 +942,11 @@ def mi_tienda_config(request: HttpRequest, slug: Optional[str] = None) -> HttpRe
     redireccion = _volver_al_control(request)
     if redireccion is not None:
         return redireccion
-    tienda = _tienda_administrada(request, slug)
+    tienda = _tienda_con_permiso(
+        request, slug, "configuracion_tienda", escritura=request.method == "POST"
+    )
+    permisos = de_la_peticion(request)
+    es_admin = es_administrador_de_tienda(request.user, tienda)
     if request.method == "POST":
         formulario = FormularioConfiguracionTienda(request.POST, instance=tienda)
         if formulario.is_valid():
@@ -911,6 +965,9 @@ def mi_tienda_config(request: HttpRequest, slug: Optional[str] = None) -> HttpRe
             **marco(request),
             "tienda": tienda,
             "formulario": formulario,
+            "puede_escribir_configuracion": (
+                es_admin or permisos.puede_escribir("configuracion_tienda")
+            ),
             "titulo_seccion": "Configuración de la tienda",
         },
     )

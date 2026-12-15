@@ -11,6 +11,7 @@
     <a class="button small" href="{% url 'multitienda:mi_tienda' tienda.slug %}"><span class="mif-arrow-left"></span> Volver</a>
   </div>
 </div>
+{% if puede_escribir_configuracion %}
 <form method="post" class="bloque">
   {% csrf_token %}
   {% include "multitienda/_formulario.html" %}
@@ -19,4 +20,10 @@
     <button type="submit" class="button primary"><span class="mif-checkmark"></span> Guardar configuración</button>
   </div>
 </form>
+{% else %}
+<div class="bloque">
+  <p class="ayuda">Solo puede consultar los datos de la tienda. Para cambiarlos necesita permiso de escritura en «Datos de la tienda».</p>
+  <p class="ayuda">Dirección pública: <strong>{{ tienda.url_publica }}</strong> · RUC <strong class="cifra">{{ tienda.ruc|default:"—" }}</strong></p>
+</div>
+{% endif %}
 {% endblock %}

@@ -8,12 +8,16 @@
     <p class="subtitulo">{{ roles|length }} rol{{ roles|length|pluralize:"es" }} propio{{ roles|length|pluralize:"s" }} de esta tienda · cada rol define qué puede hacer quien lo lleva</p>
   </div>
   <div class="titulo-acciones">
-    <a class="button primary small" href="{% url 'multitienda:rol_tienda_nuevo' tienda.slug %}">
-      <span class="mif-plus"></span> Nuevo rol
-    </a>
-    <a class="button small" href="{% url 'multitienda:usuarios_tienda' tienda.slug %}">
-      <span class="mif-person"></span> Usuarios
-    </a>
+    {% if puede_escribir_roles %}
+      <a class="button primary small" href="{% url 'multitienda:rol_tienda_nuevo' tienda.slug %}">
+        <span class="mif-plus"></span> Nuevo rol
+      </a>
+    {% endif %}
+    {% if puede_ver_usuarios %}
+      <a class="button small" href="{% url 'multitienda:usuarios_tienda' tienda.slug %}">
+        <span class="mif-person"></span> Usuarios
+      </a>
+    {% endif %}
   </div>
 </div>
 
@@ -48,10 +52,12 @@
                 {% endif %}
               </td>
               <td class="col-acciones">
+                {% if puede_escribir_roles %}
                 <a class="button small square outline primary" href="{% url 'multitienda:rol_tienda_editar' tienda.slug rol.de_tienda.pk %}"
                    title="Editar {{ rol.etiqueta }}" aria-label="Editar {{ rol.etiqueta }}">
                   <span class="mif-pencil"></span>
                 </a>
+                {% endif %}
               </td>
             </tr>
           {% endfor %}
@@ -64,7 +70,9 @@
     <div class="vacio">
       <p>Esta tienda todavía no tiene roles propios.</p>
       <p class="tenue">Cree un rol y marque los permisos que dará a los usuarios que lo lleven.</p>
-      <p><a class="button primary" href="{% url 'multitienda:rol_tienda_nuevo' tienda.slug %}"><span class="mif-plus"></span> Crear el primer rol</a></p>
+      {% if puede_escribir_roles %}
+        <p><a class="button primary" href="{% url 'multitienda:rol_tienda_nuevo' tienda.slug %}"><span class="mif-plus"></span> Crear el primer rol</a></p>
+      {% endif %}
     </div>
   </div>
 {% endif %}

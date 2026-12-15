@@ -11,10 +11,18 @@
     </p>
   </div>
   <div class="titulo-acciones">
-    <a class="button small" href="{% url 'multitienda:mi_tienda_config' tienda.slug %}"><span class="mif-cog"></span> Configurar tienda</a>
-    <a class="button primary small" href="{% url 'multitienda:usuarios_tienda' tienda.slug %}?nuevo=1"><span class="mif-plus"></span> Nuevo usuario</a>
-    <a class="button small" href="{% url 'multitienda:usuarios_tienda' tienda.slug %}"><span class="mif-person"></span> Usuarios</a>
-    <a class="button small outline" href="{% url 'multitienda:movimientos_tienda' tienda.slug %}"><span class="mif-money"></span> Movimientos</a>
+    {% if puede_configurar %}
+      <a class="button small" href="{% url 'multitienda:mi_tienda_config' tienda.slug %}"><span class="mif-cog"></span> Configurar tienda</a>
+    {% endif %}
+    {% if puede_editar_usuarios %}
+      <a class="button primary small" href="{% url 'multitienda:usuarios_tienda' tienda.slug %}?nuevo=1"><span class="mif-plus"></span> Nuevo usuario</a>
+    {% endif %}
+    {% if puede_ver_usuarios %}
+      <a class="button small" href="{% url 'multitienda:usuarios_tienda' tienda.slug %}"><span class="mif-person"></span> Usuarios</a>
+    {% endif %}
+    {% if puede_ver_movimientos %}
+      <a class="button small outline" href="{% url 'multitienda:movimientos_tienda' tienda.slug %}"><span class="mif-money"></span> Movimientos</a>
+    {% endif %}
   </div>
 </div>
 
@@ -32,7 +40,7 @@
 <section class="bloque">
   <div class="bloque-cabecera">
     <h2 class="bloque-titulo">Últimos movimientos</h2>
-    <a class="enlace" href="{% url 'multitienda:movimientos_tienda' tienda.slug %}">Ver todos</a>
+    {% if puede_ver_movimientos %}<a class="enlace" href="{% url 'multitienda:movimientos_tienda' tienda.slug %}">Ver todos</a>{% endif %}
   </div>
   {% if movimientos %}
     <div class="desliza"><table class="table small libro">
