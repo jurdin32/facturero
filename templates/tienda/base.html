@@ -155,38 +155,96 @@
 </main>
 
 <footer class="pie">
+  <div class="pie-beneficios" aria-label="Beneficios de comprar aquí">
+    <div class="lienzo pie-beneficios-caja">
+      <div class="pie-beneficio">
+        <span class="pie-beneficio-icono" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path><path d="M8 13h8"></path><path d="M8 17h5"></path></svg>
+        </span>
+        <span><strong>Factura electrónica SRI</strong><small>Emitida a su nombre al confirmar el pedido</small></span>
+      </div>
+      <div class="pie-beneficio">
+        <span class="pie-beneficio-icono" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-5a8 8 0 0 1 8-8h2a8 8 0 0 1 8 2z"></path></svg>
+        </span>
+        <span><strong>Chat directo</strong><small>Resuelva sus dudas con el vendedor</small></span>
+      </div>
+      <div class="pie-beneficio">
+        <span class="pie-beneficio-icono" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v10H3z"></path><path d="M14 10h4l3 3v4h-7z"></path><circle cx="7.5" cy="17.5" r="1.8"></circle><circle cx="17.5" cy="17.5" r="1.8"></circle></svg>
+        </span>
+        <span><strong>Entrega coordinada</strong><small>Acuerde los detalles con la tienda</small></span>
+      </div>
+      <div class="pie-beneficio">
+        <span class="pie-beneficio-icono" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><path d="M3 6h18"></path><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+        </span>
+        <span><strong>Compra sin vueltas</strong><small>Sin cuenta obligatoria para pedir</small></span>
+      </div>
+    </div>
+  </div>
+
   <div class="lienzo pie-caja">
     <div class="pie-marca">
       {# El nombre del negocio, no el de la persona que firma la factura. #}
-      <strong>{{ nombre_tienda }}</strong>
+      <a class="pie-logo" href="{% url_tienda 'portada' %}">
+        {% if logo_empresa %}
+          <span class="pie-logo-caja"><img src="{{ logo_empresa }}" alt="{{ nombre_tienda }}"></span>
+        {% else %}
+          {% imagen_marca "logo-ancho" "logo" "marca" as pie_logo %}
+          {% if pie_logo %}
+            <span class="pie-logo-caja"><img src="{{ pie_logo }}" alt="{{ nombre_tienda }}"></span>
+          {% else %}
+            <strong>{{ nombre_tienda }}</strong>
+          {% endif %}
+        {% endif %}
+      </a>
       <p>Compra en línea con factura electrónica, atención directa y entrega coordinada.</p>
+      <div class="pie-sellos">
+        <span>Facturación electrónica</span>
+        <span>Mercado multitienda</span>
+      </div>
     </div>
+
     <div class="pie-columna">
       <h3>Tienda</h3>
       <a href="{% url_tienda 'portada' %}">Inicio</a>
-      <a href="{% url 'tienda:explorar' %}">Explorar tiendas</a>
+      <a href="{% url_tienda 'productos' %}">Todos los productos</a>
       <a href="{% url_tienda 'ofertas' %}">Ofertas</a>
-      <a href="{% url_tienda 'seguimiento' %}">Mis pedidos</a>
+      <a href="{% url 'tienda:explorar' %}">Explorar tiendas</a>
     </div>
+
     <div class="pie-columna">
       <h3>Categorías</h3>
-      {% for categoria in categorias_del_menu|slice:":5" %}
+      {% for categoria in categorias_del_menu|slice:":6" %}
         <a href="{% url_tienda 'categoria' categoria.slug %}">{{ categoria.nombre }}</a>
       {% empty %}
         <a href="{% url 'tienda:explorar' %}">Ver catálogo</a>
       {% endfor %}
     </div>
+
     <div class="pie-columna">
       <h3>Compra</h3>
       <a href="{% url_tienda 'carrito' %}">Carrito</a>
-      <a href="{% url_tienda 'mensajes' %}">Mensajes</a>
+      <a href="{% url_tienda 'cuenta' %}">Mi cuenta</a>
+      <a href="{% url_tienda 'seguimiento' %}">Seguir mi pedido</a>
+      <a href="{% url_tienda 'cambiar_clave' %}">Cambiar mi clave</a>
+    </div>
+
+    <div class="pie-columna pie-contacto">
+      <h3>Atención</h3>
+      <a href="{% url_tienda 'mensajes' %}">Escribir al vendedor</a>
+      {% if tienda_actual and tienda_actual.whatsapp %}
+        <a href="https://wa.me/{{ tienda_actual.whatsapp_digitos }}" target="_blank" rel="noopener">WhatsApp {{ tienda_actual.whatsapp }}</a>
+      {% endif %}
       <span>Factura electrónica SRI</span>
       <span>Entrega coordinada</span>
     </div>
   </div>
+
   <div class="lienzo pie-legal">
-    <span>{{ nombre_tienda }}</span>
-    <span>Los precios se muestran con IVA. La factura se emite al confirmar el pedido.</span>
+    <span>© {% now "Y" %} {{ nombre_tienda }}. Todos los derechos reservados.</span>
+    <span>Los precios se muestran con IVA. La factura electrónica se emite al confirmar el pedido.</span>
   </div>
 </footer>
 
