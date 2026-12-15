@@ -620,6 +620,44 @@ class PruebasDeLaFichaConOferta(TestCase):
         self.assertNotContains(respuesta, "Precio de oferta")
 
 
+class PruebasDelAvisoDeDescuento(TestCase):
+    """La navegación avisa cuando hay algún producto con descuento vigente."""
+
+    def test_sin_descuentos_no_sale_el_aviso(self):
+        crear_en_tienda(codigo="P-001", publicado=True, precio_web=Decimal("10.00"))
+
+        respuesta = self.client.get("/")
+
+        self.assertNotContains(respuesta, "navegacion-promo")
+
+    def test_con_descuento_avisa_el_mayor_porcentaje(self):
+        crear_en_tienda(
+            codigo="P-001", descripcion="Uno", publicado=True,
+            precio_web=Decimal("10.00"), precio_oferta=Decimal("8.00"),
+        )
+        crear_en_tienda(
+            codigo="P-002", descripcion="Dos", publicado=True,
+            precio_web=Decimal("10.00"), precio_oferta=Decimal("7.50"),
+        )
+
+        respuesta = self.client.get("/")
+
+        self.assertContains(respuesta, "navegacion-promo")
+        self.assertContains(respuesta, "Obtenga 25 % de descuento ahora")
+        self.assertContains(respuesta, "/explorar/?oferta=1")
+
+    def test_una_oferta_programada_no_avisa(self):
+        crear_en_tienda(
+            codigo="P-001", publicado=True,
+            precio_web=Decimal("10.00"), precio_oferta=Decimal("7.50"),
+            oferta_desde=timezone.localdate() + timedelta(days=5),
+        )
+
+        respuesta = self.client.get("/")
+
+        self.assertNotContains(respuesta, "navegacion-promo")
+
+
 class PruebasDelLogoDeLaEmpresa(TestCase):
     """La tienda es del negocio: lleva su logo, no el de la aplicación."""
 

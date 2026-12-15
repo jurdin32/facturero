@@ -5670,3 +5670,48 @@ body { background: var(--fondo); color: var(--tinta); }
   .cuenta-ek-ficha div { grid-template-columns: minmax(0, 1fr); gap: .15rem; }
   .cuenta-ek-panel > h1 { font-size: 1.65rem; }
 }
+
+/* ------------------------------------------ aviso de descuento en la navegación */
+
+.barra-navegacion .navegacion { align-items: stretch; }
+
+.barra-navegacion .navegacion a.navegacion-promo {
+  display: inline-flex;
+  align-items: center;
+  gap: .65rem;
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: .72rem 1.1rem .72rem 1.85rem;
+  background: linear-gradient(110deg, var(--marca), var(--marca-osc));
+  color: var(--marca-texto);
+  font-size: .82rem;
+  font-weight: 800;
+  letter-spacing: -.005em;
+  white-space: nowrap;
+  clip-path: polygon(16px 0, 100% 0, 100% 100%, 0 100%);
+}
+.barra-navegacion .navegacion a.navegacion-promo:hover {
+  background: linear-gradient(110deg, var(--marca-osc), var(--marca-osc));
+  color: var(--marca-texto);
+}
+.navegacion-promo-sale {
+  display: inline-flex;
+  align-items: center;
+  padding: .2rem .62rem;
+  border-radius: 999px;
+  background: var(--marca-texto);
+  color: var(--marca-osc);
+  font-size: .7rem;
+  font-weight: 800;
+  letter-spacing: .01em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 760px) {
+  .barra-navegacion .navegacion a.navegacion-promo {
+    margin-left: 0;
+    padding: .65rem .85rem .65rem 1.35rem;
+    font-size: .75rem;
+  }
+  .navegacion-promo-sale { padding: .16rem .5rem; font-size: .64rem; }
+}
