@@ -1638,12 +1638,13 @@ def mensajes(
         hilo = []
 
     texto_inicial = ""
-    if producto_consulta is not None:
-        texto_inicial = _mensaje_del_producto(request, producto_consulta)
-    elif not hilo and pedido_consulta is not None:
-        texto_inicial = (
-            f"Hola, quiero consultar sobre mi pedido {pedido_consulta.numero}."
-        )
+    if not hilo:
+        if producto_consulta is not None:
+            texto_inicial = _mensaje_del_producto(request, producto_consulta)
+        elif pedido_consulta is not None:
+            texto_inicial = (
+                f"Hola, quiero consultar sobre mi pedido {pedido_consulta.numero}."
+            )
 
     contexto = {
         **_publico(tienda_pagina, mercado=mercado),

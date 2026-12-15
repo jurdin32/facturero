@@ -1465,6 +1465,25 @@ class PruebasDelChat(TestCase):
         self.assertContains(respuesta, "Compuventas")
         self.assertContains(respuesta, "Mis mensajes")
 
+    def test_el_mensaje_del_producto_solo_se_precarga_en_el_primer_mensaje(self):
+        from .models import Conversacion, Mensaje
+
+        conversacion = Conversacion.objects.create(
+            tienda=self.tienda, usuario=self.cliente, nombre="Ana Pérez",
+            email="ana@example.com",
+        )
+        Mensaje.objects.create(
+            conversacion=conversacion, autor=self.cliente, nombre="Ana Pérez",
+            texto="Primer mensaje", es_vendedor=False, leido_por_cliente=True,
+        )
+        self.client.force_login(self.cliente)
+        respuesta = self.client.get(
+            f"/compuventas/mensajes/?producto={self.producto.pk}"
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.context["texto_inicial"], "")
+        self.assertNotContains(respuesta, "Hola, quiero información del producto:")
+
     def test_el_chat_desde_el_producto_trae_el_mismo_mensaje_que_whatsapp(self):
         self.tienda.whatsapp = "+593 999 999 999"
         self.tienda.save(update_fields=["whatsapp"])

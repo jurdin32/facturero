@@ -147,6 +147,16 @@
 
   let hiloActivo = null;
 
+  function limpiarFormulario(formulario, campo) {
+    if (formulario) formulario.reset();
+    if (campo) {
+      campo.value = "";
+      campo.defaultValue = "";
+      campo.style.height = "auto";
+      campo.focus();
+    }
+  }
+
   function iniciarHilo(hilo) {
     const estado = {
       hilo: hilo,
@@ -195,11 +205,7 @@
           } catch (error) {
             estado.socket.close();
           }
-          formulario.reset();
-          if (campo) {
-            campo.style.height = "auto";
-            campo.focus();
-          }
+          limpiarFormulario(formulario, campo);
           return;
         }
         enviarPorHttp(estado, formulario, campo);
@@ -248,11 +254,7 @@
         if (datos.url_conversacion) {
           window.history.replaceState(null, "", datos.url_conversacion);
         }
-        formulario.reset();
-        if (campo) {
-          campo.style.height = "auto";
-          campo.focus();
-        }
+        limpiarFormulario(formulario, campo);
       })
       .catch(function () {
         if (campo) {
