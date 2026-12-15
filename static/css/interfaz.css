@@ -6698,20 +6698,20 @@ body.densidad-compacta .table td { padding-top: 6px; padding-bottom: 6px; }
  */
 .modal-cuerpo-usuario {
   gap: var(--e3);
-  padding: var(--e4) var(--e5);
+  padding: var(--e3) var(--e5);
   max-height: calc(100vh - 190px);
 }
 .modal-intro { margin: 0; }
 .formulario-usuario {
   display: flex;
   flex-direction: column;
-  gap: var(--e3);
+  gap: var(--e2);
   margin-bottom: 0;
 }
 .fila-usuario {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--e3) var(--e4);
+  gap: var(--e2) var(--e4);
 }
 .formulario-usuario .campo-caja .etiqueta { margin-bottom: 5px; }
 .formulario-usuario .campo-caja > .etiqueta {
@@ -6731,8 +6731,8 @@ body.densidad-compacta .table td { padding-top: 6px; padding-bottom: 6px; }
 .formulario-usuario .campo-caja .select,
 .formulario-usuario .campo-caja > input:not([type="checkbox"]) { height: 40px; }
 .formulario-usuario .campo-switch .switch-campo {
-  height: 40px;
-  min-height: 40px;
+  height: 32px;
+  min-height: 32px;
   margin: 0;
   padding: 0;
 }
@@ -6765,7 +6765,8 @@ body.densidad-compacta .table td { padding-top: 6px; padding-bottom: 6px; }
   transition: border-color .12s ease, background .12s ease;
 }
 .formulario-usuario .permiso-switch:hover { border-color: var(--marca); }
-.formulario-usuario .permiso-switch > input[type="checkbox"] {
+.formulario-usuario .permiso-switch > input[type="checkbox"],
+.formulario-usuario .permiso-switch > input[type="radio"] {
   width: 44px;
   height: 22px;
   flex: 0 0 44px;
@@ -6781,6 +6782,20 @@ body.densidad-compacta .table td { padding-top: 6px; padding-bottom: 6px; }
   border-color: var(--marca);
   background: var(--marca-tinte);
   color: var(--marca-osc);
+}
+.permisos-switches.roles-switches {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px var(--e2);
+}
+.formulario-usuario .permiso-switch-plano {
+  min-height: 32px;
+  padding: 4px 2px;
+  border-color: transparent;
+  background: transparent;
+}
+.formulario-usuario .permiso-switch-plano:has(input:checked) {
+  border-color: var(--marca);
+  background: var(--marca-tinte);
 }
 .modal-cuerpo-usuario .campo-roles .ayuda { margin: 8px 0 0; }
 

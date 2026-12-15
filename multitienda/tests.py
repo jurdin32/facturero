@@ -175,6 +175,43 @@ class PruebasDeTiendas(TestCase):
             ).exists()
         )
 
+    def test_el_usuario_tiene_un_solo_rol_de_permisos(self):
+        from personalize_options.models import Rol
+
+        tienda = self._crear_tienda()
+        admin = get_user_model().objects.create_user("admin_un_rol", password="clave-admin")
+        MiembroTienda.objects.create(
+            tienda=tienda, usuario=admin, rol=MiembroTienda.Rol.ADMINISTRADOR
+        )
+        tienda.administrador = admin
+        tienda.save()
+        self.client.force_login(admin)
+        elegido, _ = Rol.objects.get_or_create(
+            nombre="Facturador", defaults={"activo": True}
+        )
+
+        respuesta = self.client.post(
+            reverse("multitienda:usuarios_tienda"),
+            {
+                "username": "un_solo_rol",
+                "first_name": "Luis",
+                "last_name": "Pérez",
+                "email": "luis@example.com",
+                "is_active": "on",
+                "clave": "Clave-Segura-2026!",
+                "clave2": "Clave-Segura-2026!",
+                "rol": MiembroTienda.Rol.VENDEDOR,
+                "roles": str(elegido.pk),
+            },
+        )
+
+        self.assertRedirects(respuesta, reverse("multitienda:usuarios_tienda"))
+        creado = get_user_model().objects.get(username="un_solo_rol")
+        self.assertEqual(list(creado.roles.values_list("nombre", flat=True)), ["Facturador"])
+        pagina = self.client.get(reverse("multitienda:usuarios_tienda")).content.decode()
+        self.assertIn('type="radio" name="roles"', pagina)
+        self.assertNotIn('type="checkbox" name="roles"', pagina)
+
     def test_el_administrador_crea_y_edita_usuarios_en_el_modal(self):
         tienda = self._crear_tienda()
         admin = get_user_model().objects.create_user("admin_tienda2", password="clave-admin")

@@ -35,8 +35,9 @@
       .split(",")
       .map(function (valor) { return valor.trim(); })
       .filter(Boolean);
+    var elegido = elegidos.length ? elegidos[0] : "";
     Array.prototype.forEach.call(formulario.querySelectorAll('input[name="roles"]'), function (casilla) {
-      casilla.checked = elegidos.indexOf(casilla.value) !== -1;
+      casilla.checked = casilla.value === elegido;
     });
   }
 

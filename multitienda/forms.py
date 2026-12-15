@@ -513,15 +513,17 @@ class FormularioUsuarioTienda(forms.ModelForm):
         label="Rol en la tienda",
         choices=MiembroTienda.Rol.choices,
         initial=MiembroTienda.Rol.VENDEDOR,
-        widget=forms.Select(attrs=desplegable(icono="security")),
+        widget=forms.RadioSelect,
     )
-    roles = forms.ModelMultipleChoiceField(
+    roles = forms.ModelChoiceField(
         queryset=Rol.objects.none(),
         required=False,
-        label="Permisos de la aplicación",
-        widget=forms.CheckboxSelectMultiple,
+        empty_label=None,
+        label="Rol de permisos de la aplicación",
+        widget=forms.RadioSelect,
         help_text=(
-            "Si no marca ninguno se le asigna el rol operativo que corresponda."
+            "Elija un solo rol: sus permisos ya vienen dados por él. "
+            "Si no elige ninguno se le asigna el rol operativo que corresponda."
         ),
     )
 
@@ -551,21 +553,21 @@ class FormularioUsuarioTienda(forms.ModelForm):
         self.fields["roles"].queryset = Rol.objects.filter(activo=True).order_by("nombre")
         nueva = not getattr(self.persona, "pk", None)
         self.fields["is_active"].help_text = (
-            "Desactivado: no puede entrar, pero no se borra la cuenta."
+            "Si se desactiva, no entra, pero no se borra."
         )
-        self.fields["username"].help_text = (
-            "Hasta 150 caracteres. Letras, números y @/./+/-/_."
-        )
+        self.fields["username"].help_text = "Letras, números y @/./+/-/_."
         if nueva:
             self.fields["is_active"].initial = True
             self.fields["clave"].required = True
-            self.fields["clave"].help_text = "Al menos 8 caracteres y que no sea una clave común."
+            self.fields["clave"].help_text = "Al menos 8 caracteres; no una clave común."
         else:
             self.fields["clave"].help_text = "Déjela en blanco para no cambiarla."
             membresia = MiembroTienda.objects.filter(tienda=tienda, usuario=self.persona).first()
             if membresia is not None:
                 self.fields["rol"].initial = membresia.rol
-            self.fields["roles"].initial = self.persona.roles.all()
+            primer_rol = self.persona.roles.order_by("pk").first()
+            if primer_rol is not None:
+                self.fields["roles"].initial = primer_rol.pk
 
     def clean_username(self) -> str:
         usuario = (self.cleaned_data["username"] or "").strip()
@@ -608,9 +610,10 @@ class FormularioUsuarioTienda(forms.ModelForm):
                     "activo": True,
                 },
             )
-            roles = list(self.cleaned_data.get("roles") or [])
-            if not roles:
-                roles = _roles_por_omision(self.cleaned_data.get("rol"))
+            rol_elegido = self.cleaned_data.get("roles")
+            roles = [rol_elegido] if rol_elegido else _roles_por_omision(
+                self.cleaned_data.get("rol")
+            )
             persona.roles.set(roles)
         return persona
 

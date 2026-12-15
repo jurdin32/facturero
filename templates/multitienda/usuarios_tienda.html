@@ -37,7 +37,7 @@
                     data-usuario-email="{{ m.usuario.email }}"
                     data-usuario-activo="{% if m.usuario.is_active %}1{% else %}0{% endif %}"
                     data-usuario-rol="{{ m.rol }}"
-                    data-usuario-roles="{% for rol in m.usuario.roles.all %}{{ rol.pk }}{% if not forloop.last %},{% endif %}{% endfor %}">
+                    data-usuario-roles="{% for rol in m.usuario.roles.all %}{% if forloop.first %}{{ rol.pk }}{% endif %}{% endfor %}">
               <span class="mif-pencil"></span>
             </button>
           </td>
@@ -67,10 +67,6 @@
         {% if formulario_usuario.non_field_errors %}
           <div class="aviso aviso-error">{{ formulario_usuario.non_field_errors }}</div>
         {% endif %}
-        <p class="ayuda modal-intro">
-          Quedará vinculado solo a {{ tienda.nombre }} y no podrá pertenecer a otra tienda.
-        </p>
-
         <div class="formulario-usuario">
           {# Fila 1: usuario #}
           <div class="fila-usuario">
@@ -94,7 +90,7 @@
             {% include "multitienda/_campo.html" with campo=formulario_usuario.clave2 %}
           </div>
 
-          {# Fila 5: permisos de la aplicación, como interruptores #}
+          {# Fila 5: rol de permisos de la aplicación, un solo interruptor activo #}
           <div class="campo-caja campo-roles{% if formulario_usuario.roles.errors %} campo-error{% endif %}">
             <span class="etiqueta">{{ formulario_usuario.roles.label }}</span>
             <div class="permisos-switches">
@@ -109,9 +105,22 @@
             {% for error in formulario_usuario.roles.errors %}<p class="error-campo">{{ error }}</p>{% endfor %}
           </div>
 
-          {# Fila 6: rol en la tienda y, al final, si puede entrar #}
+          {# Fila 6: rol en la tienda, como interruptores #}
+          <div class="campo-caja campo-roles{% if formulario_usuario.rol.errors %} campo-error{% endif %}">
+            <span class="etiqueta">{{ formulario_usuario.rol.label }}</span>
+            <div class="permisos-switches roles-switches">
+              {% for opcion in formulario_usuario.rol %}
+                <label class="switch permiso-switch permiso-switch-plano" for="{{ opcion.id_for_label }}">
+                  {{ opcion.tag }}
+                  <span class="caption-append">{{ opcion.choice_label }}</span>
+                </label>
+              {% endfor %}
+            </div>
+            {% for error in formulario_usuario.rol.errors %}<p class="error-campo">{{ error }}</p>{% endfor %}
+          </div>
+
+          {# Fila 7: si puede entrar #}
           <div class="fila-usuario">
-            {% include "multitienda/_campo.html" with campo=formulario_usuario.rol %}
             <div class="campo-caja campo-switch{% if formulario_usuario.is_active.errors %} campo-error{% endif %}">
               <span class="etiqueta">{{ formulario_usuario.is_active.label }}</span>
               <label class="switch switch-campo">
