@@ -1231,6 +1231,31 @@ class PruebasDeLasCategorias(TestCase):
         self.assertContains(respuesta, 'name="icono"')
         self.assertContains(respuesta, 'name="imagen_icono"')
 
+    def test_el_selector_incluye_iconos_para_las_categorias_comunes(self):
+        from tienda.iconos import ICONOS_CATEGORIA
+
+        claves = {clave for clave, _ in ICONOS_CATEGORIA}
+        for clave in (
+            "calzado",
+            "software",
+            "herramientas",
+            "perifericos",
+            "computadoras",
+            "electronica",
+            "muebles",
+            "automotriz",
+        ):
+            self.assertIn(clave, claves)
+
+    def test_todos_los_iconos_salen_en_el_selector_con_su_vista_previa(self):
+        from tienda.iconos import ICONOS_CATEGORIA
+
+        respuesta = self.client.get("/panel_usuario/tienda/categorias/nueva/")
+        for clave, _ in ICONOS_CATEGORIA:
+            self.assertContains(respuesta, f'data-icono="{clave}"')
+        self.assertContains(respuesta, 'data-icono-preview-caja')
+        self.assertContains(respuesta, 'class="icono-selector"')
+
     def test_la_opcion_del_menu_es_de_la_plataforma(self):
         from personalize_options.models import Opcion
 
@@ -1289,6 +1314,16 @@ class PruebasDeCategoriasGlobales(TestCase):
         pagina = self.client.get(f"/{self.tienda.slug}/")
         self.assertContains(pagina, 'data-icono="tecnologia"')
         self.assertContains(pagina, "menu-movil-categoria")
+
+    def test_una_categoria_sin_icono_usa_el_sugerido_por_su_nombre(self):
+        calzado = Categoria.objects.create(nombre="Calzado")
+        crear_en_tienda(
+            codigo="P-009", descripcion="Zapatilla deportiva",
+            tienda=self.tienda, publicado=True, categoria=calzado,
+            precio_web=Decimal("35.00"),
+        )
+        pagina = self.client.get(f"/{self.tienda.slug}/")
+        self.assertContains(pagina, 'data-icono="calzado"')
 
     def test_la_imagen_del_icono_tiene_prioridad_en_la_vitrina(self):
         from io import BytesIO

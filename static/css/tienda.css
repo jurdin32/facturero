@@ -6413,3 +6413,18 @@ body { background: var(--fondo); color: var(--tinta); }
 
 .barra-navegacion .navegacion a { display: inline-flex; align-items: center; gap: .35rem; }
 .barra-navegacion .navegacion a .icono-categoria { width: 15px; height: 15px; }
+
+@media (max-width: 640px) {
+  .categorias-tarjetas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .7rem;
+  }
+  .categoria-tarjeta {
+    padding: .75rem .4rem;
+    gap: .4rem;
+  }
+  .categoria-tarjeta-icono { width: 54px; height: 54px; }
+  .categoria-tarjeta-icono svg { width: 23px; height: 23px; }
+  .categoria-tarjeta-texto strong { font-size: .73rem; line-height: 1.2; }
+  .categoria-tarjeta small { font-size: .63rem; }
+}

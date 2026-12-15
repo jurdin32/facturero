@@ -16,7 +16,7 @@ from django.utils.safestring import mark_safe
 
 register = template.Library()
 
-__all__ = ["categorias_en_menu", "icono_categoria", "url_tienda"]
+__all__ = ["categorias_en_menu", "icono_categoria", "icono_por_clave", "url_tienda"]
 
 
 @register.simple_tag(takes_context=True)
@@ -44,10 +44,33 @@ def categorias_en_menu() -> Any:
     )
 
 
+def _svg_icono(clave: str) -> Any:
+    from tienda.iconos import ICONO_POR_DEFECTO, TRAZOS_ICONO
+
+    if clave not in TRAZOS_ICONO:
+        clave = ICONO_POR_DEFECTO
+    trazos = TRAZOS_ICONO[clave]
+    return format_html(
+        '<svg class="icono-categoria" data-icono="{}" viewBox="0 0 24 24" width="22" '
+        'height="22" fill="none" stroke="currentColor" stroke-width="1.8" '
+        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{}</svg>',
+        clave,
+        mark_safe(trazos),
+    )
+
+
+@register.simple_tag
+def icono_por_clave(clave: str) -> Any:
+    """Pinta un icono del catálogo por su clave."""
+    from tienda.iconos import ICONO_POR_DEFECTO
+
+    return _svg_icono(clave or ICONO_POR_DEFECTO)
+
+
 @register.simple_tag
 def icono_categoria(categoria: Any) -> Any:
     """El icono de una categoría: su imagen si la tiene, o el icono elegido."""
-    from tienda.iconos import ICONO_POR_DEFECTO, TRAZOS_ICONO
+    from tienda.iconos import icono_sugerido
 
     imagen = getattr(categoria, "imagen_icono", None)
     if imagen:
@@ -56,12 +79,5 @@ def icono_categoria(categoria: Any) -> Any:
             'width="22" height="22" loading="lazy">',
             imagen.url,
         )
-    clave = getattr(categoria, "icono", "") or ICONO_POR_DEFECTO
-    trazos = TRAZOS_ICONO.get(clave) or TRAZOS_ICONO[ICONO_POR_DEFECTO]
-    return format_html(
-        '<svg class="icono-categoria" data-icono="{}" viewBox="0 0 24 24" width="22" '
-        'height="22" fill="none" stroke="currentColor" stroke-width="1.8" '
-        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{}</svg>',
-        clave,
-        mark_safe(trazos),
-    )
+    clave = getattr(categoria, "icono", "") or icono_sugerido(categoria)
+    return _svg_icono(clave)

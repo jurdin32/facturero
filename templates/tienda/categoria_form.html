@@ -2,6 +2,77 @@
 {% load tiendas %}
 {% block titulo %}{% if es_nueva %}Nueva categoría{% else %}{{ categoria.nombre }}{% endif %}{% endblock %}
 
+{% block estilos %}
+<style>
+  .icono-selector {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+    gap: .55rem;
+    max-height: 380px;
+    overflow-y: auto;
+    padding: .3rem 2px;
+  }
+  .icono-opcion {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .35rem;
+    padding: .6rem .4rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    background: #fff;
+    cursor: pointer;
+    text-align: center;
+    transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
+  }
+  .icono-opcion:hover { border-color: #93c5fd; background: #f8fbff; }
+  .icono-opcion:focus-within { outline: 2px solid #93c5fd; outline-offset: 1px; }
+  .icono-opcion input { position: absolute; opacity: 0; pointer-events: none; }
+  .icono-opcion.activa { border-color: #2563eb; background: #eff6ff; box-shadow: 0 0 0 2px rgba(37, 99, 235, .15); }
+  .icono-opcion-dibujo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: #f1f5f9;
+    color: #2563eb;
+  }
+  .icono-opcion.activa .icono-opcion-dibujo { background: #dbeafe; color: #1d4ed8; }
+  .icono-opcion-dibujo .icono-categoria { width: 22px; height: 22px; }
+  .icono-opcion-auto .icono-opcion-dibujo { color: #667085; font-size: .67rem; font-weight: 800; }
+  .icono-opcion-texto { color: #344054; font-size: .7rem; font-weight: 600; line-height: 1.2; }
+  .icono-vista-previa {
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+    padding: .7rem;
+    border: 1px dashed #cbd5e1;
+    border-radius: 12px;
+    background: #f8fafc;
+  }
+  .icono-vista-previa-caja {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 64px;
+    height: 64px;
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    background: #fff;
+    color: #2563eb;
+  }
+  .icono-vista-previa-caja .icono-categoria { width: 36px; height: 36px; }
+  .icono-vista-previa-caja .icono-categoria-imagen { width: 100%; height: 100%; border-radius: 12px; object-fit: contain; }
+  .icono-vista-previa-texto strong { display: block; color: #0f172a; font-size: .82rem; }
+  .icono-vista-previa-texto small { display: block; margin-top: .15rem; color: #667085; font-size: .74rem; }
+</style>
+{% endblock %}
+
 {% block contenido %}
 <div class="titulo-fila">
   <div>
@@ -49,12 +120,27 @@
               <p class="ayuda">Opcional: lo que se lee en la cabecera de la categoría.</p>
             </div>
           </div>
-          <div class="cell-12 cell-md-6">
+          <div class="cell-12">
             <div class="campo-caja">
-              <label class="etiqueta" for="{{ formulario.icono.id_for_label }}">Icono predefinido</label>
-              {{ formulario.icono }}
+              <span class="etiqueta">Icono predefinido</span>
               {% if formulario.icono.errors %}<p class="error">{{ formulario.icono.errors.0 }}</p>{% endif %}
-              <p class="ayuda">Elija un icono para la categoría en la vitrina y en el menú.</p>
+              <div class="icono-selector" role="radiogroup" aria-label="Icono predefinido">
+                <label class="icono-opcion icono-opcion-auto{% if not formulario.icono.value %} activa{% endif %}">
+                  <input type="radio" name="{{ formulario.icono.html_name }}" value=""{% if not formulario.icono.value %} checked{% endif %}>
+                  <span class="icono-opcion-dibujo">Auto</span>
+                  <span class="icono-opcion-texto">Automático</span>
+                </label>
+                {% for valor, texto in formulario.icono.field.choices %}
+                  {% if valor %}
+                    <label class="icono-opcion{% if formulario.icono.value == valor %} activa{% endif %}">
+                      <input type="radio" name="{{ formulario.icono.html_name }}" value="{{ valor }}"{% if formulario.icono.value == valor %} checked{% endif %}>
+                      <span class="icono-opcion-dibujo">{% icono_por_clave valor %}</span>
+                      <span class="icono-opcion-texto">{{ texto }}</span>
+                    </label>
+                  {% endif %}
+                {% endfor %}
+              </div>
+              <p class="ayuda">Todos los iconos están disponibles; haga clic en uno para seleccionarlo.</p>
             </div>
           </div>
           <div class="cell-12 cell-md-6">
@@ -65,10 +151,25 @@
               <p class="ayuda">Opcional: si sube una imagen, se usa en lugar del icono predefinido.</p>
             </div>
           </div>
-          <div class="cell-12">
+          <div class="cell-12 cell-md-6">
             <div class="campo-caja">
               <span class="etiqueta">Vista previa</span>
-              <span style="display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;border:1px solid #e5e7eb;border-radius:12px;background:#f8fafc;color:#2563eb">{% icono_categoria categoria %}</span>
+              <div class="icono-vista-previa">
+                <span class="icono-vista-previa-caja" data-icono-preview-caja>
+                  {% if categoria.imagen_icono %}
+                    <img class="icono-categoria icono-categoria-imagen" src="{{ categoria.imagen_icono.url }}" alt="">
+                  {% elif formulario.icono.value %}
+                    {% icono_por_clave formulario.icono.value %}
+                  {% else %}
+                    {% icono_categoria categoria %}
+                  {% endif %}
+                </span>
+                <span class="icono-vista-previa-texto">
+                  <strong data-icono-preview-nombre>{% if categoria.imagen_icono %}Imagen personalizada{% else %}Icono de la categoría{% endif %}</strong>
+                  <small>La imagen subida tiene prioridad sobre el icono seleccionado.</small>
+                </span>
+              </div>
+              <span hidden data-icono-preview-auto>{% icono_categoria categoria %}</span>
             </div>
           </div>
           <div class="cell-12 cell-md-6">
@@ -103,4 +204,106 @@
     </aside>
   </div>
 </form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var formulario = document.getElementById("formulario-categoria");
+    if (!formulario) {
+      return;
+    }
+    var selector = formulario.querySelector(".icono-selector");
+    var caja = formulario.querySelector("[data-icono-preview-caja]");
+    var nombre = formulario.querySelector("[data-icono-preview-nombre]");
+    var auto = formulario.querySelector("[data-icono-preview-auto]");
+    var archivo = formulario.querySelector('input[type="file"][name="imagen_icono"]');
+    var limpiar = formulario.querySelector('input[type="checkbox"][name="imagen_icono-clear"]');
+    var tieneImagen = {% if categoria.imagen_icono %}true{% else %}false{% endif %};
+
+    function marcarActiva() {
+      var opciones = selector.querySelectorAll(".icono-opcion");
+      Array.prototype.forEach.call(opciones, function (opcion) {
+        var radio = opcion.querySelector('input[type="radio"]');
+        opcion.classList.toggle("activa", Boolean(radio && radio.checked));
+      });
+    }
+
+    function ponerSvg(svg, texto) {
+      caja.innerHTML = "";
+      if (svg) {
+        caja.appendChild(svg.cloneNode(true));
+      }
+      if (nombre && texto) {
+        nombre.textContent = texto;
+      }
+    }
+
+    function ponerAuto() {
+      if (auto) {
+        caja.innerHTML = auto.innerHTML;
+      }
+      if (nombre) {
+        nombre.textContent = "Icono de la categoría";
+      }
+    }
+
+    function mostrarIcono(radio) {
+      var opcion = radio.closest(".icono-opcion");
+      var svg = opcion ? opcion.querySelector("svg") : null;
+      var texto = opcion ? opcion.querySelector(".icono-opcion-texto") : null;
+      if (!radio.value) {
+        ponerAuto();
+      } else {
+        ponerSvg(svg, texto ? texto.textContent : "Icono seleccionado");
+      }
+    }
+
+    selector.addEventListener("change", function (evento) {
+      if (!evento.target || evento.target.name !== "icono") {
+        return;
+      }
+      marcarActiva();
+      var hayImagenNueva = archivo && archivo.files && archivo.files.length > 0;
+      if (hayImagenNueva || (tieneImagen && !(limpiar && limpiar.checked))) {
+        return;
+      }
+      mostrarIcono(evento.target);
+    });
+
+    if (archivo) {
+      archivo.addEventListener("change", function () {
+        if (this.files && this.files[0]) {
+          var url = window.URL.createObjectURL(this.files[0]);
+          caja.innerHTML = "";
+          var imagen = document.createElement("img");
+          imagen.className = "icono-categoria icono-categoria-imagen";
+          imagen.src = url;
+          imagen.alt = "";
+          caja.appendChild(imagen);
+          if (nombre) {
+            nombre.textContent = "Imagen: " + this.files[0].name;
+          }
+        } else if (!tieneImagen) {
+          var marcado = selector.querySelector('input[name="icono"]:checked');
+          if (marcado) {
+            mostrarIcono(marcado);
+          }
+        }
+      });
+    }
+
+    if (limpiar) {
+      limpiar.addEventListener("change", function () {
+        if (this.checked) {
+          tieneImagen = false;
+          var marcado = selector.querySelector('input[name="icono"]:checked');
+          if (marcado) {
+            mostrarIcono(marcado);
+          }
+        }
+      });
+    }
+  })();
+</script>
 {% endblock %}
