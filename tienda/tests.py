@@ -797,6 +797,8 @@ class PruebasDelWhatsappDelVendedor(TestCase):
         )
         self.assertContains(pagina, "Escribir al vendedor")
         self.assertNotContains(pagina, "Preguntar por WhatsApp")
+        self.assertNotContains(pagina, "Configurar el WhatsApp")
+        self.assertNotContains(pagina, "¿Le interesa este producto?")
         self.assertNotContains(pagina, "https://wa.me/")
 
     def test_el_numero_de_whatsapp_se_limpia_para_wa_me(self):

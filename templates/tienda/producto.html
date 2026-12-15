@@ -199,11 +199,13 @@
     {% endif %}
   </div>
 
-  <section class="contacto-vendedor" id="contacto-vendedor">
-    <div>
-      <h2>¿Le interesa este producto?</h2>
-      <p>Escriba a la tienda para confirmar stock, entrega o cualquier detalle.</p>
-    </div>
+  <section class="contacto-vendedor{% if not whatsapp_url %} contacto-vendedor-solo-chat{% endif %}" id="contacto-vendedor">
+    {% if whatsapp_url %}
+      <div>
+        <h2>¿Le interesa este producto?</h2>
+        <p>Escriba a la tienda para confirmar stock, entrega o cualquier detalle.</p>
+      </div>
+    {% endif %}
     <div class="contacto-vendedor-acciones">
       {% if whatsapp_url %}
         <a class="boton whatsapp" href="{{ whatsapp_url }}" target="_blank" rel="noopener"
@@ -226,11 +228,6 @@
         Escribir al vendedor
       </a>
     </div>
-    {% if not whatsapp_url and es_admin_tienda and tienda_actual %}
-      <p class="contacto-vendedor-admin">
-        <a class="enlace" href="{% url 'multitienda:mi_tienda_config' tienda_actual.slug %}">Configurar el WhatsApp de la tienda</a>
-      </p>
-    {% endif %}
   </section>
 
   <div class="descripcion" id="preguntas">
