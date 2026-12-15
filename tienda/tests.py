@@ -1461,6 +1461,42 @@ class PruebasDeExplorarTodasLasTiendas(TestCase):
         for url in ("/orvique/", "/cristhian-jr/explorar/"):
             self.assertContains(self.client.get(url), 'class="marca" href="/"')
 
+    def test_las_pantallas_de_la_raiz_sin_sesion_usan_la_marca_del_mercado(self):
+        for url in (
+            "/cuenta/entrar/",
+            "/cuenta/registro/",
+            "/carrito/",
+            "/seguimiento/",
+            "/ofertas/",
+            "/productos/",
+        ):
+            with self.subTest(url=url):
+                respuesta = self.client.get(url)
+                self.assertEqual(respuesta.status_code, 200)
+                self.assertTrue(respuesta.context["mercado"])
+                self.assertEqual(respuesta.context["nombre_tienda"], "Factiz")
+                self.assertEqual(respuesta.context["logo_empresa"], "")
+
+    def test_la_misma_pantalla_con_prefijo_usa_la_marca_de_la_tienda(self):
+        respuesta = self.client.get(f"/{self.otra.slug}/cuenta/entrar/")
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertFalse(respuesta.context["mercado"])
+        self.assertEqual(respuesta.context["nombre_tienda"], self.otra.nombre)
+
+    def test_el_catalogo_y_la_categoria_de_la_raiz_reunen_las_tiendas_activas(self):
+        ProductoTienda.objects.filter(
+            pk__in=[self.de_principal.pk, self.de_otra.pk]
+        ).update(categoria=self.categoria)
+        for url in ("/productos/", f"/c/{self.categoria.slug}/"):
+            with self.subTest(url=url):
+                respuesta = self.client.get(url)
+                self.assertCountEqual(
+                    [producto.nombre for producto in respuesta.context["productos"]],
+                    ["Mouse inalámbrico", "Mouse gamer"],
+                )
+                self.assertNotContains(respuesta, "Mouse de tienda cerrada")
+
     def test_el_catalogo_del_vendedor_muestra_solo_sus_productos(self):
         respuesta = self.client.get(f"/{self.otra.slug}/productos/")
 

@@ -310,8 +310,24 @@ def _portada_del_mercado(request: HttpRequest) -> HttpResponse:
 
 
 def productos(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResponse:
-    """El catálogo completo de una tienda, con su perfil de vendedor."""
+    """El catálogo completo de una tienda, o el del mercado si no hay prefijo."""
     tienda = _tienda(request, tienda_slug)
+    if tienda_slug is None:
+        publicados = (
+            _publicados_en_todas_las_tiendas()
+            .select_related("tienda", "categoria")
+            .prefetch_related("imagenes")
+        )
+        return _listado(
+            request,
+            publicados,
+            titulo="Todos los productos",
+            tienda=None,
+            alcance="todas",
+            mostrar_tienda=True,
+            tiendas_publicas=_tiendas_publicas(),
+            mercado=True,
+        )
     publicados = (
         _en_tienda(ProductoTienda.objects.publicadas(), tienda)
         .select_related("categoria")
@@ -325,6 +341,24 @@ def categoria(request: HttpRequest, slug: str, tienda_slug: Optional[str] = None
     """Lo publicado en una categoría o en cualquiera de sus subcategorías."""
     tienda = _tienda(request, tienda_slug)
     la_categoria = get_object_or_404(Categoria, slug=slug, activa=True)
+    if tienda_slug is None:
+        productos = (
+            _publicados_en_todas_las_tiendas()
+            .en_categoria(la_categoria)
+            .select_related("tienda", "categoria")
+            .prefetch_related("imagenes")
+        )
+        return _listado(
+            request,
+            productos,
+            titulo=la_categoria.nombre,
+            categoria=la_categoria,
+            tienda=None,
+            alcance="todas",
+            mostrar_tienda=True,
+            tiendas_publicas=_tiendas_publicas(),
+            mercado=True,
+        )
     productos = (
         _en_tienda(ProductoTienda.objects.en_categoria(la_categoria), tienda)
         .select_related("categoria")
@@ -485,8 +519,25 @@ def explorar(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpRes
 
 
 def ofertas(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResponse:
-    """Lo que tiene una oferta vigente."""
+    """Lo que tiene una oferta vigente, en la tienda o en todo el mercado."""
     tienda = _tienda(request, tienda_slug)
+    if tienda_slug is None:
+        publicados = (
+            _publicados_en_todas_las_tiendas()
+            .select_related("tienda", "categoria")
+            .prefetch_related("imagenes")
+        )
+        con_oferta = [producto for producto in publicados if producto.oferta_vigente]
+        return _listado(
+            request,
+            con_oferta,
+            titulo="Ofertas",
+            tienda=None,
+            alcance="todas",
+            mostrar_tienda=True,
+            tiendas_publicas=_tiendas_publicas(),
+            mercado=True,
+        )
     publicados = (
         _en_tienda(ProductoTienda.objects.publicadas(), tienda)
         .select_related("categoria")
@@ -714,7 +765,7 @@ def _listado(
     parametros.pop("page", None)
 
     contexto = {
-        **_publico(tienda, mercado=mercado),
+        **_publico_de(request, tienda, mercado=mercado),
         "tienda_pagina": tienda,
         "nombre_tienda_pagina": tienda.nombre if tienda is not None else "",
         "titulo": titulo,
@@ -765,7 +816,7 @@ def carrito(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResp
     """Lo que lleva y cuánto suma."""
     tienda = _tienda(request, tienda_slug)
     el_carrito = Carrito(request)
-    contexto = {**_publico(tienda), **_contexto_del_carrito(el_carrito)}
+    contexto = {**_publico_de(request, tienda), **_contexto_del_carrito(el_carrito)}
     return render(request, "tienda/carrito.html", contexto)
 
 
@@ -905,7 +956,7 @@ def confirmar(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpRe
         formulario = FormularioPedido(initial=iniciales)
 
     contexto = {
-        **_publico(tienda),
+        **_publico_de(request, tienda),
         **_contexto_del_carrito(el_carrito, lineas),
         "formulario": formulario,
     }
@@ -921,7 +972,7 @@ def gracias(request: HttpRequest, referencia: Any, tienda_slug: Optional[str] = 
         ),
         referencia=referencia,
     )
-    return render(request, "tienda/gracias.html", {**_publico(tienda), "pedido": pedido})
+    return render(request, "tienda/gracias.html", {**_publico_de(request, tienda), "pedido": pedido})
 
 
 # ---------------------------------------------------------------- la cuenta
@@ -934,9 +985,9 @@ def _volver_de_la_cuenta(request: HttpRequest, tienda_slug: Optional[str] = None
 
 
 def _contexto_de_la_cuenta(
-    tienda: Optional[Tienda], **extra: Any
+    request: HttpRequest, tienda: Optional[Tienda], **extra: Any
 ) -> Dict[str, Any]:
-    contexto = {**_publico(tienda), **extra}
+    contexto = {**_publico_de(request, tienda), **extra}
     return contexto
 
 
@@ -948,9 +999,11 @@ def cuenta(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpRespo
             f"{_url(request, 'entrar')}?{urlencode({'next': request.get_full_path()})}"
         )
     correo = (request.user.email or "").strip()
+    ambito_de_la_cuenta = tienda if tienda_slug is not None else None
     pedidos = (
         _en_tienda(
-            Pedido.objects.select_related("factura").prefetch_related("lineas"), tienda
+            Pedido.objects.select_related("factura").prefetch_related("lineas"),
+            ambito_de_la_cuenta,
         )
         .filter(email__iexact=correo)
         .order_by("-creado", "-pk")
@@ -976,6 +1029,7 @@ def cuenta(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpRespo
         request,
         "tienda/cuenta.html",
         _contexto_de_la_cuenta(
+            request,
             tienda,
             pedidos=pedidos,
             preguntas=pagina_preguntas.object_list,
@@ -1002,7 +1056,7 @@ def entrar(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpRespo
     return render(
         request,
         "tienda/cuenta_entrar.html",
-        _contexto_de_la_cuenta(tienda, formulario=formulario, next=siguiente),
+        _contexto_de_la_cuenta(request, tienda, formulario=formulario, next=siguiente),
     )
 
 
@@ -1026,7 +1080,7 @@ def registrar(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpRe
     return render(
         request,
         "tienda/cuenta_registro.html",
-        _contexto_de_la_cuenta(tienda, formulario=formulario, next=siguiente),
+        _contexto_de_la_cuenta(request, tienda, formulario=formulario, next=siguiente),
     )
 
 
@@ -1049,7 +1103,7 @@ def cambiar_clave(request: HttpRequest, tienda_slug: Optional[str] = None) -> Ht
     return render(
         request,
         "tienda/cuenta_clave.html",
-        _contexto_de_la_cuenta(tienda, formulario=formulario),
+        _contexto_de_la_cuenta(request, tienda, formulario=formulario),
     )
 
 
@@ -1202,9 +1256,10 @@ def seguimiento(request: HttpRequest, tienda_slug: Optional[str] = None) -> Http
     pedido = None
     buscado = bool(numero or contacto)
     if buscado:
-        pedido = _pedido_buscado(numero, contacto, tienda)
+        ambito_del_seguimiento = tienda if tienda_slug is not None else None
+        pedido = _pedido_buscado(numero, contacto, ambito_del_seguimiento)
     contexto = {
-        **_publico(tienda),
+        **_publico_de(request, tienda),
         "pedido": pedido,
         "buscado": buscado,
         "numero": numero,
@@ -1396,6 +1451,18 @@ def anular(request: HttpRequest, pk: int) -> HttpResponse:
 
 
 # ------------------------------------------------------------------ ayudas
+
+
+def _publico_de(
+    request: HttpRequest,
+    tienda: Optional[Tienda] = None,
+    *,
+    mercado: Optional[bool] = None,
+) -> Dict[str, Any]:
+    """Usa la marca del mercado en las rutas raíz y la de la tienda con prefijo."""
+    if mercado is None:
+        mercado = not getattr(request, "prefijo_tienda", False)
+    return _publico(tienda, mercado=mercado)
 
 
 def _publico(tienda: Optional[Tienda] = None, *, mercado: bool = False) -> Dict[str, Any]:
