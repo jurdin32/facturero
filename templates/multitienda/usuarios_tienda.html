@@ -63,34 +63,46 @@
     <form method="post" action="{% url 'multitienda:usuarios_tienda' %}" class="modal-caja-formulario" novalidate data-formulario-usuario>
       {% csrf_token %}
       <input type="hidden" name="usuario_id" value="{{ usuario_editado.pk|default:'' }}">
-      <div class="modal-caja-cuerpo">
+      <div class="modal-caja-cuerpo modal-cuerpo-usuario">
         {% if formulario_usuario.non_field_errors %}
           <div class="aviso aviso-error">{{ formulario_usuario.non_field_errors }}</div>
         {% endif %}
-        <p class="ayuda">El usuario quedará vinculado solo a {{ tienda.nombre }}. No podrá pertenecer a otra tienda.</p>
-        <div class="formulario-rejilla">
-          {% for campo in formulario_usuario %}
-            {% if campo.name == "roles" %}
-              <div class="campo-caja campo-caja-ancho{% if campo.errors %} campo-error{% endif %}">
-                <label class="etiqueta" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
-                {{ campo }}
-                {% if campo.help_text %}<p class="ayuda">{{ campo.help_text }}</p>{% endif %}
-                {% for error in campo.errors %}<p class="error-campo">{{ error }}</p>{% endfor %}
-              </div>
-            {% elif campo.name == "is_active" %}
-              <div class="campo-caja{% if campo.errors %} campo-error{% endif %}">
-                <span class="etiqueta">{{ campo.label }}</span>
-                <label class="switch switch-campo">
-                  {{ campo }}
-                  <span class="caption-append">Acceso permitido</span>
-                </label>
-                {% if campo.help_text %}<p class="ayuda">{{ campo.help_text }}</p>{% endif %}
-                {% for error in campo.errors %}<p class="error-campo">{{ error }}</p>{% endfor %}
-              </div>
-            {% else %}
-              {% include "multitienda/_campo.html" with campo=campo %}
-            {% endif %}
-          {% endfor %}
+        <p class="ayuda modal-intro">
+          Quedará vinculado solo a {{ tienda.nombre }} y no podrá pertenecer a otra tienda.
+        </p>
+
+        <div class="formulario-rejilla formulario-usuario">
+          {# Fila 1: usuario y correo #}
+          {% include "multitienda/_campo.html" with campo=formulario_usuario.username %}
+          {% include "multitienda/_campo.html" with campo=formulario_usuario.email %}
+
+          {# Fila 2: nombres y apellidos #}
+          {% include "multitienda/_campo.html" with campo=formulario_usuario.first_name %}
+          {% include "multitienda/_campo.html" with campo=formulario_usuario.last_name %}
+
+          {# Fila 3: clave y repetición #}
+          {% include "multitienda/_campo.html" with campo=formulario_usuario.clave %}
+          {% include "multitienda/_campo.html" with campo=formulario_usuario.clave2 %}
+
+          {# Fila 4: permisos de la aplicación #}
+          <div class="campo-caja campo-caja-ancho campo-roles{% if formulario_usuario.roles.errors %} campo-error{% endif %}">
+            <label class="etiqueta" for="{{ formulario_usuario.roles.id_for_label }}">{{ formulario_usuario.roles.label }}</label>
+            {{ formulario_usuario.roles }}
+            {% if formulario_usuario.roles.help_text %}<p class="ayuda">{{ formulario_usuario.roles.help_text }}</p>{% endif %}
+            {% for error in formulario_usuario.roles.errors %}<p class="error-campo">{{ error }}</p>{% endfor %}
+          </div>
+
+          {# Fila 5: acceso y rol en la tienda #}
+          <div class="campo-caja campo-switch{% if formulario_usuario.is_active.errors %} campo-error{% endif %}">
+            <span class="etiqueta">{{ formulario_usuario.is_active.label }}</span>
+            <label class="switch switch-campo">
+              {{ formulario_usuario.is_active }}
+              <span class="caption-append">Acceso permitido</span>
+            </label>
+            {% if formulario_usuario.is_active.help_text %}<p class="ayuda">{{ formulario_usuario.is_active.help_text }}</p>{% endif %}
+            {% for error in formulario_usuario.is_active.errors %}<p class="error-campo">{{ error }}</p>{% endfor %}
+          </div>
+          {% include "multitienda/_campo.html" with campo=formulario_usuario.rol %}
         </div>
       </div>
       <footer class="modal-caja-pie">

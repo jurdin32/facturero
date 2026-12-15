@@ -521,8 +521,7 @@ class FormularioUsuarioTienda(forms.ModelForm):
         label="Permisos de la aplicación",
         widget=forms.CheckboxSelectMultiple,
         help_text=(
-            "Si no se marca ninguno se le asigna el rol operativo que corresponda "
-            "(Facturador o Administrador de tienda)."
+            "Si no marca ninguno se le asigna el rol operativo que corresponda."
         ),
     )
 
@@ -552,7 +551,10 @@ class FormularioUsuarioTienda(forms.ModelForm):
         self.fields["roles"].queryset = Rol.objects.filter(activo=True).order_by("nombre")
         nueva = not getattr(self.persona, "pk", None)
         self.fields["is_active"].help_text = (
-            "Si se desactiva, la persona no puede entrar, pero no se borra la cuenta."
+            "Desactivado: no puede entrar, pero no se borra la cuenta."
+        )
+        self.fields["username"].help_text = (
+            "Hasta 150 caracteres. Letras, números y @/./+/-/_."
         )
         if nueva:
             self.fields["is_active"].initial = True

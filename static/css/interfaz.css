@@ -6689,3 +6689,70 @@ body.densidad-compacta .table td { padding-top: 6px; padding-bottom: 6px; }
 .cuenta-menu-opcion:hover .mif-exit {
   color: var(--marca-osc);
 }
+
+/* ------------------------------------------- modal de usuarios de la tienda
+ *
+ * El alta y la edición se leen en tres apartados —persona, acceso y permisos—
+ * con las dos columnas siempre alineadas: los rótulos ocupan una línea y todos
+ * los controles miden lo mismo de alto.
+ */
+.modal-cuerpo-usuario {
+  gap: var(--e3);
+  padding: var(--e4) var(--e5);
+  max-height: calc(100vh - 190px);
+}
+.modal-intro { margin: 0; }
+.formulario-usuario {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--e3) var(--e4);
+  margin-bottom: 0;
+}
+.formulario-usuario .campo-caja .etiqueta { margin-bottom: 5px; }
+.formulario-usuario .campo-caja > .etiqueta {
+  display: flex;
+  align-items: flex-end;
+  min-height: 1.45em;
+  margin-bottom: 6px;
+  line-height: 1.45;
+}
+.formulario-usuario .campo-caja .ayuda {
+  margin: 4px 0 0;
+  font-size: var(--texto-xs);
+  line-height: 1.35;
+}
+.formulario-usuario .campo-caja .error-campo { margin: 5px 0 0; }
+.formulario-usuario .campo-caja .input,
+.formulario-usuario .campo-caja .select,
+.formulario-usuario .campo-caja > input:not([type="checkbox"]) { height: 40px; }
+.formulario-usuario .campo-switch .switch-campo {
+  height: 40px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0;
+}
+.formulario-usuario .campo-switch label.switch-campo > input[type="checkbox"] {
+  width: 44px;
+  height: 22px;
+  flex: 0 0 44px;
+}
+.modal-cuerpo-usuario .campo-roles { grid-column: 1 / -1; }
+.modal-cuerpo-usuario .campo-roles #id_roles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--e2);
+}
+.modal-cuerpo-usuario .campo-roles #id_roles > div { min-width: 0; display: flex; }
+.modal-cuerpo-usuario .campo-roles #id_roles label {
+  flex: 1 1 auto;
+  min-height: 44px;
+  height: 100%;
+  padding: 10px 12px;
+  line-height: 1.3;
+}
+.modal-cuerpo-usuario .campo-roles .ayuda { margin: 8px 0 0; }
+
+@media (max-width: 560px) {
+  .formulario-usuario,
+  .modal-cuerpo-usuario .campo-roles #id_roles { grid-template-columns: 1fr; }
+}
+
