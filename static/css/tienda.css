@@ -1910,3 +1910,104 @@ input[type="checkbox"]:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--m
     justify-content: center;
   }
 }
+
+/* --------------------------------------------- lateral de la ficha */
+
+.producto-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 1.2rem;
+  align-items: start;
+}
+
+.producto-principal { min-width: 0; }
+
+.producto-lateral {
+  position: sticky;
+  top: 1rem;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.producto-lateral .contacto-vendedor {
+  flex-direction: column;
+  align-items: stretch;
+  margin: 0;
+  padding: 1rem;
+}
+
+.producto-lateral .contacto-vendedor-acciones {
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+}
+
+.producto-lateral .contacto-vendedor-acciones .boton {
+  width: 100%;
+}
+
+.categorias-tienda-lateral {
+  background: var(--blanco);
+  border-radius: var(--radio);
+  padding: 1rem;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, .06);
+}
+
+.categorias-laterales-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .5rem;
+  margin-bottom: .5rem;
+}
+
+.categorias-tienda-lateral h2 {
+  margin: 0;
+  font-size: .78rem;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--tinta-3);
+}
+
+.categorias-laterales-cabecera .enlace { font-size: .78rem; }
+
+.categorias-tienda-lateral ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.categorias-tienda-lateral li a {
+  display: block;
+  padding: .28rem 0;
+  color: var(--tinta-2);
+  font-size: .88rem;
+}
+
+.categorias-tienda-lateral li a:hover,
+.categorias-tienda-lateral li.activa > a {
+  color: var(--marca-osc);
+  font-weight: 700;
+}
+
+.categorias-tienda-lateral li.categoria-hija a {
+  padding-left: .85rem;
+  font-size: .82rem;
+  color: var(--tinta-3);
+}
+
+.categorias-laterales-vacio {
+  margin: .3rem 0 0;
+  color: var(--tinta-3);
+  font-size: .85rem;
+}
+
+@media (max-width: 900px) {
+  .producto-layout { grid-template-columns: minmax(0, 1fr); }
+  .producto-lateral {
+    position: static;
+    order: -1;
+  }
+}
