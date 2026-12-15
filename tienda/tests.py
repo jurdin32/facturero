@@ -1461,6 +1461,22 @@ class PruebasDelChat(TestCase):
         self.assertContains(respuesta, "Compuventas")
         self.assertContains(respuesta, "Mis mensajes")
 
+    def test_el_chat_desde_el_producto_trae_el_mismo_mensaje_que_whatsapp(self):
+        self.tienda.whatsapp = "+593 999 999 999"
+        self.tienda.save(update_fields=["whatsapp"])
+        self.client.force_login(self.cliente)
+        respuesta = self.client.get(
+            f"/compuventas/mensajes/?producto={self.producto.pk}"
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Hola, quiero información del producto:")
+        self.assertContains(respuesta, self.producto.nombre)
+        self.assertContains(
+            respuesta,
+            f"http://testserver/compuventas/p/{self.producto.slug}/",
+        )
+
     def test_el_chat_desde_el_pedido_abre_la_conversacion(self):
         from .models import Conversacion
         from tienda.models import Pedido

@@ -453,6 +453,23 @@ def ofertas(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResp
     return _listado(request, con_oferta, titulo="Ofertas", tienda=tienda)
 
 
+def _mensaje_del_producto(request: HttpRequest, el_producto: ProductoTienda) -> str:
+    """El mensaje ya armado para WhatsApp y para el chat con la tienda."""
+    foto = el_producto.imagen_principal
+    imagen_url = request.build_absolute_uri(foto.imagen.url) if foto and foto.imagen else ""
+    enlace = request.build_absolute_uri(el_producto.url_publica)
+    lineas = [
+        "Hola, quiero información del producto:",
+        "",
+        f"*{el_producto.nombre}*",
+        f"Precio: $ {number_format(el_producto.precio, 2)}",
+    ]
+    if imagen_url:
+        lineas.append(f"Foto: {imagen_url}")
+    lineas.append(f"Enlace: {enlace}")
+    return "\n".join(lineas)
+
+
 def producto(request: HttpRequest, slug: str, tienda_slug: Optional[str] = None) -> HttpResponse:
     """La ficha de un producto publicado."""
     tienda = _tienda(request, tienda_slug)
@@ -510,18 +527,10 @@ def producto(request: HttpRequest, slug: str, tienda_slug: Optional[str] = None)
     tienda_vendedora = el_producto.tienda or tienda
     whatsapp_url = ""
     if tienda_vendedora is not None and tienda_vendedora.whatsapp_digitos:
-        mensaje = [
-            "Hola, quiero información del producto:",
-            "",
-            f"*{el_producto.nombre}*",
-            f"Precio: $ {number_format(el_producto.precio, 2)}",
-        ]
-        if producto_imagen_absoluta:
-            mensaje.append(f"Foto: {producto_imagen_absoluta}")
-        mensaje.append(f"Enlace: {producto_url_absoluta}")
+        mensaje = _mensaje_del_producto(request, el_producto)
         whatsapp_url = (
             f"https://wa.me/{tienda_vendedora.whatsapp_digitos}"
-            f"?text={quote(chr(10).join(mensaje), safe='')}"
+            f"?text={quote(mensaje, safe='')}"
         )
     contexto = {
         **_publico(tienda),
@@ -1564,15 +1573,12 @@ def mensajes(
         hilo = []
 
     texto_inicial = ""
-    if not hilo:
-        if pedido_consulta is not None:
-            texto_inicial = (
-                f"Hola, quiero consultar sobre mi pedido {pedido_consulta.numero}."
-            )
-        elif producto_consulta is not None:
-            texto_inicial = (
-                f"Hola, quiero consultar sobre {producto_consulta.nombre}."
-            )
+    if producto_consulta is not None:
+        texto_inicial = _mensaje_del_producto(request, producto_consulta)
+    elif not hilo and pedido_consulta is not None:
+        texto_inicial = (
+            f"Hola, quiero consultar sobre mi pedido {pedido_consulta.numero}."
+        )
 
     contexto = {
         **_publico(tienda_pagina, mercado=mercado),

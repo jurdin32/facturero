@@ -48,7 +48,7 @@
               {% if mensaje.es_vendedor %}{{ tienda_conversacion.nombre }}{% else %}Usted{% endif %}
               · {{ mensaje.creado|date:"d/m/Y H:i" }}
             </span>
-            <p>{{ mensaje.texto|linebreaksbr }}</p>
+            <p>{{ mensaje.texto|urlize|linebreaksbr }}</p>
           </article>
         {% empty %}
           <p class="chat-vacio">Todavía no hay mensajes. Escriba el primero para ponerse en contacto con la tienda.</p>
