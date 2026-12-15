@@ -2,10 +2,10 @@
 
 Dos puertas:
 
-* **Control de la plataforma** (``/panel_usuario/multitienda/``): el dueño ve todas las
+* **Control de la plataforma** (``/panel_usuario/control/``): el dueño ve todas las
   tiendas, todos los movimientos y la ganancia que deja cada venta; fija el
   porcentaje general y el de cada tienda.
-* **Mi tienda** (``/panel_usuario/mi-tienda/``): el administrador de una tienda crea y
+* **La tienda** (``/panel_usuario/<tienda>/``): el administrador de una tienda crea y
   edita sus usuarios y ve el movimiento de su propio negocio.
 """
 
@@ -21,12 +21,13 @@ from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q
-from django.http import HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponsePermanentRedirect
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from personalize_options import ajustes
-from personalize_options.models import Rol
+from personalize_options.models import Nivel, Rol
 
 from facturero.marco import marco
 
@@ -36,6 +37,7 @@ from .forms import (
     FormularioMovimiento,
     FormularioPorcentaje,
     FormularioRegistroTienda,
+    FormularioRolTienda,
     FormularioTienda,
     FormularioUsuarioTienda,
 )
@@ -43,12 +45,18 @@ from .models import (
     InvitacionTienda,
     MiembroTienda,
     MovimientoMonetario,
+    RolTienda,
     Tienda,
 )
 from .servicios import (
     AJUSTE_PORCENTAJE,
+    asignar_rol_de_tienda,
     calcular_ganancia,
+    crear_rol_de_tienda,
     es_administrador_de_tienda,
+    etiqueta_de_rol,
+    guardar_rol_de_tienda,
+    opciones_para_roles_de_tienda,
     porcentaje_de,
     porcentaje_global,
     puede_controlar,
@@ -56,6 +64,7 @@ from .servicios import (
     generar_invitacion,
     registrar_movimiento,
     revocar_invitacion,
+    roles_de_tienda,
     tienda_de_usuario,
     verificar_ruc_en_sri,
 )
@@ -65,9 +74,13 @@ __all__ = [
     "guardar_porcentaje_global",
     "invitacion_nueva",
     "invitacion_revocar",
+    "legado_control",
+    "legado_mi_tienda",
     "mi_tienda_config",
     "mi_tienda",
     "movimiento_nuevo",
+    "rol_tienda_form",
+    "roles_tienda",
     "movimientos",
     "movimientos_tienda",
     "tienda_detalle",
@@ -101,13 +114,38 @@ def _volver_al_control(request: HttpRequest) -> Optional[HttpResponse]:
     return redirect("multitienda:control")
 
 
-def _tienda_administrada(request: HttpRequest) -> Tienda:
+def _tienda_administrada(request: HttpRequest, slug: Optional[str] = None) -> Tienda:
     if not request.user.is_authenticated:
         raise PermissionDenied("Inicie sesión para entrar a su tienda.")
     tienda = tienda_de_usuario(request.user)
     if tienda is None or not es_administrador_de_tienda(request.user, tienda):
         raise PermissionDenied("Esta pantalla es del administrador de la tienda.")
+    if slug is not None and tienda.slug != slug:
+        raise Http404("Esa tienda no es la suya.")
     return tienda
+
+
+@login_required
+def legado_control(request: HttpRequest, resto: str = "") -> HttpResponse:
+    """Las direcciones viejas de la plataforma llevan a las nuevas."""
+    destino = reverse("multitienda:control") + resto
+    consulta = request.META.get("QUERY_STRING") or ""
+    if consulta:
+        destino = f"{destino}?{consulta}"
+    return HttpResponsePermanentRedirect(destino)
+
+
+@login_required
+def legado_mi_tienda(request: HttpRequest, resto: str = "") -> HttpResponse:
+    """Las direcciones viejas de la tienda llevan a las de su nombre."""
+    tienda = tienda_de_usuario(request.user)
+    if tienda is None:
+        return redirect("multitienda:control")
+    destino = f"/panel_usuario/{tienda.slug}/{resto.lstrip('/')}"
+    consulta = request.META.get("QUERY_STRING") or ""
+    if consulta:
+        destino = f"{destino}?{consulta}"
+    return HttpResponsePermanentRedirect(destino)
 
 
 def _periodo(request: HttpRequest) -> Any:
@@ -447,12 +485,12 @@ def tienda_detalle(request: HttpRequest, pk: int) -> HttpResponse:
 
 
 @login_required
-def mi_tienda(request: HttpRequest) -> HttpResponse:
+def mi_tienda(request: HttpRequest, slug: Optional[str] = None) -> HttpResponse:
     """Lo que ve el administrador de una tienda: su vitrina, sus usuarios y su dinero."""
     redireccion = _volver_al_control(request)
     if redireccion is not None:
         return redireccion
-    tienda = _tienda_administrada(request)
+    tienda = _tienda_administrada(request, slug)
     filtro, periodos = _periodo(request)
     movs = list(
         tienda.movimientos.filter(
@@ -475,12 +513,12 @@ def mi_tienda(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
-def usuarios_tienda(request: HttpRequest) -> HttpResponse:
+def usuarios_tienda(request: HttpRequest, slug: Optional[str] = None) -> HttpResponse:
     """Los usuarios de la tienda, con su alta y edición en la misma ventana."""
     redireccion = _volver_al_control(request)
     if redireccion is not None:
         return redireccion
-    tienda = _tienda_administrada(request)
+    tienda = _tienda_administrada(request, slug)
     persona = None
     abrir_modal = False
 
@@ -504,7 +542,7 @@ def usuarios_tienda(request: HttpRequest) -> HttpResponse:
             messages.success(
                 request, f"Usuario «{guardada.username}» guardado en {tienda.nombre}."
             )
-            return redirect("multitienda:usuarios_tienda")
+            return redirect("multitienda:usuarios_tienda", slug=tienda.slug)
         messages.error(request, "Revise lo que está marcado en rojo.")
         abrir_modal = True
     else:
@@ -533,12 +571,126 @@ def usuarios_tienda(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
-def usuario_tienda_form(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
+def roles_tienda(request: HttpRequest, slug: Optional[str] = None) -> HttpResponse:
+    """Los roles de permisos propios de la tienda."""
+    redireccion = _volver_al_control(request)
+    if redireccion is not None:
+        return redireccion
+    tienda = _tienda_administrada(request, slug)
+    roles = list(roles_de_tienda(tienda))
+    for rol in roles:
+        rol.etiqueta = etiqueta_de_rol(rol)
+        rol.cuantos_usuarios = rol.usuarios.count()
+        rol.cuantas_opciones = rol.permisos.count()
+        rol.con_escritura = rol.permisos.filter(nivel=Nivel.ESCRITURA.value).count()
+    return render(
+        request,
+        "multitienda/roles_tienda.html",
+        {
+            **marco(request),
+            "tienda": tienda,
+            "roles": roles,
+            "titulo_seccion": f"Roles de {tienda.nombre}",
+        },
+    )
+
+
+@login_required
+def rol_tienda_form(
+    request: HttpRequest, slug: Optional[str] = None, pk: Optional[int] = None
+) -> HttpResponse:
+    """Alta o edición de un rol de la tienda, con sus permisos."""
+    from seguridad.forms import FormularioPermisos, casillas_del_formulario
+
+    redireccion = _volver_al_control(request)
+    if redireccion is not None:
+        return redireccion
+    tienda = _tienda_administrada(request, slug)
+    objeto = (
+        get_object_or_404(
+            RolTienda.objects.select_related("rol", "tienda"),
+            pk=pk,
+            tienda=tienda,
+        )
+        if pk
+        else None
+    )
+    es_nuevo = objeto is None
+    opciones = opciones_para_roles_de_tienda()
+
+    if request.method == "POST":
+        formulario_rol = FormularioRolTienda(request.POST)
+        formulario_permisos = FormularioPermisos(
+            request.POST, rol=objeto.rol if objeto else None, opciones=opciones
+        )
+        if formulario_rol.is_valid() and formulario_permisos.is_valid():
+            datos = formulario_rol.cleaned_data
+            try:
+                with transaction.atomic():
+                    if es_nuevo:
+                        objeto = crear_rol_de_tienda(
+                            tienda,
+                            datos["nombre"],
+                            datos.get("descripcion") or "",
+                            datos.get("activo", True),
+                        )
+                    else:
+                        guardar_rol_de_tienda(
+                            objeto,
+                            datos["nombre"],
+                            datos.get("descripcion") or "",
+                            datos.get("activo", True),
+                        )
+                    cuantas = formulario_permisos.guardar_en(objeto.rol)
+            except Exception as error:  # noqa: BLE001
+                messages.error(request, str(error))
+            else:
+                messages.success(
+                    request,
+                    f"Rol «{objeto.nombre}» guardado con {cuantas} permiso(s).",
+                )
+                return redirect("multitienda:roles_tienda", slug=tienda.slug)
+        else:
+            for lista in formulario_rol.errors.values():
+                for texto in lista:
+                    messages.error(request, texto)
+    else:
+        formulario_rol = FormularioRolTienda(
+            initial={
+                "nombre": objeto.nombre if objeto else "",
+                "descripcion": objeto.rol.descripcion if objeto else "",
+                "activo": objeto.rol.activo if objeto else True,
+            }
+        )
+        formulario_permisos = FormularioPermisos(
+            rol=objeto.rol if objeto else None, opciones=opciones
+        )
+
+    return render(
+        request,
+        "multitienda/rol_tienda.html",
+        {
+            **marco(request),
+            "tienda": tienda,
+            "objeto": objeto,
+            "es_nuevo": es_nuevo,
+            "formulario_rol": formulario_rol,
+            "formulario_permisos": formulario_permisos,
+            "grupos": casillas_del_formulario(formulario_permisos),
+            "titulo_seccion": "Nuevo rol" if es_nuevo else f"Editar {objeto.nombre}",
+        },
+    )
+
+
+@login_required
+def usuario_tienda_form(
+    request: HttpRequest, slug: Optional[str] = None, pk: Optional[int] = None
+) -> HttpResponse:
     """Crea o corrige un usuario de la tienda; nunca toca cuentas de otra tienda."""
     redireccion = _volver_al_control(request)
     if redireccion is not None:
         return redireccion
-    tienda = _tienda_administrada(request)
+    tienda = _tienda_administrada(request, slug)
     persona = None
     if pk is not None:
         membresia = get_object_or_404(
@@ -555,7 +707,7 @@ def usuario_tienda_form(request: HttpRequest, pk: Optional[int] = None) -> HttpR
         if formulario.is_valid():
             guardada = formulario.save()
             messages.success(request, f"Usuario «{guardada.username}» guardado en {tienda.nombre}.")
-            return redirect("multitienda:usuarios_tienda")
+            return redirect("multitienda:usuarios_tienda", slug=tienda.slug)
         messages.error(request, "Revise lo que está marcado en rojo.")
     else:
         formulario = FormularioUsuarioTienda(tienda=tienda, persona=persona, instance=persona)
@@ -574,12 +726,12 @@ def usuario_tienda_form(request: HttpRequest, pk: Optional[int] = None) -> HttpR
 
 
 @login_required
-def movimientos_tienda(request: HttpRequest) -> HttpResponse:
+def movimientos_tienda(request: HttpRequest, slug: Optional[str] = None) -> HttpResponse:
     """El dinero de la propia tienda, solo para leer."""
     redireccion = _volver_al_control(request)
     if redireccion is not None:
         return redireccion
-    tienda = _tienda_administrada(request)
+    tienda = _tienda_administrada(request, slug)
     filtro, periodos = _periodo(request)
     lista = list(
         _movimientos_filtrados(
@@ -722,7 +874,7 @@ def registro_tienda(request: HttpRequest, token: Any) -> HttpResponse:
                 f"{saludo} «{tienda.nombre}» quedó activada con su usuario administrador. "
                 "Ya puede configurar su tienda, invitar a su equipo y empezar a vender.",
             )
-            return redirect("multitienda:mi_tienda")
+            return redirect("multitienda:mi_tienda", slug=tienda.slug)
         messages.error(request, "Revise lo que está marcado en rojo.")
     else:
         formulario = FormularioRegistroTienda(invitacion=invitacion)
@@ -735,12 +887,12 @@ def registro_tienda(request: HttpRequest, token: Any) -> HttpResponse:
 
 
 @login_required
-def mi_tienda_config(request: HttpRequest) -> HttpResponse:
+def mi_tienda_config(request: HttpRequest, slug: Optional[str] = None) -> HttpResponse:
     """Configuración de la vitrina de la propia tienda, por su administrador."""
     redireccion = _volver_al_control(request)
     if redireccion is not None:
         return redireccion
-    tienda = _tienda_administrada(request)
+    tienda = _tienda_administrada(request, slug)
     if request.method == "POST":
         formulario = FormularioConfiguracionTienda(request.POST, instance=tienda)
         if formulario.is_valid():
@@ -748,7 +900,7 @@ def mi_tienda_config(request: HttpRequest) -> HttpResponse:
             messages.success(
                 request, f"La configuración de «{guardada.nombre}» quedó guardada."
             )
-            return redirect("multitienda:mi_tienda")
+            return redirect("multitienda:mi_tienda", slug=tienda.slug)
         messages.error(request, "Revise lo que está marcado en rojo.")
     else:
         formulario = FormularioConfiguracionTienda(instance=tienda)
@@ -794,5 +946,5 @@ def _crear_administrador(*, tienda: Tienda, datos: Dict[str, Any], rol: Optional
             tienda=tienda, usuario=anterior, rol=MiembroTienda.Rol.ADMINISTRADOR
         ).update(rol=MiembroTienda.Rol.VENDEDOR)
     if rol is not None:
-        usuario.roles.add(rol)
+        asignar_rol_de_tienda(tienda, usuario, rol)
     return usuario

@@ -28,6 +28,7 @@ from facturero.colores import paleta_marca
 __all__ = [
     "Tienda",
     "MiembroTienda",
+    "RolTienda",
     "MovimientoMonetario",
     "InvitacionTienda",
     "SLUGS_RESERVADOS",
@@ -52,6 +53,21 @@ SLUGS_RESERVADOS = {
     "tiendas",
     "cuenta",
     "t",
+    "control",
+    "facturar",
+    "facturas",
+    "comprobantes",
+    "catalogos",
+    "inventario",
+    "compras",
+    "contabilidad",
+    "caja",
+    "supervision",
+    "configuracion",
+    "seguridad",
+    "reportes",
+    "multitienda",
+    "cambiar-clave",
     "favicon.ico",
     "robots.txt",
     "sitemap.xml",
@@ -275,6 +291,45 @@ def hoy_en_ecuador_default():
         return hoy_en_ecuador()
     except Exception:  # noqa: BLE001
         return timezone.localdate()
+
+
+class RolTienda(models.Model):
+    """Un rol de permisos que pertenece a una tienda.
+
+    El paquete de permisos guarda los roles en una tabla global con nombre único;
+    aquí se le da dueño y nombre visible por tienda. Así dos tiendas pueden llamar
+    «Vendedor» a su rol sin pisarse, y cada administrador solo ve y reparte los
+    roles de su propia tienda.
+    """
+
+    tienda = models.ForeignKey(
+        Tienda,
+        verbose_name="tienda",
+        on_delete=models.CASCADE,
+        related_name="roles_de_tienda",
+    )
+    rol = models.OneToOneField(
+        "personalize_options.Rol",
+        verbose_name="rol de permisos",
+        on_delete=models.CASCADE,
+        related_name="de_tienda",
+    )
+    nombre = models.CharField("nombre del rol", max_length=80)
+    creado = models.DateTimeField("creado", auto_now_add=True)
+    actualizado = models.DateTimeField("actualizado", auto_now=True)
+
+    class Meta:
+        verbose_name = "rol de tienda"
+        verbose_name_plural = "roles de tienda"
+        ordering = ["tienda__nombre", "nombre"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tienda", "nombre"], name="multitienda_rol_tienda_unico"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.tienda} · {self.nombre}"
 
 
 class MovimientoMonetario(models.Model):

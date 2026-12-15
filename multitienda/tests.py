@@ -85,7 +85,7 @@ class PruebasDeTiendas(TestCase):
             },
         )
         tienda = Tienda.objects.get(slug="compuventas")
-        self.assertRedirects(respuesta, f"/panel_usuario/multitienda/tiendas/{tienda.pk}/")
+        self.assertRedirects(respuesta, f"/panel_usuario/control/tiendas/{tienda.pk}/")
         self.assertIsNotNone(tienda.administrador)
         self.assertEqual(tienda.administrador.username, "admin_compuventas")
         self.assertTrue(tienda.administrador.check_password("Clave-Segura-2026!"))
@@ -142,18 +142,18 @@ class PruebasDeTiendas(TestCase):
         tienda.save()
         self.client.force_login(admin)
 
-        pantalla = self.client.get(reverse("multitienda:mi_tienda"))
+        pantalla = self.client.get(reverse("multitienda:mi_tienda", args=[tienda.slug]))
         self.assertEqual(pantalla.status_code, 200)
-        lista = self.client.get(reverse("multitienda:usuarios_tienda"))
+        lista = self.client.get(reverse("multitienda:usuarios_tienda", args=[tienda.slug]))
         self.assertEqual(lista.status_code, 200)
         self.assertContains(lista, 'id="modal-usuario"')
         self.assertContains(lista, 'data-abrir-modal="modal-usuario"')
         self.assertContains(lista, "data-formulario-usuario")
-        lista_nueva = self.client.get(reverse("multitienda:usuarios_tienda") + "?nuevo=1")
+        lista_nueva = self.client.get(reverse("multitienda:usuarios_tienda", args=[tienda.slug]) + "?nuevo=1")
         self.assertContains(lista_nueva, 'id="modal-usuario"')
         self.assertNotContains(lista_nueva, 'id="modal-usuario" hidden')
         respuesta = self.client.post(
-            reverse("multitienda:usuario_tienda_nuevo"),
+            reverse("multitienda:usuario_tienda_nuevo", args=[tienda.slug]),
             {
                 "username": "vendedor1",
                 "first_name": "Luis",
@@ -165,7 +165,7 @@ class PruebasDeTiendas(TestCase):
                 "rol": MiembroTienda.Rol.VENDEDOR,
             },
         )
-        self.assertRedirects(respuesta, reverse("multitienda:usuarios_tienda"))
+        self.assertRedirects(respuesta, reverse("multitienda:usuarios_tienda", args=[tienda.slug]))
         nuevo = get_user_model().objects.get(username="vendedor1")
         self.assertTrue(nuevo.check_password("Clave-Segura-2026!"))
         self.assertFalse(nuevo.is_staff)
@@ -176,7 +176,7 @@ class PruebasDeTiendas(TestCase):
         )
 
     def test_el_usuario_tiene_un_solo_rol_de_permisos(self):
-        from personalize_options.models import Rol
+        from .servicios import crear_rol_de_tienda
 
         tienda = self._crear_tienda()
         admin = get_user_model().objects.create_user("admin_un_rol", password="clave-admin")
@@ -186,12 +186,10 @@ class PruebasDeTiendas(TestCase):
         tienda.administrador = admin
         tienda.save()
         self.client.force_login(admin)
-        elegido, _ = Rol.objects.get_or_create(
-            nombre="Facturador", defaults={"activo": True}
-        )
+        elegido = crear_rol_de_tienda(tienda, "Facturador")
 
         respuesta = self.client.post(
-            reverse("multitienda:usuarios_tienda"),
+            reverse("multitienda:usuarios_tienda", args=[tienda.slug]),
             {
                 "username": "un_solo_rol",
                 "first_name": "Luis",
@@ -201,14 +199,14 @@ class PruebasDeTiendas(TestCase):
                 "clave": "Clave-Segura-2026!",
                 "clave2": "Clave-Segura-2026!",
                 "rol": MiembroTienda.Rol.VENDEDOR,
-                "roles": str(elegido.pk),
+                "roles": str(elegido.rol_id),
             },
         )
 
-        self.assertRedirects(respuesta, reverse("multitienda:usuarios_tienda"))
+        self.assertRedirects(respuesta, reverse("multitienda:usuarios_tienda", args=[tienda.slug]))
         creado = get_user_model().objects.get(username="un_solo_rol")
-        self.assertEqual(list(creado.roles.values_list("nombre", flat=True)), ["Facturador"])
-        pagina = self.client.get(reverse("multitienda:usuarios_tienda")).content.decode()
+        self.assertEqual(list(creado.roles.values_list("nombre", flat=True)), [elegido.rol.nombre])
+        pagina = self.client.get(reverse("multitienda:usuarios_tienda", args=[tienda.slug])).content.decode()
         self.assertIn('type="radio" name="roles"', pagina)
         self.assertNotIn('type="checkbox" name="roles"', pagina)
 
@@ -223,7 +221,7 @@ class PruebasDeTiendas(TestCase):
         self.client.force_login(admin)
 
         respuesta = self.client.post(
-            reverse("multitienda:usuarios_tienda"),
+            reverse("multitienda:usuarios_tienda", args=[tienda.slug]),
             {
                 "username": "modal_vendedor",
                 "first_name": "Luis",
@@ -235,17 +233,17 @@ class PruebasDeTiendas(TestCase):
                 "rol": MiembroTienda.Rol.VENDEDOR,
             },
         )
-        self.assertRedirects(respuesta, reverse("multitienda:usuarios_tienda"))
+        self.assertRedirects(respuesta, reverse("multitienda:usuarios_tienda", args=[tienda.slug]))
         creado = get_user_model().objects.get(username="modal_vendedor")
         self.assertTrue(
             MiembroTienda.objects.filter(tienda=tienda, usuario=creado).exists()
         )
 
-        pagina = self.client.get(reverse("multitienda:usuarios_tienda"))
+        pagina = self.client.get(reverse("multitienda:usuarios_tienda", args=[tienda.slug]))
         self.assertContains(pagina, f'data-usuario-id="{creado.pk}"')
 
         respuesta = self.client.post(
-            reverse("multitienda:usuarios_tienda"),
+            reverse("multitienda:usuarios_tienda", args=[tienda.slug]),
             {
                 "usuario_id": str(creado.pk),
                 "username": "modal_vendedor",
@@ -258,7 +256,7 @@ class PruebasDeTiendas(TestCase):
                 "rol": MiembroTienda.Rol.CAJERO,
             },
         )
-        self.assertRedirects(respuesta, reverse("multitienda:usuarios_tienda"))
+        self.assertRedirects(respuesta, reverse("multitienda:usuarios_tienda", args=[tienda.slug]))
         creado.refresh_from_db()
         self.assertEqual(creado.first_name, "Luis Alberto")
         self.assertTrue(
@@ -269,7 +267,7 @@ class PruebasDeTiendas(TestCase):
 
         # Un error de validación vuelve a abrir el modal con el formulario.
         respuesta = self.client.post(
-            reverse("multitienda:usuarios_tienda"),
+            reverse("multitienda:usuarios_tienda", args=[tienda.slug]),
             {
                 "username": "modal_vendedor",
                 "first_name": "Luis",
@@ -284,6 +282,34 @@ class PruebasDeTiendas(TestCase):
         self.assertEqual(respuesta.status_code, 200)
         self.assertNotContains(respuesta, 'id="modal-usuario" hidden')
         self.assertContains(respuesta, "data-formulario-usuario")
+
+    def test_las_direcciones_de_la_tienda_llevan_su_nombre_y_son_cortas(self):
+        tienda = self._crear_tienda()
+        admin = get_user_model().objects.create_user("admin_urls", password="clave-admin")
+        MiembroTienda.objects.create(
+            tienda=tienda, usuario=admin, rol=MiembroTienda.Rol.ADMINISTRADOR
+        )
+        tienda.administrador = admin
+        tienda.save()
+        self.client.force_login(admin)
+
+        self.assertEqual(
+            reverse("multitienda:roles_tienda", args=[tienda.slug]),
+            f"/panel_usuario/{tienda.slug}/roles/",
+        )
+        self.assertEqual(
+            self.client.get(f"/panel_usuario/{tienda.slug}/roles/").status_code, 200
+        )
+        self.assertEqual(
+            self.client.get("/panel_usuario/otra-tienda/roles/").status_code, 404
+        )
+        respuesta = self.client.get("/panel_usuario/multitienda/mi-tienda/roles/")
+        self.assertRedirects(
+            respuesta,
+            f"/panel_usuario/{tienda.slug}/roles/",
+            status_code=301,
+            fetch_redirect_response=False,
+        )
 
     def test_el_administrador_no_toca_usuarios_de_otra_tienda(self):
         tienda_a = self._crear_tienda("tienda-a")
@@ -301,7 +327,7 @@ class PruebasDeTiendas(TestCase):
         self.client.force_login(admin)
 
         respuesta = self.client.get(
-            reverse("multitienda:usuario_tienda_editar", args=[ajeno.pk])
+            reverse("multitienda:usuario_tienda_editar", args=[tienda_a.slug, ajeno.pk])
         )
         self.assertEqual(respuesta.status_code, 404)
 
@@ -348,7 +374,7 @@ class PruebasDeTiendas(TestCase):
         self.assertFalse(Opcion.objects.filter(clave="enlaces_registro").exists())
         menu = self.client.get("/panel_usuario/contabilidad/")
         self.assertNotContains(menu, "Enlaces de registro")
-        self.assertContains(menu, "/panel_usuario/multitienda/tiendas/")
+        self.assertContains(menu, "/panel_usuario/control/tiendas/")
         control = self.client.get(reverse("multitienda:control"))
         self.assertNotContains(control, "Enlaces de registro")
         self.assertContains(control, reverse("multitienda:tiendas"))
@@ -636,7 +662,9 @@ class PruebasDeEnlacesDeRegistro(TestCase):
         )
         tienda = Tienda.objects.get(ruc=self.ruc)
         self.assertRedirects(
-            respuesta, reverse("multitienda:mi_tienda"), fetch_redirect_response=False
+            respuesta,
+            reverse("multitienda:mi_tienda", args=[tienda.slug]),
+            fetch_redirect_response=False,
         )
         self.assertEqual(tienda.nombre, "Compuventas")
         self.assertEqual(tienda.slug, "compuventas")
@@ -651,7 +679,11 @@ class PruebasDeEnlacesDeRegistro(TestCase):
                 tienda=tienda, usuario=admin, rol=MiembroTienda.Rol.ADMINISTRADOR
             ).exists()
         )
-        self.assertTrue(admin.roles.filter(nombre="Administrador de tienda").exists())
+        self.assertTrue(
+            admin.roles.filter(
+                de_tienda__tienda=tienda, de_tienda__nombre="Administrador de tienda"
+            ).exists()
+        )
 
         # El enlace es de un solo uso: ya no vuelve a abrir el formulario.
         # (Con la sesión recién iniciada, la ruta pública sigue respondiendo 410.)
@@ -660,6 +692,24 @@ class PruebasDeEnlacesDeRegistro(TestCase):
         self.assertEqual(invitacion.estado, InvitacionTienda.Estado.USADO)
         self.assertEqual(invitacion.usuario, admin)
         self.assertEqual(invitacion.tienda, tienda)
+
+    def test_el_menu_de_la_tienda_no_repite_el_titulo_de_configuracion(self):
+        from .models import InvitacionTienda
+
+        self._generar()
+        invitacion = InvitacionTienda.objects.get(ruc=self.ruc)
+        self.client.logout()
+        self.client.post(invitacion.url_registro, self._datos_registro())
+        tienda = Tienda.objects.get(ruc=self.ruc)
+        admin = tienda.administrador
+        self.client.force_login(admin)
+        pagina = self.client.get(
+            reverse("multitienda:roles_tienda", args=[tienda.slug])
+        ).content.decode()
+        self.assertNotIn("menu-subtitulo", pagina)
+        self.assertIn(f"/panel_usuario/{tienda.slug}/roles/", pagina)
+        self.assertIn(f"/panel_usuario/{tienda.slug}/usuarios/", pagina)
+        self.assertIn(f"/panel_usuario/{tienda.slug}/configuracion/", pagina)
 
     def test_el_administrador_de_tienda_no_controla_las_metricas_ni_crea_tiendas(self):
         from personalize_options.models import Permiso
@@ -670,8 +720,9 @@ class PruebasDeEnlacesDeRegistro(TestCase):
         invitacion = InvitacionTienda.objects.get(ruc=self.ruc)
         self.client.logout()
         self.client.post(invitacion.url_registro, self._datos_registro())
+        tienda = Tienda.objects.get(ruc=self.ruc)
         admin = get_user_model().objects.get(username="admin_compuventas")
-        rol = admin.roles.get(nombre="Administrador de tienda")
+        rol = admin.roles.get(de_tienda__nombre="Administrador de tienda")
 
         self.assertTrue(
             Permiso.objects.filter(rol=rol, opcion="facturar", nivel="escritura").exists()
@@ -700,11 +751,16 @@ class PruebasDeEnlacesDeRegistro(TestCase):
         self.assertEqual(
             self.client.get(reverse("multitienda:invitacion_nueva")).status_code, 403
         )
-        menu = self.client.get(reverse("multitienda:mi_tienda")).content.decode()
+        menu = self.client.get(
+            reverse("multitienda:mi_tienda", args=[tienda.slug])
+        ).content.decode()
         self.assertNotIn("Enlaces de registro", menu)
-        self.assertNotIn("/panel_usuario/multitienda/tiendas/#enlaces-registro", menu)
+        self.assertNotIn("/panel_usuario/control/tiendas/#enlaces-registro", menu)
         self.assertEqual(
-            self.client.get(reverse("multitienda:mi_tienda")).status_code, 200
+            self.client.get(
+                reverse("multitienda:mi_tienda", args=[tienda.slug])
+            ).status_code,
+            200,
         )
 
     def test_el_enlace_rechaza_un_ruc_distinto_al_generado(self):
@@ -758,31 +814,40 @@ class PruebasDeEnlacesDeRegistro(TestCase):
         self.client.logout()
         self.client.post(invitacion.url_registro, self._datos_registro())
         admin = get_user_model().objects.get(username="admin_compuventas")
+        tienda = Tienda.objects.get(ruc=self.ruc)
         self.client.force_login(admin)
-        pagina = self.client.get(reverse("multitienda:mi_tienda_config"))
+        pagina = self.client.get(
+            reverse("multitienda:mi_tienda_config", args=[tienda.slug])
+        )
         self.assertEqual(pagina.status_code, 200)
         self.assertContains(pagina, 'data-color-selector')
         self.assertContains(pagina, 'value="#1570ef"')
         respuesta = self.client.post(
-            reverse("multitienda:mi_tienda_config"),
+            reverse("multitienda:mi_tienda_config", args=[tienda.slug]),
             {
                 "nombre": "Compuventas Ecuador",
                 "descripcion": "Tecnología",
                 "color_primario": "#ff5500",
             },
         )
-        self.assertRedirects(respuesta, reverse("multitienda:mi_tienda"))
+        self.assertRedirects(
+            respuesta, reverse("multitienda:mi_tienda", args=[tienda.slug])
+        )
         tienda = Tienda.objects.get(ruc=self.ruc)
         self.assertEqual(tienda.nombre, "Compuventas Ecuador")
         self.assertEqual(tienda.color_primario, "#ff5500")
-        pagina = self.client.get(reverse("multitienda:mi_tienda_config"))
+        pagina = self.client.get(
+            reverse("multitienda:mi_tienda_config", args=[tienda.slug])
+        )
         self.assertContains(pagina, 'value="#ff5500"')
 
     def test_el_superadmin_no_entra_a_mi_tienda_y_se_le_lleva_al_control(self):
-        respuesta = self.client.get(reverse("multitienda:mi_tienda"))
+        respuesta = self.client.get(
+            reverse("multitienda:mi_tienda", args=["compuventas"])
+        )
         self.assertRedirects(respuesta, reverse("multitienda:control"))
         menu = self.client.get(reverse("multitienda:control")).content.decode()
-        self.assertNotIn("/panel_usuario/multitienda/mi-tienda/", menu)
+        self.assertNotIn("/panel_usuario/compuventas/", menu)
 
     def test_el_superadmin_al_entrar_va_al_control_monetario(self):
         self.client.logout()

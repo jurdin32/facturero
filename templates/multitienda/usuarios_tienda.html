@@ -4,11 +4,14 @@
 {% block contenido %}
 <div class="titulo-fila">
   <div>
-    <p class="migas"><a href="{% url 'multitienda:mi_tienda' %}">Mi tienda</a> · Usuarios</p>
+    <p class="migas"><a href="{% url 'multitienda:mi_tienda' tienda.slug %}">Mi tienda</a> · Usuarios</p>
     <h1 class="titulo">Usuarios de {{ tienda.nombre }}</h1>
     <p class="subtitulo">{{ miembros|length }} usuario{{ miembros|length|pluralize }} en esta tienda · cada usuario pertenece solo a una tienda</p>
   </div>
   <div class="titulo-acciones">
+    <a class="button small" href="{% url 'multitienda:roles_tienda' tienda.slug %}">
+      <span class="mif-security"></span> Roles de la tienda
+    </a>
     <button type="button" class="button primary small" data-abrir-modal="modal-usuario">
       <span class="mif-plus"></span> Nuevo usuario
     </button>
@@ -24,7 +27,7 @@
           <td>{{ m.usuario.get_full_name|default:"—" }}</td>
           <td class="cifra">{{ m.usuario.email|default:"—" }}</td>
           <td><span class="chip small soft"><span class="label">{{ m.get_rol_display }}</span></span></td>
-          <td>{% for rol in m.usuario.roles.all %}<span class="chip small primary soft"><span class="label">{{ rol.nombre }}</span></span> {% empty %}<span class="ayuda">Sin rol</span>{% endfor %}</td>
+          <td>{% for rol in m.usuario.roles.all %}<span class="chip small primary soft"><span class="label">{{ rol.de_tienda.nombre|default:rol.nombre }}</span></span> {% empty %}<span class="ayuda">Sin rol</span>{% endfor %}</td>
           <td>{% if m.usuario.is_active %}<span class="chip small success soft"><span class="label">activo</span></span>{% else %}<span class="chip small warning soft"><span class="label">inactivo</span></span>{% endif %}</td>
           <td class="col-acciones">
             <button type="button" class="button small square outline primary" title="Editar usuario"
@@ -60,7 +63,7 @@
         <span class="mif-cancel" aria-hidden="true"></span>
       </button>
     </header>
-    <form method="post" action="{% url 'multitienda:usuarios_tienda' %}" class="modal-caja-formulario" novalidate data-formulario-usuario>
+    <form method="post" action="{% url 'multitienda:usuarios_tienda' tienda.slug %}" class="modal-caja-formulario" novalidate data-formulario-usuario>
       {% csrf_token %}
       <input type="hidden" name="usuario_id" value="{{ usuario_editado.pk|default:'' }}">
       <div class="modal-caja-cuerpo modal-cuerpo-usuario">
@@ -101,7 +104,12 @@
                 </label>
               {% endfor %}
             </div>
-            {% if formulario_usuario.roles.help_text %}<p class="ayuda">{{ formulario_usuario.roles.help_text }}</p>{% endif %}
+            {% if formulario_usuario.roles.help_text %}
+              <p class="ayuda">
+                {{ formulario_usuario.roles.help_text }}
+                <a class="enlace" href="{% url 'multitienda:roles_tienda' tienda.slug %}" target="_blank" rel="noopener">Administrar roles</a>.
+              </p>
+            {% endif %}
             {% for error in formulario_usuario.roles.errors %}<p class="error-campo">{{ error }}</p>{% endfor %}
           </div>
 

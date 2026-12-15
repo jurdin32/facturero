@@ -413,7 +413,15 @@ QUE_HACE: dict[str, str] = {
     ),
     "usuarios_tienda": (
         "Los usuarios de la tienda. Su administrador crea cuentas nuevas, cambia claves "
-        "y asigna el rol dentro de la tienda."
+        "y asigna el rol de la tienda a cada uno."
+    ),
+    "roles_tienda": (
+        "Los roles de permisos propios de la tienda: su administrador los crea y elige "
+        "qué puede leer o escribir en cada opción del negocio."
+    ),
+    "configuracion_tienda": (
+        "Los datos de la propia tienda: su nombre, descripción, color y cómo se "
+        "presenta en su dirección del dominio."
     ),
     "movimientos_tienda": (
         "La consulta de los movimientos monetarios y la ganancia de la propia tienda."

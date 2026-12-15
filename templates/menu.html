@@ -23,15 +23,22 @@ opciones.
 {% url 'seguridad:roles' as las_roles %}
 {% url 'seguridad:usuarios' as las_usuarios %}
 {% url 'seguridad:opciones' as las_opciones %}
+{% if tienda_usuario %}
+  {% url 'multitienda:mi_tienda' tienda_usuario.slug as la_mi_tienda %}
+  {% url 'multitienda:usuarios_tienda' tienda_usuario.slug as los_usuarios_tienda %}
+  {% url 'multitienda:roles_tienda' tienda_usuario.slug as los_roles_tienda %}
+  {% url 'multitienda:mi_tienda_config' tienda_usuario.slug as la_configuracion_tienda %}
+  {% url 'multitienda:movimientos_tienda' tienda_usuario.slug as los_movimientos_tienda %}
+{% endif %}
 {% opciones_visibles as visibles %}
 {% comment %}Las opciones y los apartados que la plantilla no pinta a mano: los que
 se creen desde la aplicación, con dirección, salen solos.{% endcomment %}
 {% opciones_del_menu "Resumen" "tablero" as extras_resumen %}
-{% opciones_del_menu "Sistema" "configuracion roles usuarios opciones" as extras_sistema %}
+{% opciones_del_menu "Sistema" "configuracion roles usuarios opciones usuarios_tienda roles_tienda configuracion_tienda" as extras_sistema %}
 {% opciones_del_menu "Facturar" "facturar facturas" as extras_facturar %}
 {% opciones_del_menu "Comprobantes" "notas_credito notas_debito liquidaciones_compra guias_remision retenciones" as extras_comprobantes %}
 {% opciones_del_menu "Catálogo" "productos clientes conductores vehiculos inventario" as extras_catalogo %}
-{% opciones_del_menu "Tienda" "categorias_tienda pedidos preguntas_tienda resenas_tienda" as extras_tienda %}
+{% opciones_del_menu "Tienda" "mi_tienda movimientos_tienda categorias_tienda pedidos preguntas_tienda resenas_tienda" as extras_tienda %}
 {% apartados_nuevos "Resumen Facturar Comprobantes Catálogo Tienda Sistema" as apartados_nuevos %}
 {% menu_activa as menu_activa %}
 {% menu_abiertos as menu_abiertos %}
@@ -216,7 +223,7 @@ se creen desde la aplicación, con dirección, salen solos.{% endcomment %}
   {% endif %}
 
   {% if not ocultar_tienda %}
-  {% if "categorias_tienda" in visibles or "pedidos" in visibles or "preguntas_tienda" in visibles or "resenas_tienda" in visibles or extras_tienda %}
+  {% if "mi_tienda" in visibles or "movimientos_tienda" in visibles or "categorias_tienda" in visibles or "pedidos" in visibles or "preguntas_tienda" in visibles or "resenas_tienda" in visibles or extras_tienda %}
     <li class="menu-grupo" style="order: {% orden_apartado 'Tienda' %}">
       <details{% if 'Tienda' in menu_abiertos %} open{% endif %}>
         <summary>
@@ -225,6 +232,22 @@ se creen desde la aplicación, con dirección, salen solos.{% endcomment %}
           <span class="mif-chevron-down menu-grupo-flecha" aria-hidden="true"></span>
         </summary>
         <ul class="menu-submenu" data-menu-ordenable>
+          {% if "mi_tienda" in visibles %}
+            <li class="{% if menu_activa == 'mi_tienda' %}active{% endif %}" style="order: {% orden_opcion 'mi_tienda' %}">
+              <a href="{{ la_mi_tienda }}">
+                <span class="mif-home icon"></span>
+                <span class="caption">Mi tienda</span>
+              </a>
+            </li>
+          {% endif %}
+          {% if "movimientos_tienda" in visibles %}
+            <li class="{% if menu_activa == 'movimientos_tienda' %}active{% endif %}" style="order: {% orden_opcion 'movimientos_tienda' %}">
+              <a href="{{ los_movimientos_tienda }}">
+                <span class="mif-money icon"></span>
+                <span class="caption">Movimientos</span>
+              </a>
+            </li>
+          {% endif %}
           {% if "categorias_tienda" in visibles %}
             <li class="{% if menu_activa == 'categorias_tienda' %}active{% endif %}" style="order: {% orden_opcion 'categorias_tienda' %}">
               <a href="{{ las_categorias_tienda }}">
@@ -277,8 +300,8 @@ se creen desde la aplicación, con dirección, salen solos.{% endcomment %}
   {% endif %}
   {% endif %}
 
-  {% if "configuracion" in visibles or "roles" in visibles or "usuarios" in visibles or "opciones" in visibles or extras_sistema %}
-    <li class="menu-grupo" style="order: {% orden_apartado 'Sistema' %}">
+  {% if "configuracion" in visibles or "roles" in visibles or "usuarios" in visibles or "opciones" in visibles or "usuarios_tienda" in visibles or "roles_tienda" in visibles or "configuracion_tienda" in visibles or extras_sistema %}
+    <li class="menu-grupo" style="order: 9999">
       <details{% if 'Sistema' in menu_abiertos %} open{% endif %}>
         <summary>
           <span class="mif-cog icon" aria-hidden="true"></span>
@@ -326,6 +349,32 @@ se creen desde la aplicación, con dirección, salen solos.{% endcomment %}
               </a>
             </li>
           {% endfor %}
+          {% if not ocultar_tienda %}
+            {% if "usuarios_tienda" in visibles %}
+              <li class="{% if menu_activa == 'usuarios_tienda' %}active{% endif %}" style="order: {% orden_opcion 'usuarios_tienda' %}">
+                <a href="{{ los_usuarios_tienda }}">
+                  <span class="mif-person icon"></span>
+                  <span class="caption">Usuarios de la tienda</span>
+                </a>
+              </li>
+            {% endif %}
+            {% if "roles_tienda" in visibles %}
+              <li class="{% if menu_activa == 'roles_tienda' %}active{% endif %}" style="order: {% orden_opcion 'roles_tienda' %}">
+                <a href="{{ los_roles_tienda }}">
+                  <span class="mif-security icon"></span>
+                  <span class="caption">Roles de la tienda</span>
+                </a>
+              </li>
+            {% endif %}
+            {% if "configuracion_tienda" in visibles %}
+              <li class="{% if menu_activa == 'configuracion_tienda' %}active{% endif %}" style="order: {% orden_opcion 'configuracion_tienda' %}">
+                <a href="{{ la_configuracion_tienda }}">
+                  <span class="mif-shop icon"></span>
+                  <span class="caption">Datos de la tienda</span>
+                </a>
+              </li>
+            {% endif %}
+          {% endif %}
           {% if request.user.is_superuser %}
             <li class="{% if '/panel_usuario/admin/' in request.path %}active{% endif %}" style="order: 9998">
               <a href="/panel_usuario/admin/">

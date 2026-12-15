@@ -50,7 +50,9 @@ class SelectorColor(forms.TextInput):
 
 
 __all__ = [
+    "CampoRolDeTienda",
     "FormularioConfiguracionTienda",
+    "FormularioRolTienda",
     "FormularioInvitacion",
     "FormularioMovimiento",
     "FormularioPorcentaje",
@@ -482,6 +484,37 @@ class FormularioTienda(forms.ModelForm):
         return datos
 
 
+class CampoRolDeTienda(forms.ModelChoiceField):
+    """Muestra el nombre visible del rol de la tienda, no el interno."""
+
+    def label_from_instance(self, obj: Any) -> str:
+        from .servicios import etiqueta_de_rol
+
+        return etiqueta_de_rol(obj)
+
+
+class FormularioRolTienda(forms.Form):
+    """Datos de un rol propio de la tienda."""
+
+    nombre = forms.CharField(
+        label="Nombre del rol",
+        max_length=80,
+        widget=forms.TextInput(attrs=caja(icono="security", placeholder="Vendedor, Cajero, Bodega…")),
+    )
+    descripcion = forms.CharField(
+        label="Para qué es",
+        max_length=200,
+        required=False,
+        widget=forms.TextInput(attrs=caja(icono="info", placeholder="Para qué es este rol")),
+    )
+    activo = forms.BooleanField(
+        label="Activo",
+        required=False,
+        initial=True,
+        help_text="Un rol apagado no da permisos a quien lo lleve.",
+    )
+
+
 class FormularioUsuarioTienda(forms.ModelForm):
     """Alta y edición de un usuario de la tienda por su administrador."""
 
@@ -515,15 +548,14 @@ class FormularioUsuarioTienda(forms.ModelForm):
         initial=MiembroTienda.Rol.VENDEDOR,
         widget=forms.RadioSelect,
     )
-    roles = forms.ModelChoiceField(
+    roles = CampoRolDeTienda(
         queryset=Rol.objects.none(),
         required=False,
         empty_label=None,
-        label="Rol de permisos de la aplicación",
+        label="Rol de permisos de la tienda",
         widget=forms.RadioSelect,
         help_text=(
-            "Elija un solo rol: sus permisos ya vienen dados por él. "
-            "Si no elige ninguno se le asigna el rol operativo que corresponda."
+            "Elija un solo rol de esta tienda: sus permisos ya vienen dados por él."
         ),
     )
 
@@ -550,7 +582,9 @@ class FormularioUsuarioTienda(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.tienda = tienda
         self.persona = persona or self.instance
-        self.fields["roles"].queryset = Rol.objects.filter(activo=True).order_by("nombre")
+        from .servicios import roles_de_tienda
+
+        self.fields["roles"].queryset = roles_de_tienda(tienda).filter(activo=True)
         nueva = not getattr(self.persona, "pk", None)
         self.fields["is_active"].help_text = (
             "Si se desactiva, no entra, pero no se borra."
@@ -565,7 +599,7 @@ class FormularioUsuarioTienda(forms.ModelForm):
             membresia = MiembroTienda.objects.filter(tienda=tienda, usuario=self.persona).first()
             if membresia is not None:
                 self.fields["rol"].initial = membresia.rol
-            primer_rol = self.persona.roles.order_by("pk").first()
+            primer_rol = self.persona.roles.filter(de_tienda__tienda=tienda).first()
             if primer_rol is not None:
                 self.fields["roles"].initial = primer_rol.pk
 
@@ -611,19 +645,32 @@ class FormularioUsuarioTienda(forms.ModelForm):
                 },
             )
             rol_elegido = self.cleaned_data.get("roles")
-            roles = [rol_elegido] if rol_elegido else _roles_por_omision(
-                self.cleaned_data.get("rol")
-            )
+            if rol_elegido is not None:
+                roles = [rol_elegido]
+            else:
+                roles = _roles_por_omision(self.cleaned_data.get("rol"), self.tienda)
             persona.roles.set(roles)
         return persona
 
 
-def _roles_por_omision(rol_tienda: Optional[str]) -> list[Any]:
-    """Qué rol de permisos se da cuando el administrador no marca ninguno."""
+def _roles_por_omision(rol_tienda: Optional[str], tienda: Any = None) -> list[Any]:
+    """Qué rol de permisos se da cuando el administrador no elige ninguno."""
     try:
-        from .servicios import rol_operativo
+        from .models import RolTienda
+        from .servicios import clonar_rol_para_tienda, etiqueta_de_rol, rol_operativo
 
-        return [rol_operativo(rol_tienda)]
+        plantilla = rol_operativo(rol_tienda)
+        if tienda is None:
+            return [plantilla]
+        visible = etiqueta_de_rol(plantilla)
+        existente = (
+            RolTienda.objects.filter(tienda=tienda, nombre__iexact=visible)
+            .select_related("rol")
+            .first()
+        )
+        if existente is not None:
+            return [existente.rol]
+        return [clonar_rol_para_tienda(tienda, plantilla, nombre=visible).rol]
     except Exception:  # noqa: BLE001
         return []
 

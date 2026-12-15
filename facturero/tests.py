@@ -449,16 +449,24 @@ class PruebasDelMenu(TestCase):
         # Dos veces: el lateral de escritorio y el panel que abre el botón del móvil.
         self.assertEqual(pagina.count('class="sidenav"'), 2)
 
+    def test_el_apartado_sistema_queda_siempre_al_final_del_menu(self) -> None:
+        dueno = User.objects.create_superuser("dueno-sistema", "dueno@example.com", "clave")
+        self.client.force_login(dueno)
+        pagina = self._pagina("/panel_usuario/control/")
+        self.assertRegex(
+            pagina, r'<li class="menu-grupo" style="order: 9999">\s*<details[^>]*>\s*<summary>'
+        )
+
     def test_el_menu_deja_abierto_el_apartado_de_una_opcion_nueva(self) -> None:
         dueno = User.objects.create_superuser("dueno-menu", "dueno@example.com", "clave-de-pruebas")
         self.client.force_login(dueno)
-        pagina = self._pagina("/panel_usuario/multitienda/")
+        pagina = self._pagina("/panel_usuario/control/")
         apartados = self._apartados(pagina)
 
         self.assertTrue(apartados["Sistema"])
         self.assertRegex(
             pagina,
-            r'<li class="active"[^>]*>\s*<a href="/panel_usuario/multitienda/"',
+            r'<li class="active"[^>]*>\s*<a href="/panel_usuario/control/"',
         )
 
     def test_el_menu_abre_y_marca_un_apartado_creado_desde_la_aplicacion(self) -> None:

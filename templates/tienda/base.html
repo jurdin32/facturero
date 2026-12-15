@@ -93,7 +93,7 @@
     <a href="{% url_tienda 'ofertas' %}">Ofertas</a>
     <a href="{% url_tienda 'seguimiento' %}">Mis pedidos</a>
     {% if tienda_actual and not tienda_actual.es_principal %}
-      {% if request.user.is_authenticated %}<a href="/panel_usuario/multitienda/mi-tienda/">Administrar tienda</a>{% endif %}
+      {% if es_admin_tienda %}<a href="{% url 'multitienda:mi_tienda' tienda_usuario.slug %}">Administrar tienda</a>{% endif %}
     {% endif %}
   </nav>
 </header>

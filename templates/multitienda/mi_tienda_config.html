@@ -3,12 +3,12 @@
 {% block contenido %}
 <div class="titulo-fila">
   <div>
-    <p class="migas"><a href="{% url 'multitienda:mi_tienda' %}">Mi tienda</a> · Configuración</p>
+    <p class="migas"><a href="{% url 'multitienda:mi_tienda' tienda.slug %}">Mi tienda</a> · Configuración</p>
     <h1 class="titulo">Configuración de {{ tienda.nombre }}</h1>
     <p class="subtitulo">Cambie el nombre, la descripción y el color de su vitrina pública.</p>
   </div>
   <div class="titulo-acciones">
-    <a class="button small" href="{% url 'multitienda:mi_tienda' %}"><span class="mif-arrow-left"></span> Volver</a>
+    <a class="button small" href="{% url 'multitienda:mi_tienda' tienda.slug %}"><span class="mif-arrow-left"></span> Volver</a>
   </div>
 </div>
 <form method="post" class="bloque">

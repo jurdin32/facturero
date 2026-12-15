@@ -28,8 +28,15 @@ from .models import (
 
 __all__ = [
     "calcular_ganancia",
+    "asignar_rol_de_tienda",
     "crear_administrador_de_tienda",
+    "clonar_rol_para_tienda",
+    "crear_rol_de_tienda",
     "es_administrador_de_tienda",
+    "etiqueta_de_rol",
+    "guardar_rol_de_tienda",
+    "opciones_para_roles_de_tienda",
+    "roles_de_tienda",
     "porcentaje_de",
     "porcentaje_global",
     "puede_controlar",
@@ -308,7 +315,7 @@ def crear_administrador_de_tienda(
     tienda.save(update_fields=["administrador", "actualizada"])
     if rol is not None:
         try:
-            usuario.roles.add(rol)
+            asignar_rol_de_tienda(tienda, usuario, rol)
         except Exception:  # noqa: BLE001
             pass
     return usuario
@@ -451,6 +458,151 @@ def _permisos_de_tienda() -> tuple[set[str], set[str]]:
         else:
             escribir.add(clave)
     return escribir, leer
+
+
+# ------------------------------------------------------- roles de cada tienda
+
+
+def opciones_para_roles_de_tienda():
+    """Las opciones que un rol de tienda puede tener: todo menos la plataforma."""
+    from personalize_options import opciones as registro
+
+    return [
+        opcion
+        for opcion in registro.todas(solo_activas=True)
+        if opcion.clave not in _SOLO_PLATAFORMA
+        and (opcion.grupo or "") != "Plataforma"
+    ]
+
+
+def roles_de_tienda(tienda: Optional[Tienda]) -> Any:
+    """Los roles de permisos que pertenecen a una tienda."""
+    from personalize_options.models import Rol
+
+    if tienda is None:
+        return Rol.objects.none()
+    return (
+        Rol.objects.filter(de_tienda__tienda=tienda)
+        .select_related("de_tienda")
+        .order_by("de_tienda__nombre")
+    )
+
+
+def etiqueta_de_rol(rol: Any) -> str:
+    """El nombre que ve la tienda del rol (o el del paquete, si es global)."""
+    if rol is None:
+        return ""
+    try:
+        return rol.de_tienda.nombre
+    except Exception:  # noqa: BLE001 - un rol global no tiene ficha de tienda
+        return rol.nombre
+
+
+def _nombre_interno_unico(tienda: Tienda, nombre: str) -> str:
+    """Nombre único para el rol del paquete, con la tienda para no chocar."""
+    from personalize_options.models import Rol
+
+    base = f"{nombre} · {tienda.nombre}"[:80].strip()
+    candidato = base
+    numero = 2
+    while Rol.objects.filter(nombre__iexact=candidato).exists():
+        sufijo = f" ({numero})"
+        candidato = (base[: 80 - len(sufijo)] + sufijo).strip()
+        numero += 1
+    return candidato
+
+
+def crear_rol_de_tienda(
+    tienda: Tienda, nombre: str, descripcion: str = "", activo: bool = True
+) -> Any:
+    """Crea un rol de permisos que pertenece a la tienda."""
+    from django.core.exceptions import ValidationError
+    from personalize_options.models import Rol
+
+    from .models import RolTienda
+
+    nombre = (nombre or "").strip()
+    if not nombre:
+        raise ValidationError("Escriba el nombre del rol.")
+    if len(nombre) > 80:
+        raise ValidationError("El nombre del rol no puede pasar de 80 caracteres.")
+    if RolTienda.objects.filter(tienda=tienda, nombre__iexact=nombre).exists():
+        raise ValidationError("Ya hay un rol con ese nombre en esta tienda.")
+    rol = Rol.objects.create(
+        nombre=_nombre_interno_unico(tienda, nombre),
+        descripcion=(descripcion or "")[:200],
+        activo=bool(activo),
+    )
+    return RolTienda.objects.create(tienda=tienda, rol=rol, nombre=nombre)
+
+
+def guardar_rol_de_tienda(
+    rol_tienda: Any, nombre: str, descripcion: str = "", activo: bool = True
+) -> Any:
+    """Cambia el nombre visible y los datos del rol de una tienda."""
+    from django.core.exceptions import ValidationError
+
+    from .models import RolTienda
+
+    nombre = (nombre or "").strip()
+    if not nombre:
+        raise ValidationError("Escriba el nombre del rol.")
+    if len(nombre) > 80:
+        raise ValidationError("El nombre del rol no puede pasar de 80 caracteres.")
+    repetido = RolTienda.objects.filter(
+        tienda_id=rol_tienda.tienda_id, nombre__iexact=nombre
+    ).exclude(pk=rol_tienda.pk)
+    if repetido.exists():
+        raise ValidationError("Ya hay un rol con ese nombre en esta tienda.")
+    rol_tienda.nombre = nombre
+    rol_tienda.save(update_fields=["nombre", "actualizado"])
+    rol_tienda.rol.descripcion = (descripcion or "")[:200]
+    rol_tienda.rol.activo = bool(activo)
+    rol_tienda.rol.save(update_fields=["descripcion", "activo", "actualizado"])
+    return rol_tienda
+
+
+def clonar_rol_para_tienda(
+    tienda: Tienda, rol_origen: Any, nombre: Optional[str] = None
+) -> Any:
+    """Crea (o devuelve) en la tienda un rol con los permisos de una plantilla."""
+    from personalize_options.models import Permiso, Rol
+
+    from .models import RolTienda
+
+    visible = (nombre or etiqueta_de_rol(rol_origen))[:80].strip()
+    existente = (
+        RolTienda.objects.filter(tienda=tienda, nombre__iexact=visible)
+        .select_related("rol")
+        .first()
+    )
+    if existente is not None:
+        return existente
+    nuevo = Rol.objects.create(
+        nombre=_nombre_interno_unico(tienda, visible),
+        descripcion=rol_origen.descripcion,
+        activo=rol_origen.activo,
+    )
+    claves = {opcion.clave for opcion in opciones_para_roles_de_tienda()}
+    for permiso in Permiso.objects.filter(rol=rol_origen, opcion__in=claves):
+        Permiso.objects.update_or_create(
+            rol=nuevo, opcion=permiso.opcion, defaults={"nivel": permiso.nivel}
+        )
+    return RolTienda.objects.create(tienda=tienda, rol=nuevo, nombre=visible)
+
+
+def asignar_rol_de_tienda(tienda: Tienda, usuario: Any, rol_plantilla: Any) -> Any:
+    """Pone al usuario en un rol propio de la tienda, clonando la plantilla."""
+    if tienda is None or usuario is None or rol_plantilla is None:
+        return None
+    if hasattr(rol_plantilla, "de_tienda"):
+        rol_tienda = rol_plantilla.de_tienda
+    else:
+        rol_tienda = clonar_rol_para_tienda(
+            tienda, rol_plantilla, nombre=etiqueta_de_rol(rol_plantilla)
+        )
+    usuario.roles.set([rol_tienda.rol])
+    return rol_tienda
 
 
 def rol_administrador_de_tienda():
@@ -693,7 +845,7 @@ def registrar_tienda_desde_invitacion(
         )
         tienda.administrador = usuario
         tienda.save(update_fields=["administrador", "actualizada"])
-        usuario.roles.add(rol_administrador_de_tienda())
+        asignar_rol_de_tienda(tienda, usuario, rol_administrador_de_tienda())
 
         invitacion.estado = InvitacionTienda.Estado.USADO
         invitacion.tienda = tienda

@@ -103,6 +103,30 @@ def puede_bajar(context: Any, pk: int) -> bool:
 #: propia página; el resto de opciones también cuando se está en una hija suya.
 RAIZ_PRIVADA = "/panel_usuario/"
 
+#: Opciones del menú cuyas direcciones llevan la tienda en el camino: no se pueden
+#: comparar con una dirección fija, así que se reconocen por el nombre de la ruta.
+CLAVES_POR_RUTA = {
+    "mi_tienda": "mi_tienda",
+    "roles_tienda": "roles_tienda",
+    "rol_tienda_nuevo": "roles_tienda",
+    "rol_tienda_editar": "roles_tienda",
+    "usuarios_tienda": "usuarios_tienda",
+    "usuario_tienda_nuevo": "usuarios_tienda",
+    "usuario_tienda_editar": "usuarios_tienda",
+    "mi_tienda_config": "configuracion_tienda",
+    "movimientos_tienda": "movimientos_tienda",
+    "control": "control_monetario",
+    "porcentaje_global": "control_monetario",
+    "movimientos": "control_monetario",
+    "movimiento_nuevo": "control_monetario",
+    "tiendas": "tiendas",
+    "tienda_nueva": "tiendas",
+    "tienda_detalle": "tiendas",
+    "tienda_editar": "tiendas",
+    "invitacion_nueva": "tiendas",
+    "invitacion_revocar": "tiendas",
+}
+
 
 def _coincide(ruta: str, url: str) -> bool:
     """¿La ruta actual es esa opción o una pantalla que cuelga de ella?"""
@@ -144,6 +168,15 @@ def _estado_del_menu(context: Any) -> Tuple[str, set]:
             activa = clave
     if ruta.startswith("/panel_usuario/admin/"):
         abiertos.add("Sistema")
+
+    resolver = getattr(peticion, "resolver_match", None) if peticion is not None else None
+    nombre_ruta = getattr(resolver, "url_name", "") if resolver is not None else ""
+    clave_ruta = CLAVES_POR_RUTA.get(nombre_ruta)
+    if clave_ruta:
+        fila = next((fila for fila in filas if fila[0] == clave_ruta), None)
+        if fila is not None:
+            activa = clave_ruta
+            abiertos.add(fila[1])
 
     guardado = (activa, abiertos)
     if peticion is not None:

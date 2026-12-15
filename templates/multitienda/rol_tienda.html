@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block titulo %}{% if es_nuevo %}Nuevo rol{% else %}{{ objeto.nombre }}{% endif %}{% endblock %}
+{% block contenido %}
+<div class="titulo-fila">
+  <div>
+    <p class="migas"><a href="{% url 'multitienda:roles_tienda' tienda.slug %}">Roles de {{ tienda.nombre }}</a> · {% if es_nuevo %}nuevo{% else %}{{ objeto.nombre }}{% endif %}</p>
+    <h1 class="titulo">{% if es_nuevo %}Nuevo rol{% else %}{{ objeto.nombre }}{% endif %}</h1>
+    <p class="subtitulo">Datos del rol y los permisos que tendrá en {{ tienda.nombre }}.</p>
+  </div>
+  <div class="titulo-acciones">
+    <button type="submit" form="formulario-rol-tienda" class="button primary">
+      <span class="mif-checkmark" aria-hidden="true"></span> Guardar el rol
+    </button>
+    <a class="button small outline dark" href="{% url 'multitienda:roles_tienda' tienda.slug %}">Cancelar</a>
+  </div>
+</div>
+
+<form method="post" id="formulario-rol-tienda" novalidate>
+  {% csrf_token %}
+  <div class="columnas">
+    <div class="columna-principal">
+      <section class="bloque">
+        <h2 class="bloque-titulo">Datos del rol</h2>
+        <div class="formulario-rejilla">
+          {% for campo in formulario_rol %}
+            {% include "multitienda/_campo.html" with campo=campo %}
+          {% endfor %}
+        </div>
+      </section>
+      {% include "seguridad/pasos/2_permisos.html" %}
+    </div>
+    <aside class="columna-lateral">
+      <div class="resumen">
+        <h2 class="bloque-titulo">Permisos</h2>
+        <p class="ayuda">
+          Son {{ grupos|length }} apartados. «Leer» deja entrar a mirar;
+          «Escribir» deja además guardar, anular y emitir.
+        </p>
+        <div class="marcar-todo">
+          <span class="etiqueta">De una vez, en todas</span>
+          <div class="acciones-fila">
+            <button type="button" class="button small outline primary" data-todo="leer">
+              <span class="mif-eye"></span> Leer
+            </button>
+            <button type="button" class="button small outline success" data-todo="escribir">
+              <span class="mif-pencil"></span> Escribir
+            </button>
+            <button type="button" class="button small outline dark" data-todo="nada">
+              <span class="mif-cancel"></span> Nada
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}{% include "seguridad/_script_permisos.html" %}{% endblock %}

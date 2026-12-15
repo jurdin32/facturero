@@ -116,10 +116,18 @@ class FormularioDatosDelRol(forms.ModelForm):
 class FormularioPermisos(forms.Form):
     """Lo que puede el rol, opción por opción, con dos casillas por opción."""
 
-    def __init__(self, *args: Any, rol: Optional[Rol] = None, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        *args: Any,
+        rol: Optional[Rol] = None,
+        opciones: Optional[List[Opcion]] = None,
+        **kwargs: Any,
+    ) -> None:
         super().__init__(*args, **kwargs)
         self.rol = rol
-        self.opciones = registro.todas(solo_activas=True)
+        self.opciones = (
+            list(opciones) if opciones is not None else registro.todas(solo_activas=True)
+        )
         puestos = rol.opciones if rol is not None and rol.pk else {}
         for opcion in self.opciones:
             nivel = puestos.get(opcion.clave, "")
@@ -186,20 +194,20 @@ def casillas_del_formulario(
 
     De cada opción salen las dos casillas, la de leer y la de escribir.
     """
-    return [
-        (
-            grupo,
-            [
-                (
-                    opcion,
-                    formulario[f"{LEER}{opcion.clave}"],
-                    formulario[f"{ESCRIBIR}{opcion.clave}"],
-                )
-                for opcion in opciones
-            ],
+    grupos: List[Tuple[str, List[Tuple[Opcion, Any, Any]]]] = []
+    posiciones: Dict[str, int] = {}
+    for opcion in formulario.opciones:
+        grupo = opcion.grupo or "General"
+        fila = (
+            opcion,
+            formulario[f"{LEER}{opcion.clave}"],
+            formulario[f"{ESCRIBIR}{opcion.clave}"],
         )
-        for grupo, opciones in registro.grupos(solo_activas=True)
-    ]
+        if grupo not in posiciones:
+            posiciones[grupo] = len(grupos)
+            grupos.append((grupo, []))
+        grupos[posiciones[grupo]][1].append(fila)
+    return grupos
 
 
 class FormularioRoles(forms.Form):
