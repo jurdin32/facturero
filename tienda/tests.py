@@ -1325,6 +1325,19 @@ class PruebasDeCategoriasGlobales(TestCase):
         pagina = self.client.get(f"/{self.tienda.slug}/")
         self.assertContains(pagina, 'data-icono="calzado"')
 
+    def test_la_tienda_solo_muestra_categorias_con_sus_productos(self):
+        vacia = Categoria.objects.create(nombre="Herramientas")
+        ropa = Categoria.objects.create(nombre="Ropa")
+        dama = Categoria.objects.create(nombre="Ropa para dama", padre=ropa)
+        crear_en_tienda(
+            codigo="P-010", descripcion="Blusa de dama", tienda=self.tienda,
+            publicado=True, categoria=dama, precio_web=Decimal("18.00"),
+        )
+        pagina = self.client.get(f"/{self.tienda.slug}/productos/")
+        self.assertContains(pagina, self.categoria.nombre)
+        self.assertContains(pagina, "Ropa para dama")
+        self.assertNotContains(pagina, vacia.nombre)
+
     def test_la_imagen_del_icono_tiene_prioridad_en_la_vitrina(self):
         from io import BytesIO
 

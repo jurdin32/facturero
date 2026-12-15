@@ -6428,3 +6428,21 @@ body { background: var(--fondo); color: var(--tinta); }
   .categoria-tarjeta-texto strong { font-size: .73rem; line-height: 1.2; }
   .categoria-tarjeta small { font-size: .63rem; }
 }
+
+.filtros-bloque .categorias-check a { display: flex; align-items: center; gap: .45rem; }
+.filtros-bloque .categorias-check ul {
+  margin: .15rem 0 .35rem 1.05rem;
+  padding: 0 0 0 .65rem;
+  border-left: 1px solid var(--linea);
+}
+.filtros-bloque .categorias-check ul li { margin: 0; }
+.filtros-bloque .categorias-check ul a {
+  padding: .24rem .3rem;
+  color: var(--tinta-2);
+  font-size: .78rem;
+}
+.filtros-bloque .categorias-check ul a .icono-categoria,
+.filtros-bloque .categorias-check ul a .icono-categoria-imagen {
+  width: 14px;
+  height: 14px;
+}

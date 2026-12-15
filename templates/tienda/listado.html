@@ -139,17 +139,15 @@
                    class="{% if categoria.pk == raiz.pk %}activa{% endif %}">
                   {% icono_categoria raiz %}<span>{{ raiz.nombre }}</span>
                 </a>
-                {% if raiz.hijas.all %}
+                {% if raiz.hijas_visibles %}
                   <ul>
-                    {% for hija in raiz.hijas.all %}
-                      {% if hija.activa %}
-                        <li>
-                          <a href="{% url_tienda 'categoria' hija.slug %}"
-                             class="{% if categoria.pk == hija.pk %}activa{% endif %}">
-                            {% icono_categoria hija %}<span>{{ hija.nombre }}</span>
-                          </a>
-                        </li>
-                      {% endif %}
+                    {% for hija in raiz.hijas_visibles %}
+                      <li>
+                        <a href="{% url_tienda 'categoria' hija.slug %}"
+                           class="{% if categoria.pk == hija.pk %}activa{% endif %}">
+                          {% icono_categoria hija %}<span>{{ hija.nombre }}</span>
+                        </a>
+                      </li>
                     {% endfor %}
                   </ul>
                 {% endif %}

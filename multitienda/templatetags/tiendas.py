@@ -33,15 +33,16 @@ def url_tienda(context: Any, nombre: str, *args: Any, **kwargs: Any) -> str:
     return reverse(f"tienda:{nombre}", args=args, kwargs=kwargs)
 
 
-@register.simple_tag
-def categorias_en_menu() -> Any:
-    """Las categorías activas del primer nivel, con sus hijas, para el menú."""
-    from tienda.models import Categoria
+@register.simple_tag(takes_context=True)
+def categorias_en_menu(context: Any) -> Any:
+    """Las categorías con productos en la tienda (o en el mercado) para el menú."""
+    from tienda.views import _categorias_con_productos
 
-    return (
-        Categoria.objects.filter(activa=True, padre__isnull=True)
-        .prefetch_related("hijas")
-    )
+    request = context.get("request")
+    tienda = context.get("tienda_actual") or getattr(request, "tienda_actual", None)
+    if context.get("mercado"):
+        return _categorias_con_productos(None, mercado=True)
+    return _categorias_con_productos(tienda)
 
 
 def _svg_icono(clave: str) -> Any:

@@ -141,6 +141,52 @@ def _en_tienda(consulta: Any, tienda: Optional[Tienda], campo: str = "tienda") -
     return consulta.filter(**{campo: tienda})
 
 
+def _categorias_con_productos(
+    tienda: Optional[Tienda] = None, *, mercado: bool = False
+) -> List[Categoria]:
+    """Las categorías que de verdad tienen productos en este ámbito.
+
+    En la vitrina de una tienda solo salen las categorías usadas por sus
+    productos publicados (con sus categorías de arriba para conservar el árbol).
+    En el mercado se miran todas las tiendas activas.
+    """
+    if mercado or tienda is None:
+        publicados = _publicados_en_todas_las_tiendas()
+    else:
+        publicados = _en_tienda(ProductoTienda.objects.publicadas(), tienda)
+    ids = set(
+        publicados.exclude(categoria__isnull=True)
+        .values_list("categoria_id", flat=True)
+        .distinct()
+    )
+    if not ids:
+        return []
+    categorias = list(
+        Categoria.objects.filter(activa=True)
+        .select_related("padre")
+        .prefetch_related("hijas")
+        .order_by("orden", "nombre")
+    )
+    por_id = {categoria.pk: categoria for categoria in categorias}
+    visibles = set()
+    for cid in ids:
+        actual = por_id.get(cid)
+        while actual is not None and actual.pk not in visibles:
+            visibles.add(actual.pk)
+            actual = por_id.get(actual.padre_id) if actual.padre_id else None
+    raices: List[Categoria] = []
+    for categoria in categorias:
+        if categoria.pk not in visibles:
+            continue
+        if categoria.padre_id is None or categoria.padre_id not in visibles:
+            categoria.hijas_visibles = [
+                hija for hija in categoria.hijas.all()
+                if hija.activa and hija.pk in visibles
+            ]
+            raices.append(categoria)
+    return raices
+
+
 def _url(request: HttpRequest, nombre: str, **kwargs: Any) -> str:
     """La dirección de una pantalla pública, conservando el prefijo de la tienda."""
     if getattr(request, "prefijo_tienda", False):
@@ -764,8 +810,14 @@ def _listado(
     parametros = request.GET.copy()
     parametros.pop("page", None)
 
+    categorias_del_menu = (
+        _categorias_con_productos(None, mercado=True)
+        if (mercado or tienda is None)
+        else _categorias_con_productos(tienda)
+    )
     contexto = {
         **_publico_de(request, tienda, mercado=mercado),
+        "categorias_del_menu": categorias_del_menu,
         "tienda_pagina": tienda,
         "nombre_tienda_pagina": tienda.nombre if tienda is not None else "",
         "titulo": titulo,
@@ -1504,9 +1556,7 @@ def _publico(tienda: Optional[Tienda] = None, *, mercado: bool = False) -> Dict[
         "tienda_actual": tienda,
         "nombre_tienda": nombre_tienda,
         "reputacion_tienda": reputacion,
-        "categorias_del_menu": Categoria.objects.filter(
-            activa=True, padre__isnull=True
-        ).prefetch_related("hijas"),
+        "categorias_del_menu": _categorias_con_productos(tienda),
         "mercado": False,
     }
 

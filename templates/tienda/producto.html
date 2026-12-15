@@ -503,12 +503,10 @@
               <li class="{% if producto.categoria and producto.categoria.pk == categoria.pk %}activa{% endif %}">
                 <a href="{% url_tienda 'categoria' categoria.slug %}">{% icono_categoria categoria %}<span>{{ categoria.nombre }}</span></a>
               </li>
-              {% for hija in categoria.hijas.all %}
-                {% if hija.activa %}
-                  <li class="categoria-hija{% if producto.categoria and producto.categoria.pk == hija.pk %} activa{% endif %}">
-                    <a href="{% url_tienda 'categoria' hija.slug %}">{% icono_categoria hija %}<span>{{ hija.nombre }}</span></a>
-                  </li>
-                {% endif %}
+              {% for hija in categoria.hijas_visibles %}
+                <li class="categoria-hija{% if producto.categoria and producto.categoria.pk == hija.pk %} activa{% endif %}">
+                  <a href="{% url_tienda 'categoria' hija.slug %}">{% icono_categoria hija %}<span>{{ hija.nombre }}</span></a>
+                </li>
               {% endfor %}
             {% endfor %}
           </ul>
