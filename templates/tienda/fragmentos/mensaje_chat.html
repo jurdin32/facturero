@@ -1,0 +1,12 @@
+<article class="chat-mensaje {% if mensaje.es_vendedor %}chat-vendedor{% else %}chat-cliente{% endif %}"
+         data-mensaje-id="{{ mensaje.pk }}">
+  <span class="chat-autor">
+    {% if vista_vendedor %}
+      {% if mensaje.es_vendedor %}Usted{% else %}{{ mensaje.nombre }}{% endif %}
+    {% else %}
+      {% if mensaje.es_vendedor %}{{ nombre_vendedor }}{% else %}Usted{% endif %}
+    {% endif %}
+    · {{ mensaje.creado|date:"d/m/Y H:i" }}
+  </span>
+  <p>{{ mensaje.texto|urlize|linebreaksbr }}</p>
+</article>

@@ -22,6 +22,7 @@ from django.utils.formats import number_format
 from django.db.models import Count, Q, Sum
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 from factec.django import conf
@@ -91,8 +92,12 @@ __all__ = [
     "salir",
     "preguntas",
     "mensajes",
+    "mensajes_pendientes",
+    "mensajes_nuevos",
+    "mensajes_tienda_pendientes",
     "mensajes_tienda",
     "mensaje_tienda",
+    "mensaje_tienda_nuevos",
     "mensaje_desde_pedido",
     "responder_pregunta",
     "responder_pregunta_vendedor",
@@ -1457,6 +1462,48 @@ def _conversacion_del_usuario(request: HttpRequest, tienda: Tienda) -> Optional[
     )
 
 
+def _datos_de_mensaje(
+    request: HttpRequest,
+    mensaje: Mensaje,
+    *,
+    vista_vendedor: bool,
+    nombre_vendedor: str = "",
+) -> Dict[str, Any]:
+    return {
+        "id": mensaje.pk,
+        "es_vendedor": mensaje.es_vendedor,
+        "html": render_to_string(
+            "tienda/fragmentos/mensaje_chat.html",
+            {
+                "mensaje": mensaje,
+                "vista_vendedor": vista_vendedor,
+                "nombre_vendedor": nombre_vendedor,
+            },
+            request=request,
+        ),
+    }
+
+
+def _hilo_json(
+    request: HttpRequest,
+    conversacion: Conversacion,
+    *,
+    vista_vendedor: bool,
+    nombre_vendedor: str = "",
+    desde: int = 0,
+) -> List[Dict[str, Any]]:
+    mensajes = conversacion.mensajes.filter(pk__gt=desde).select_related("autor")
+    return [
+        _datos_de_mensaje(
+            request,
+            mensaje,
+            vista_vendedor=vista_vendedor,
+            nombre_vendedor=nombre_vendedor,
+        )
+        for mensaje in mensajes
+    ]
+
+
 def mensajes(
     request: HttpRequest,
     tienda_slug: Optional[str] = None,
@@ -1555,6 +1602,30 @@ def mensajes(
             Conversacion.objects.filter(pk=conversacion.pk).update(
                 actualizada=timezone.now()
             )
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                mensaje = conversacion.mensajes.order_by("-pk").first()
+                return JsonResponse(
+                    {
+                        "ok": True,
+                        "mensaje": _datos_de_mensaje(
+                            request,
+                            mensaje,
+                            vista_vendedor=False,
+                            nombre_vendedor=tienda_conversacion.nombre,
+                        ),
+                        "conversacion_id": conversacion.pk,
+                        "url_nuevos": reverse(
+                            "tienda:mensajes_nuevos", kwargs={"pk": conversacion.pk}
+                        ),
+                        "url_conversacion": (
+                            _url(request, "mensajes")
+                            if tienda_slug is not None
+                            else reverse(
+                                "tienda:mensaje", kwargs={"pk": conversacion.pk}
+                            )
+                        ),
+                    }
+                )
             if tienda_slug is not None:
                 destino = _url(request, "mensajes")
             else:
@@ -1586,12 +1657,73 @@ def mensajes(
         "conversaciones": conversaciones,
         "tienda_conversacion": tienda_conversacion,
         "hilo": hilo,
+        "ultimo_mensaje_id": hilo[-1].pk if hilo else 0,
         "puede_iniciar": tienda_conversacion is not None,
         "producto_consulta": producto_consulta,
         "pedido_consulta": pedido_consulta,
         "texto_inicial": texto_inicial,
     }
     return render(request, "tienda/mensajes.html", contexto)
+
+
+@login_required
+def mensajes_nuevos(request: HttpRequest, pk: int) -> JsonResponse:
+    """Los mensajes que llegaron después de los que ya tiene abiertos el comprador."""
+    conversacion = get_object_or_404(
+        Conversacion.objects.select_related("tienda"),
+        pk=pk,
+        usuario=request.user,
+    )
+    try:
+        desde = int(request.GET.get("desde") or 0)
+    except (TypeError, ValueError):
+        desde = 0
+    conversacion.mensajes.filter(es_vendedor=True, leido_por_cliente=False).update(
+        leido_por_cliente=True
+    )
+    return JsonResponse(
+        {
+            "ok": True,
+            "mensajes": _hilo_json(
+                request,
+                conversacion,
+                vista_vendedor=False,
+                nombre_vendedor=conversacion.tienda.nombre,
+                desde=desde,
+            ),
+            "total_sin_leer": Mensaje.objects.filter(
+                conversacion__usuario=request.user,
+                es_vendedor=True,
+                leido_por_cliente=False,
+            ).count(),
+        }
+    )
+
+
+@login_required
+def mensajes_pendientes(request: HttpRequest) -> JsonResponse:
+    """Aviso para la cabecera de la tienda: mensajes nuevos del vendedor."""
+    pendientes = Mensaje.objects.filter(
+        conversacion__usuario=request.user,
+        es_vendedor=True,
+        leido_por_cliente=False,
+    ).select_related("conversacion", "conversacion__tienda")
+    total = pendientes.count()
+    ultimo = pendientes.order_by("-pk").first()
+    datos: Dict[str, Any] = {"ok": True, "total": total}
+    if ultimo is not None:
+        datos.update(
+            {
+                "mensaje_id": ultimo.pk,
+                "conversacion": ultimo.conversacion_id,
+                "titulo": ultimo.conversacion.tienda.nombre,
+                "texto": ultimo.texto[:140],
+                "url": reverse(
+                    "tienda:mensaje", kwargs={"pk": ultimo.conversacion_id}
+                ),
+            }
+        )
+    return JsonResponse(datos)
 
 
 @login_required
@@ -1650,6 +1782,26 @@ def mensaje_tienda(request: HttpRequest, pk: int) -> HttpResponse:
             Conversacion.objects.filter(pk=conversacion.pk).update(
                 actualizada=timezone.now()
             )
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                mensaje = conversacion.mensajes.order_by("-pk").first()
+                return JsonResponse(
+                    {
+                        "ok": True,
+                        "mensaje": _datos_de_mensaje(
+                            request,
+                            mensaje,
+                            vista_vendedor=True,
+                        ),
+                        "url_nuevos": reverse(
+                            "gestion_tienda:mensajes_nuevos",
+                            kwargs={"pk": conversacion.pk},
+                        ),
+                        "url_conversacion": reverse(
+                            "gestion_tienda:mensaje",
+                            kwargs={"pk": conversacion.pk},
+                        ),
+                    }
+                )
             messages.success(request, "El mensaje quedó enviado al cliente.")
         return redirect("gestion_tienda:mensaje", pk=conversacion.pk)
 
@@ -1670,9 +1822,80 @@ def mensaje_tienda(request: HttpRequest, pk: int) -> HttpResponse:
         **marco(request),
         "conversacion": conversacion,
         "hilo": hilo,
+        "ultimo_mensaje_id": hilo[-1].pk if hilo else 0,
         "pedidos_cliente": pedidos_cliente,
     }
     return render(request, "tienda/mensaje_tienda.html", contexto)
+
+
+@login_required
+@requiere_lectura("mensajes_tienda")
+def mensaje_tienda_nuevos(request: HttpRequest, pk: int) -> JsonResponse:
+    """Los mensajes nuevos de una conversación para el vendedor."""
+    tienda, _todas = _espacio_de_trabajo(request)
+    conversacion = get_object_or_404(
+        _en_tienda(
+            Conversacion.objects.select_related("tienda"),
+            tienda,
+            campo="tienda",
+        ),
+        pk=pk,
+    )
+    try:
+        desde = int(request.GET.get("desde") or 0)
+    except (TypeError, ValueError):
+        desde = 0
+    conversacion.mensajes.filter(
+        es_vendedor=False, leido_por_vendedor=False
+    ).update(leido_por_vendedor=True)
+    return JsonResponse(
+        {
+            "ok": True,
+            "mensajes": _hilo_json(
+                request,
+                conversacion,
+                vista_vendedor=True,
+                desde=desde,
+            ),
+            "total_sin_leer": Mensaje.objects.filter(
+                conversacion__tienda=conversacion.tienda,
+                es_vendedor=False,
+                leido_por_vendedor=False,
+            ).count()
+            if conversacion.tienda_id
+            else 0,
+        }
+    )
+
+
+@login_required
+@requiere_lectura("mensajes_tienda")
+def mensajes_tienda_pendientes(request: HttpRequest) -> JsonResponse:
+    """Aviso para la trastienda: mensajes nuevos de los clientes de la tienda."""
+    tienda, _todas = _espacio_de_trabajo(request)
+    pendientes = _en_tienda(
+        Mensaje.objects.filter(es_vendedor=False, leido_por_vendedor=False).select_related(
+            "conversacion"
+        ),
+        tienda,
+        campo="conversacion__tienda",
+    )
+    total = pendientes.count()
+    ultimo = pendientes.order_by("-pk").first()
+    datos: Dict[str, Any] = {"ok": True, "total": total}
+    if ultimo is not None:
+        datos.update(
+            {
+                "mensaje_id": ultimo.pk,
+                "conversacion": ultimo.conversacion_id,
+                "titulo": ultimo.conversacion.nombre,
+                "texto": ultimo.texto[:140],
+                "url": reverse(
+                    "gestion_tienda:mensaje", kwargs={"pk": ultimo.conversacion_id}
+                ),
+            }
+        )
+    return JsonResponse(datos)
 
 
 @login_required

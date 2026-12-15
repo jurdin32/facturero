@@ -1,4 +1,4 @@
-{% load static marca %}<!DOCTYPE html>
+{% load static marca personalize_options %}<!DOCTYPE html>
 <html lang="es-ec">
 <head>
   <meta charset="utf-8">
@@ -12,7 +12,8 @@
   {% imagen_marca "icono" "logo" as favicon %}
   {% if favicon %}<link rel="icon" href="{{ favicon }}">{% endif %}
 </head>
-<body class="densidad-{{ apariencia.densidad }}">
+{% puede_leer "mensajes_tienda" as puede_leer_mensajes %}
+<body class="densidad-{{ apariencia.densidad }}"{% if request.user.is_authenticated and puede_leer_mensajes and not solo_globales %} data-mensajes-pendientes-url="{% url 'gestion_tienda:mensajes_pendientes' %}" data-mensajes-tienda{% endif %}>
 
 <div class="marco">
 
@@ -218,6 +219,7 @@
 <script src="{% static 'js/facturacion.js' %}?v={{ sello_estatico }}"></script>
 <script src="{% static 'js/consulta_ruc.js' %}?v={{ sello_estatico }}"></script>
 <script src="{% static 'js/caja.js' %}?v={{ sello_estatico }}"></script>
+<script src="{% static 'js/chat.js' %}?v={{ sello_estatico }}"></script>
 {% block scripts %}{% endblock %}
 
 {% if request.user.is_authenticated %}

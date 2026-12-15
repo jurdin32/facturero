@@ -1477,6 +1477,160 @@ class PruebasDelChat(TestCase):
             f"http://testserver/compuventas/p/{self.producto.slug}/",
         )
 
+    def test_los_mensajes_nuevos_llegan_al_comprador_sin_recargar(self):
+        from .models import Conversacion, Mensaje
+
+        conversacion = Conversacion.objects.create(
+            tienda=self.tienda, usuario=self.cliente, nombre="Ana Pérez",
+            email="ana@example.com",
+        )
+        primero = Mensaje.objects.create(
+            conversacion=conversacion, autor=self.cliente, nombre="Ana Pérez",
+            texto="Hola", es_vendedor=False, leido_por_cliente=True,
+        )
+        self.client.force_login(self.cliente)
+        respuesta = self.client.get(
+            f"/mensajes/{conversacion.pk}/nuevos/?desde={primero.pk}",
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.json()["mensajes"], [])
+
+        self.client.force_login(self.vendedor)
+        respuesta = self.client.post(
+            f"/panel_usuario/tienda/mensajes/{conversacion.pk}/",
+            {"texto": "Sí, está disponible."},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        datos = respuesta.json()
+        self.assertTrue(datos["ok"])
+        self.assertGreater(datos["mensaje"]["id"], primero.pk)
+        self.assertIn("Sí, está disponible.", datos["mensaje"]["html"])
+        self.assertTrue(datos["mensaje"]["es_vendedor"])
+
+        self.client.force_login(self.cliente)
+        respuesta = self.client.get(
+            f"/mensajes/{conversacion.pk}/nuevos/?desde={primero.pk}",
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        datos = respuesta.json()
+        self.assertEqual(len(datos["mensajes"]), 1)
+        self.assertIn("Sí, está disponible.", datos["mensajes"][0]["html"])
+        self.assertEqual(datos["total_sin_leer"], 0)
+        self.assertTrue(
+            Mensaje.objects.get(es_vendedor=True).leido_por_cliente
+        )
+
+    def test_el_comprador_envia_por_ajax_y_el_vendedor_recibe_el_aviso(self):
+        from .models import Conversacion, Mensaje
+
+        self.client.force_login(self.cliente)
+        respuesta = self.client.post(
+            "/compuventas/mensajes/",
+            {"texto": "¿Tienen factura?"},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        datos = respuesta.json()
+        self.assertTrue(datos["ok"])
+        self.assertIn("¿Tienen factura?", datos["mensaje"]["html"])
+        self.assertTrue(datos["url_nuevos"].endswith("/nuevos/"))
+        conversacion = Conversacion.objects.get(tienda=self.tienda, usuario=self.cliente)
+        self.assertEqual(conversacion.mensajes.count(), 1)
+        mensaje = conversacion.mensajes.get()
+        self.assertEqual(mensaje.texto, "¿Tienen factura?")
+
+        self.client.force_login(self.vendedor)
+        aviso = self.client.get(
+            "/panel_usuario/tienda/mensajes/pendientes/",
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(aviso.status_code, 200)
+        datos = aviso.json()
+        self.assertEqual(datos["total"], 1)
+        self.assertEqual(datos["conversacion"], conversacion.pk)
+        self.assertIn("¿Tienen factura?", datos["texto"])
+        self.assertIn(f"/mensajes/{conversacion.pk}/", datos["url"])
+
+        nuevos = self.client.get(
+            f"/panel_usuario/tienda/mensajes/{conversacion.pk}/nuevos/?desde=0",
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(nuevos.status_code, 200)
+        self.assertEqual(len(nuevos.json()["mensajes"]), 1)
+        self.assertTrue(Mensaje.objects.get(pk=mensaje.pk).leido_por_vendedor)
+
+        panel = self.client.get("/panel_usuario/tienda/mensajes/")
+        self.assertContains(panel, "data-mensajes-pendientes-url")
+        self.assertContains(panel, "data-mensajes-tienda-sin-leer")
+        self.assertContains(panel, "/static/js/chat.js")
+
+    def test_el_comprador_ve_el_aviso_en_la_cabecera(self):
+        from .models import Conversacion, Mensaje
+
+        conversacion = Conversacion.objects.create(
+            tienda=self.tienda, usuario=self.cliente, nombre="Ana Pérez",
+            email="ana@example.com",
+        )
+        Mensaje.objects.create(
+            conversacion=conversacion, autor=self.vendedor, nombre="Luis Vendedor",
+            texto="Le respondo", es_vendedor=True, leido_por_cliente=False,
+        )
+        self.client.force_login(self.cliente)
+        aviso = self.client.get("/mensajes/pendientes/")
+        self.assertEqual(aviso.status_code, 200)
+        datos = aviso.json()
+        self.assertEqual(datos["total"], 1)
+        self.assertEqual(datos["titulo"], "Compuventas")
+        self.assertIn("Le respondo", datos["texto"])
+        pagina = self.client.get("/mensajes/")
+        self.assertContains(pagina, "data-mensajes-sin-leer")
+        self.assertContains(pagina, "data-mensajes-pendientes-url")
+
+    def test_los_avisos_del_chat_son_solo_del_dueno(self):
+        from .models import Conversacion
+
+        conversacion = Conversacion.objects.create(
+            tienda=self.tienda, usuario=self.cliente, nombre="Ana Pérez",
+            email="ana@example.com",
+        )
+        otro = User.objects.create_user(
+            "beto", email="beto@example.com", password="Clave-Segura-2026!"
+        )
+        self.client.force_login(otro)
+        self.assertEqual(
+            self.client.get(f"/mensajes/{conversacion.pk}/nuevos/").status_code, 404
+        )
+        self.assertEqual(
+            self.client.get("/mensajes/pendientes/").json()["total"], 0
+        )
+
+    def test_el_vendedor_solo_recibe_avisos_de_su_tienda(self):
+        from .models import Conversacion, Mensaje
+
+        conversacion = Conversacion.objects.create(
+            tienda=self.otra, usuario=self.cliente, nombre="Ana Pérez",
+            email="ana@example.com",
+        )
+        Mensaje.objects.create(
+            conversacion=conversacion, autor=self.cliente, nombre="Ana Pérez",
+            texto="Mensaje para otra tienda", es_vendedor=False,
+        )
+        self.client.force_login(self.vendedor)
+        self.assertEqual(
+            self.client.get(
+                "/panel_usuario/tienda/mensajes/pendientes/"
+            ).json()["total"],
+            0,
+        )
+        self.assertEqual(
+            self.client.get(
+                f"/panel_usuario/tienda/mensajes/{conversacion.pk}/nuevos/"
+            ).status_code,
+            404,
+        )
+
     def test_el_chat_desde_el_pedido_abre_la_conversacion(self):
         from .models import Conversacion
         from tienda.models import Pedido

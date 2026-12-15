@@ -286,6 +286,7 @@ se creen desde la aplicación, con dirección, salen solos.{% endcomment %}
               <a href="{{ los_mensajes_tienda }}">
                 <span class="mif-chat-bubble-outline icon"></span>
                 <span class="caption">Mensajes</span>
+                <span class="contador menu-contador" data-mensajes-tienda-sin-leer{% if not mensajes_tienda_sin_leer %} hidden{% endif %}>{{ mensajes_tienda_sin_leer }}</span>
               </a>
             </li>
           {% endif %}

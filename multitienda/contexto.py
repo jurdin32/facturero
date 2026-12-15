@@ -16,6 +16,23 @@ from .servicios import (
 __all__ = ["contexto_de_tiendas"]
 
 
+def _mensajes_sin_leer_de_tienda(request: Any, usuario: Any, tienda: Any) -> int:
+    if not getattr(usuario, "is_authenticated", False):
+        return 0
+    if not de_la_peticion(request).puede_leer("mensajes_tienda"):
+        return 0
+    from tienda.models import Mensaje
+
+    pendientes = Mensaje.objects.filter(
+        es_vendedor=False, leido_por_vendedor=False
+    )
+    if puede_controlar(usuario) and tienda is None:
+        return pendientes.count()
+    if tienda is None:
+        return 0
+    return pendientes.filter(conversacion__tienda=tienda).count()
+
+
 def contexto_de_tiendas(request: Any) -> Dict[str, Any]:
     usuario = getattr(request, "user", None)
     tienda = tienda_de_usuario(usuario)
@@ -29,5 +46,8 @@ def contexto_de_tiendas(request: Any) -> Dict[str, Any]:
         "solo_globales": es_superadmin_global(usuario),
         "puede_ver_mi_tienda": bool(
             tienda is not None and de_la_peticion(request).puede_leer("mi_tienda")
+        ),
+        "mensajes_tienda_sin_leer": _mensajes_sin_leer_de_tienda(
+            request, usuario, tienda
         ),
     }

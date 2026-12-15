@@ -41,21 +41,20 @@
         </div>
       {% endif %}
 
-      <div class="chat-hilo" data-chat-hilo>
+      <div class="chat-hilo" data-chat-hilo
+           data-chat-vista="cliente"
+           data-chat-conversacion="{% if conversacion %}{{ conversacion.pk }}{% endif %}"
+           data-chat-ultimo="{{ ultimo_mensaje_id }}"
+           {% if conversacion %}data-chat-url="{% url 'tienda:mensajes_nuevos' conversacion.pk %}"{% endif %}
+           {% if tienda_conversacion %}data-chat-nombre-vendedor="{{ tienda_conversacion.nombre }}"{% endif %}>
         {% for mensaje in hilo %}
-          <article class="chat-mensaje {% if mensaje.es_vendedor %}chat-vendedor{% else %}chat-cliente{% endif %}">
-            <span class="chat-autor">
-              {% if mensaje.es_vendedor %}{{ tienda_conversacion.nombre }}{% else %}Usted{% endif %}
-              · {{ mensaje.creado|date:"d/m/Y H:i" }}
-            </span>
-            <p>{{ mensaje.texto|urlize|linebreaksbr }}</p>
-          </article>
+          {% include "tienda/fragmentos/mensaje_chat.html" with mensaje=mensaje vista_vendedor=False nombre_vendedor=tienda_conversacion.nombre %}
         {% empty %}
           <p class="chat-vacio">Todavía no hay mensajes. Escriba el primero para ponerse en contacto con la tienda.</p>
         {% endfor %}
       </div>
 
-      <form class="chat-form" method="post" action="">
+      <form class="chat-form" method="post" action="" data-chat-form>
         {% csrf_token %}
         <div class="campo">
           <label for="chat-texto">Su mensaje</label>

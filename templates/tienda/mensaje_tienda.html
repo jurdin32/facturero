@@ -18,22 +18,20 @@
 <div class="columnas">
   <div class="columna-principal">
     <section class="bloque chat-bloque">
-      <div class="chat-hilo" data-chat-hilo>
+      <div class="chat-hilo" data-chat-hilo
+           data-chat-vista="vendedor"
+           data-chat-conversacion="{{ conversacion.pk }}"
+           data-chat-ultimo="{{ ultimo_mensaje_id }}"
+           data-chat-url="{% url 'gestion_tienda:mensajes_nuevos' conversacion.pk %}">
         {% for mensaje in hilo %}
-          <article class="chat-mensaje {% if mensaje.es_vendedor %}chat-vendedor{% else %}chat-cliente{% endif %}">
-            <span class="chat-autor">
-              {% if mensaje.es_vendedor %}Usted{% else %}{{ conversacion.nombre }}{% endif %}
-              · {{ mensaje.creado|date:"d/m/Y H:i" }}
-            </span>
-            <p>{{ mensaje.texto|urlize|linebreaksbr }}</p>
-          </article>
+          {% include "tienda/fragmentos/mensaje_chat.html" with mensaje=mensaje vista_vendedor=True %}
         {% empty %}
           <p class="chat-vacio">Todavía no hay mensajes en esta conversación.</p>
         {% endfor %}
       </div>
 
       {% if puede_escribir_chat %}
-        <form class="chat-form" method="post" action="">
+        <form class="chat-form" method="post" action="" data-chat-form>
           {% csrf_token %}
           <div class="campo">
             <label for="chat-texto">Responder al cliente</label>

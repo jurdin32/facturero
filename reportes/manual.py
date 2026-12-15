@@ -226,7 +226,10 @@ SECCIONES: tuple[dict[str, Any], ...] = (
             "En «Tienda → Mensajes» salen todas las conversaciones; las que tienen mensajes "
             "sin leer se marcan con un contador.",
             "Abra una conversación para responder al cliente; a la derecha se ven sus datos "
-            "y sus últimos pedidos.",
+            "y sus últimos pedidos. Los mensajes aparecen sin recargar la página y, cuando "
+            "llega uno nuevo, suena un aviso y se muestra una notificación con el enlace al chat.",
+            "El contador de la opción «Mensajes» del menú y el de la cabecera del comprador "
+            "se actualizan solos con los mensajes sin leer.",
             "Desde el detalle de un pedido, «Chatear con el cliente» abre el mismo hilo si "
             "el pedido tiene cuenta de comprador.",
         ),

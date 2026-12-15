@@ -30,7 +30,7 @@
     {% if favicon %}<link rel="icon" href="{{ favicon }}">{% endif %}
   {% endif %}
 </head>
-<body>
+<body{% if request.user.is_authenticated %} data-mensajes-pendientes-url="{% url 'tienda:mensajes_pendientes' %}"{% endif %}>
 
 <header class="cabecera">
   <div class="lienzo cabecera-fila">
@@ -66,7 +66,7 @@
             <path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-5a8 8 0 0 1 8-8h2a8 8 0 0 1 8 2z"></path>
           </svg>
           <span class="cuenta-texto">Mensajes</span>
-          {% if mensajes_sin_leer %}<span class="contador">{{ mensajes_sin_leer }}</span>{% endif %}
+          <span class="contador" data-mensajes-sin-leer{% if not mensajes_sin_leer %} hidden{% endif %}>{{ mensajes_sin_leer }}</span>
         </a>
         <a class="cuenta-enlace" href="{% url_tienda 'cuenta' %}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -143,5 +143,6 @@
 </footer>
 
 <script src="{% static 'js/tienda.js' %}?v={{ sello_estatico }}"></script>
+<script src="{% static 'js/chat.js' %}?v={{ sello_estatico }}"></script>
 </body>
 </html>
