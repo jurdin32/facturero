@@ -193,17 +193,39 @@ SECCIONES: tuple[dict[str, Any], ...] = (
     },
     {
         "clave": "categorias_tienda",
-        "titulo": "Categorías de la tienda",
+        "titulo": "Categorías del mercado",
         "capturas": (),
         "resumen": (
-            "El árbol con el que se navega la tienda: una categoría puede colgar de otra "
-            "—«Ropa › Camisetas»— y cada una lleva su orden y su estado."
+            "El árbol global con el que se navegan todas las tiendas: una categoría puede "
+            "colgar de otra —«Ropa › Camisetas»— y cada una lleva su orden y su estado. "
+            "Las tiendas eligen entre estas categorías, pero no crean las suyas."
         ),
         "pasos": (
-            "Se crean desde aquí, sin pasar por el admin, y se eligen al publicar cada "
-            "producto.",
-            "El orden decide cómo salen en el menú de la tienda; la categoría apagada no "
+            "Se administra desde «Sistema → Categorías del mercado», solo con la cuenta de "
+            "la plataforma; los vendedores no pueden crear categorías por su cuenta.",
+            "El orden decide cómo salen en el menú de cada tienda; la categoría apagada no "
             "se ofrece, pero sus productos siguen publicados.",
+            "En la ficha de un producto se elige una de estas categorías; el enlace a la "
+            "tienda conserva su dirección y su filtro.",
+        ),
+    },
+    {
+        "clave": "mensajes_tienda",
+        "titulo": "Chat con los clientes",
+        "capturas": (),
+        "resumen": (
+            "La conversación directa entre el comprador y la tienda para aclarar dudas, "
+            "confirmar entregas y ultimar los detalles de un pedido."
+        ),
+        "pasos": (
+            "El comprador escribe desde la ficha del producto («Chatear con la tienda»), "
+            "desde el acuse del pedido o desde el botón «Mensajes» de la cabecera.",
+            "En «Tienda → Mensajes» salen todas las conversaciones; las que tienen mensajes "
+            "sin leer se marcan con un contador.",
+            "Abra una conversación para responder al cliente; a la derecha se ven sus datos "
+            "y sus últimos pedidos.",
+            "Desde el detalle de un pedido, «Chatear con el cliente» abre el mismo hilo si "
+            "el pedido tiene cuenta de comprador.",
         ),
     },
     {
@@ -470,10 +492,10 @@ CATEGORIAS: tuple[dict[str, Any], ...] = (
         "resumen": "La vitrina pública y el mercado: explorar tiendas, categorías, pedidos y reseñas.",
         "claves": (
             "explorar_tiendas",
-            "categorias_tienda",
             "pedidos",
             "preguntas_tienda",
             "resenas_tienda",
+            "mensajes_tienda",
         ),
     },
     {
@@ -486,7 +508,13 @@ CATEGORIAS: tuple[dict[str, Any], ...] = (
         "clave": "administracion",
         "titulo": "Administración y plataforma",
         "resumen": "Seguridad, ajustes, configuración del SRI y control de las tiendas.",
-        "claves": ("seguridad", "multitienda", "ajustes", "configuracion"),
+        "claves": (
+            "seguridad",
+            "multitienda",
+            "categorias_tienda",
+            "ajustes",
+            "configuracion",
+        ),
     },
 )
 
@@ -584,7 +612,12 @@ QUE_HACE: dict[str, str] = {
         "Bienes y servicios con su precio, su tarifa de IVA, su mínimo y su ficha de tienda."
     ),
     "categorias_tienda": (
-        "El árbol de la tienda: nombre, categoría de arriba, orden y estado."
+        "El árbol global de categorías: nombre, categoría de arriba, orden y estado. "
+        "Las tiendas las usan al publicar, pero no las crean."
+    ),
+    "mensajes_tienda": (
+        "El chat con los clientes: conversaciones por tienda, mensajes sin leer y "
+        "los pedidos de quien escribe."
     ),
     "pedidos": (
         "Los pedidos que dejan en la tienda, para revisarlos y pasarlos a factura."

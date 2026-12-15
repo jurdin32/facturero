@@ -237,8 +237,8 @@ class PruebasDeLosControlesEnLasPantallas(TestCase):
             "/panel_usuario/comprobantes/retenciones/", "/panel_usuario/comprobantes/retenciones/nuevo/",
             "/panel_usuario/comprobantes/guias-remision/nuevo/", "/panel_usuario/seguridad/", "/panel_usuario/seguridad/roles/nuevo/",
             "/panel_usuario/seguridad/usuarios/", "/panel_usuario/seguridad/opciones/", "/panel_usuario/seguridad/opciones/nueva/",
-            "/panel_usuario/tienda/categorias/", "/panel_usuario/tienda/pedidos/", "/panel_usuario/tienda/preguntas/",
-            "/panel_usuario/tienda/resenas/",
+            "/panel_usuario/tienda/pedidos/", "/panel_usuario/tienda/preguntas/",
+            "/panel_usuario/tienda/resenas/", "/panel_usuario/tienda/mensajes/",
         ]
         pedidos: set[str] = set()
 
@@ -252,6 +252,19 @@ class PruebasDeLosControlesEnLasPantallas(TestCase):
 
         for ruta in rutas:
             pedidos.update(re.findall(r"mif-([a-z0-9-]+)", self._pagina(ruta)))
+        # Las categorías del mercado solo las abre la cuenta de la plataforma.
+        dueno = User.objects.create_superuser(
+            "revisor-categorias", "revisor@example.com", "clave-de-prueba"
+        )
+        cliente_dueno = Client()
+        cliente_dueno.force_login(dueno)
+        for ruta in (
+            "/panel_usuario/tienda/categorias/",
+            "/panel_usuario/tienda/categorias/nueva/",
+        ):
+            respuesta = cliente_dueno.get(ruta)
+            self.assertEqual(respuesta.status_code, 200, ruta)
+            pedidos.update(re.findall(r"mif-([a-z0-9-]+)", respuesta.content.decode()))
         # La entrada se mira sin sesión, que con sesión manda al tablero.
         entrada = Client().get("/panel_usuario/entrar/")
         pedidos.update(re.findall(r"mif-([a-z0-9-]+)", entrada.content.decode()))

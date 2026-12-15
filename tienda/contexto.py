@@ -12,8 +12,25 @@ __all__ = ["carrito_en_la_cabecera"]
 
 
 def carrito_en_la_cabecera(request: HttpRequest) -> Dict[str, Any]:
-    """Deja el carrito en la plantilla, para el contador de la cabecera."""
+    """Deja el carrito y los mensajes sin leer para la cabecera de la tienda."""
     if not hasattr(request, "session"):
-        return {"carrito": None, "carrito_unidades": 0}
+        return {"carrito": None, "carrito_unidades": 0, "mensajes_sin_leer": 0}
     carrito = Carrito(request)
-    return {"carrito": carrito, "carrito_unidades": carrito.unidades}
+    sin_leer = 0
+    usuario = getattr(request, "user", None)
+    if (
+        getattr(usuario, "is_authenticated", False)
+        and not (request.path or "").startswith("/panel_usuario/")
+    ):
+        from .models import Mensaje
+
+        sin_leer = Mensaje.objects.filter(
+            conversacion__usuario_id=usuario.pk,
+            es_vendedor=True,
+            leido_por_cliente=False,
+        ).count()
+    return {
+        "carrito": carrito,
+        "carrito_unidades": carrito.unidades,
+        "mensajes_sin_leer": sin_leer,
+    }

@@ -1,0 +1,101 @@
+{% extends "tienda/base.html" %}
+{% load tiendas %}
+
+{% block titulo %}{% if puede_iniciar %}Mensajes con {% if tienda_conversacion %}{{ tienda_conversacion.nombre }}{% else %}la tienda{% endif %}{% else %}Mis mensajes{% endif %}{% endblock %}
+
+{% block contenido %}
+<div class="lienzo">
+  <p class="migas">
+    {% if puede_iniciar %}
+      <a href="{% if tienda_conversacion %}{{ tienda_conversacion.url_publica }}{% else %}{% url 'tienda:portada' %}{% endif %}">
+        {% if tienda_conversacion %}{{ tienda_conversacion.nombre }}{% else %}Tienda{% endif %}
+      </a>
+      {% if request.prefijo_tienda %}
+        › <a href="{% url 'tienda:mensajes' %}">Mis mensajes</a>
+      {% endif %}
+      › Chat
+    {% else %}
+      <a href="{% url 'tienda:portada' %}">Tienda</a> › Mis mensajes
+    {% endif %}
+  </p>
+
+  {% if puede_iniciar %}
+    <div class="chat-caja">
+      <div class="chat-cabecera">
+        <div>
+          <p class="chat-eyebrow">Chat con la tienda</p>
+          <h1>{{ tienda_conversacion.nombre }}</h1>
+          <p class="tarjeta-meta">Escriba aquí y la tienda le responderá en este mismo hilo.</p>
+        </div>
+        <a class="boton claro pequeno" href="{{ tienda_conversacion.url_publica }}">Ir a la tienda</a>
+      </div>
+
+      {% if producto_consulta or pedido_consulta %}
+        <div class="chat-contexto">
+          {% if producto_consulta %}
+            Consulta sobre
+            <a href="{{ producto_consulta.url_publica }}">{{ producto_consulta.nombre }}</a>
+          {% elif pedido_consulta %}
+            Consulta sobre el pedido <strong>{{ pedido_consulta.numero }}</strong>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      <div class="chat-hilo" data-chat-hilo>
+        {% for mensaje in hilo %}
+          <article class="chat-mensaje {% if mensaje.es_vendedor %}chat-vendedor{% else %}chat-cliente{% endif %}">
+            <span class="chat-autor">
+              {% if mensaje.es_vendedor %}{{ tienda_conversacion.nombre }}{% else %}Usted{% endif %}
+              · {{ mensaje.creado|date:"d/m/Y H:i" }}
+            </span>
+            <p>{{ mensaje.texto|linebreaksbr }}</p>
+          </article>
+        {% empty %}
+          <p class="chat-vacio">Todavía no hay mensajes. Escriba el primero para ponerse en contacto con la tienda.</p>
+        {% endfor %}
+      </div>
+
+      <form class="chat-form" method="post" action="">
+        {% csrf_token %}
+        <div class="campo">
+          <label for="chat-texto">Su mensaje</label>
+          <textarea id="chat-texto" name="texto" rows="3" maxlength="2000" required
+                    placeholder="Escriba lo que necesita saber o los detalles de su pedido">{{ texto_inicial }}</textarea>
+        </div>
+        <button class="boton" type="submit">Enviar mensaje</button>
+      </form>
+    </div>
+  {% else %}
+    <h1 class="chat-titulo">Mis mensajes</h1>
+    <p class="chat-subtitulo">Sus conversaciones con las tiendas del mercado.</p>
+
+    {% if conversaciones %}
+      <div class="chat-lista">
+        {% for c in conversaciones %}
+          <a class="chat-tarjeta{% if c.no_leidos_para_cliente %} chat-tarjeta-nueva{% endif %}"
+             href="{% url 'tienda:mensaje' c.pk %}">
+            <div class="chat-tarjeta-cabecera">
+              <strong>{{ c.tienda.nombre }}</strong>
+              {% if c.no_leidos_para_cliente %}
+                <span class="chat-contador">{{ c.no_leidos_para_cliente }} nuevo{{ c.no_leidos_para_cliente|pluralize }}</span>
+              {% endif %}
+              <span class="listado-meta">{{ c.actualizada|date:"d/m/Y H:i" }}</span>
+            </div>
+            {% if c.ultimo_mensaje %}
+              <p class="chat-tarjeta-ultimo">
+                <span class="tarjeta-meta">{% if c.ultimo_mensaje.es_vendedor %}Tienda{% else %}Usted{% endif %}:</span>
+                {{ c.ultimo_mensaje.texto|truncatechars:140 }}
+              </p>
+            {% endif %}
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="vacio">
+        <p>Todavía no tiene conversaciones.</p>
+        <p><a class="boton" href="{% url 'tienda:explorar' %}">Explorar tiendas</a></p>
+      </div>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

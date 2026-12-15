@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% load tiendas %}
 {% load personalize_options %}
-{% block titulo %}Categorías de la tienda{% endblock %}
+{% block titulo %}Categorías del mercado{% endblock %}
 
 {% block contenido %}
 {% puede_escribir "categorias_tienda" as puede_gestionar %}
 
 <div class="titulo-fila">
   <div>
-    <h1 class="titulo">Categorías de la tienda</h1>
+    <h1 class="titulo">Categorías del mercado</h1>
     <p class="subtitulo">
       {{ cuantas }} categoría{{ cuantas|pluralize }} · {{ activas }} activa{{ activas|pluralize }}
     </p>
@@ -73,8 +73,10 @@
     </tbody>
   </table></div>
   <p class="ayuda">
-    El orden decide cómo salen en el menú de la tienda: las de número menor, primero.
-    Una categoría apagada no se ofrece, pero sus productos siguen publicados.
+    Las categorías son globales para todas las tiendas: cada tienda elige entre estas
+    al publicar sus productos. El orden decide cómo salen en el menú: las de número
+    menor, primero. Una categoría apagada no se ofrece, pero sus productos siguen
+    publicados.
   </p>
 {% else %}
   <div class="vacio">

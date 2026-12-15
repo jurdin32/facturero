@@ -1127,19 +1127,21 @@ class PruebasDeLaCargaMasiva(TestCase):
             any("URL" in error and "ruta local" in error for error in datos["filas"][0]["errores"])
         )
 
-    def test_la_categoria_nueva_se_crea_en_mayusculas_al_importar(self):
-        with tempfile.TemporaryDirectory() as carpeta, override_settings(MEDIA_ROOT=carpeta):
-            archivo = self._archivo(
-                [self._fila_valida(categoria="Ropa › Camisetas")]
-            )
-            revisar = self.client.post(
-                "/panel_usuario/catalogos/productos/carga-masiva/revisar/",
-                {"archivo": archivo},
-                HTTP_X_REQUESTED_WITH="fetch",
-            )
-            self.assertEqual(revisar.json()["resumen"]["validos"], 1)
-            self.assertFalse(Categoria.objects.filter(nombre="ROPA").exists())
+    def test_la_carga_masiva_no_crea_categorias_globales(self):
+        archivo = self._archivo([self._fila_valida(categoria="Ropa › Camisetas")])
+        revisar = self.client.post(
+            "/panel_usuario/catalogos/productos/carga-masiva/revisar/",
+            {"archivo": archivo},
+            HTTP_X_REQUESTED_WITH="fetch",
+        )
+        datos = revisar.json()
+        self.assertEqual(datos["resumen"]["validos"], 0)
+        self.assertFalse(Categoria.objects.filter(nombre__in=["ROPA", "CAMISETAS"]).exists())
 
+    def test_la_carga_masiva_usa_una_categoria_global_existente(self):
+        with tempfile.TemporaryDirectory() as carpeta, override_settings(MEDIA_ROOT=carpeta):
+            ropa = Categoria.objects.create(nombre="ROPA")
+            camisetas = Categoria.objects.create(nombre="CAMISETAS", padre=ropa)
             archivo = self._archivo(
                 [self._fila_valida(categoria="Ropa › Camisetas")]
             )
@@ -1151,10 +1153,8 @@ class PruebasDeLaCargaMasiva(TestCase):
 
         self.assertEqual(respuesta.status_code, 200)
         self.assertEqual(respuesta.json()["importados"], 1)
-        categoria = Categoria.objects.get(nombre="CAMISETAS")
-        self.assertEqual(categoria.padre.nombre, "ROPA")
         producto = Producto.objects.get(codigo_principal="P-001")
-        self.assertEqual(ProductoTienda.de(producto).categoria, categoria)
+        self.assertEqual(ProductoTienda.de(producto).categoria, camisetas)
 
     def test_avisa_de_las_columnas_obligatorias_que_faltan(self):
         archivo = SimpleUploadedFile("productos.csv", b"Tipo;Descripcion\nServicio;Prueba\n")

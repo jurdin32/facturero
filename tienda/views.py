@@ -14,7 +14,7 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError
 from django.core.paginator import Paginator
 from django.utils import timezone
@@ -47,6 +47,8 @@ from .forms import (
 )
 from .models import (
     Categoria,
+    Conversacion,
+    Mensaje,
     Pedido,
     Pregunta,
     ProductoTienda,
@@ -88,6 +90,10 @@ __all__ = [
     "registrar",
     "salir",
     "preguntas",
+    "mensajes",
+    "mensajes_tienda",
+    "mensaje_tienda",
+    "mensaje_desde_pedido",
     "responder_pregunta",
     "responder_pregunta_vendedor",
     "publicar_pregunta",
@@ -209,9 +215,9 @@ def portada(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResp
 
     contexto = {
         **_publico(tienda),
-        "categorias": _en_tienda(
-            Categoria.objects.filter(activa=True, padre__isnull=True), tienda
-        ),
+        "categorias": Categoria.objects.filter(
+            activa=True, padre__isnull=True
+        ).prefetch_related("hijas"),
         "ofertas": ofertas,
         "destacados": destacados,
         "vendidos": list(vendidos),
@@ -275,9 +281,7 @@ def _portada_del_mercado(request: HttpRequest) -> HttpResponse:
 def categoria(request: HttpRequest, slug: str, tienda_slug: Optional[str] = None) -> HttpResponse:
     """Lo publicado en una categoría o en cualquiera de sus subcategorías."""
     tienda = _tienda(request, tienda_slug)
-    la_categoria = get_object_or_404(
-        _en_tienda(Categoria.objects.all(), tienda), slug=slug, activa=True
-    )
+    la_categoria = get_object_or_404(Categoria, slug=slug, activa=True)
     productos = (
         _en_tienda(ProductoTienda.objects.en_categoria(la_categoria), tienda)
         .select_related("categoria")
@@ -883,10 +887,21 @@ def cuenta(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpRespo
         .prefetch_related("respuestas")
         .order_by("-creada", "-pk")
     )
+    conversaciones = (
+        Conversacion.objects.filter(usuario=request.user)
+        .select_related("tienda")
+        .prefetch_related("mensajes")
+        .order_by("-actualizada", "-pk")
+    )
     return render(
         request,
         "tienda/cuenta.html",
-        _contexto_de_la_cuenta(tienda, pedidos=pedidos, preguntas=preguntas),
+        _contexto_de_la_cuenta(
+            tienda,
+            pedidos=pedidos,
+            preguntas=preguntas,
+            conversaciones=conversaciones,
+        ),
     )
 
 
@@ -1133,13 +1148,22 @@ def _pedido_buscado(
 # ----------------------------------------------------------- las categorías
 
 
+def _exigir_categorias_globales(request: HttpRequest) -> None:
+    """Las categorías son de la plataforma; una tienda solo las usa al publicar."""
+    from multitienda.servicios import puede_controlar
+
+    if not puede_controlar(request.user):
+        raise PermissionDenied(
+            "Las categorías del mercado las administra la plataforma."
+        )
+
+
 @login_required
-@requiere_lectura("categorias_tienda")
 def categorias(request: HttpRequest) -> HttpResponse:
-    """El árbol de categorías, con lo que hay publicado en cada una."""
-    tienda, _todas = _espacio_de_trabajo(request)
+    """El árbol global de categorías, compartido por todas las tiendas."""
+    _exigir_categorias_globales(request)
     lista = (
-        _en_tienda(Categoria.objects.select_related("padre"), tienda)
+        Categoria.objects.select_related("padre")
         .annotate(cuantos=Count("productos"))
         .order_by("orden", "nombre")
     )
@@ -1148,38 +1172,30 @@ def categorias(request: HttpRequest) -> HttpResponse:
         "categorias": lista,
         "cuantas": lista.count(),
         "activas": lista.filter(activa=True).count(),
-        "tienda_trabajo": tienda,
     }
     return render(request, "tienda/categorias.html", contexto)
 
 
 @login_required
-@requiere_lectura("categorias_tienda")
 def categoria_form(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
-    """Crear o corregir una categoría."""
-    tienda, _todas = _espacio_de_trabajo(request)
-    objeto = (
-        get_object_or_404(_en_tienda(Categoria.objects.all(), tienda), pk=pk)
-        if pk
-        else Categoria(tienda=tienda)
-    )
+    """Crear o corregir una categoría global del mercado."""
+    _exigir_categorias_globales(request)
+    objeto = get_object_or_404(Categoria, pk=pk) if pk else Categoria()
     if request.method == "POST":
-        exigir_escritura(request, "categorias_tienda")
-        formulario = FormularioCategoria(request.POST, instance=objeto, tienda=tienda)
+        formulario = FormularioCategoria(request.POST, instance=objeto)
         if formulario.is_valid():
             guardada = formulario.save()
             messages.success(request, f"«{guardada.nombre}» quedó guardada.")
             return redirect("gestion_tienda:categorias")
         messages.error(request, "Revise lo que está marcado en rojo.")
     else:
-        formulario = FormularioCategoria(instance=objeto, tienda=tienda)
+        formulario = FormularioCategoria(instance=objeto)
 
     contexto = {
         **marco(request),
         "formulario": formulario,
         "categoria": objeto,
         "es_nueva": pk is None,
-        "tienda_trabajo": tienda,
     }
     return render(request, "tienda/categoria_form.html", contexto)
 
@@ -1335,8 +1351,8 @@ def _publico(tienda: Optional[Tienda] = None, *, mercado: bool = False) -> Dict[
         "tienda_actual": tienda,
         "nombre_tienda": nombre_tienda,
         "reputacion_tienda": reputacion,
-        "categorias_del_menu": _en_tienda(
-            Categoria.objects.filter(activa=True, padre__isnull=True), tienda
+        "categorias_del_menu": Categoria.objects.filter(
+            activa=True, padre__isnull=True
         ).prefetch_related("hijas"),
         "mercado": False,
     }
@@ -1395,6 +1411,265 @@ def _identificadores(datos: Any) -> List[int]:
             except (TypeError, ValueError):
                 continue
     return ids
+
+
+# ------------------------------------------------------------ chat de la tienda
+
+
+def _conversacion_del_usuario(request: HttpRequest, tienda: Tienda) -> Optional[Conversacion]:
+    return (
+        Conversacion.objects.filter(tienda=tienda, usuario=request.user)
+        .select_related("tienda")
+        .first()
+    )
+
+
+def mensajes(
+    request: HttpRequest,
+    tienda_slug: Optional[str] = None,
+    pk: Optional[int] = None,
+) -> HttpResponse:
+    """La bandeja del comprador y el chat con una tienda.
+
+    Dentro de una tienda se abre el hilo con esa tienda; en la raíz se listan
+    todas las conversaciones de la cuenta. El comprador y el vendedor escriben por
+    turnos y cada uno ve cuántos mensajes le quedan sin leer.
+    """
+    tienda_pagina: Optional[Tienda] = None
+    if tienda_slug is not None:
+        tienda_pagina = _tienda(request, tienda_slug)
+    if not request.user.is_authenticated:
+        return redirect(
+            f"{_url(request, 'entrar')}?{urlencode({'next': request.get_full_path()})}"
+        )
+
+    conversacion: Optional[Conversacion] = None
+    tienda_conversacion: Optional[Tienda] = None
+    conversaciones: List[Conversacion] = []
+
+    if tienda_slug is not None:
+        tienda_conversacion = tienda_pagina
+        conversacion = _conversacion_del_usuario(request, tienda_pagina)
+        mercado = False
+    elif pk is not None:
+        conversacion = get_object_or_404(
+            Conversacion.objects.select_related("tienda", "usuario"),
+            pk=pk,
+            usuario=request.user,
+        )
+        tienda_conversacion = conversacion.tienda
+        mercado = True
+    else:
+        mercado = True
+        conversaciones = list(
+            Conversacion.objects.filter(usuario=request.user)
+            .select_related("tienda")
+            .prefetch_related("mensajes")
+            .order_by("-actualizada", "-pk")
+        )
+
+    producto_consulta: Optional[ProductoTienda] = None
+    pedido_consulta: Optional[Pedido] = None
+    if tienda_conversacion is not None:
+        producto_id = request.GET.get("producto")
+        if producto_id:
+            try:
+                producto_consulta = (
+                    _en_tienda(ProductoTienda.objects.publicadas(), tienda_conversacion)
+                    .filter(pk=int(producto_id))
+                    .first()
+                )
+            except (TypeError, ValueError):
+                producto_consulta = None
+        pedido_id = request.GET.get("pedido")
+        if pedido_id:
+            try:
+                pedido_consulta = (
+                    _en_tienda(Pedido.objects.all(), tienda_conversacion)
+                    .filter(pk=int(pedido_id))
+                    .filter(Q(usuario=request.user) | Q(email__iexact=request.user.email or ""))
+                    .select_related("factura")
+                    .first()
+                )
+            except (TypeError, ValueError):
+                pedido_consulta = None
+
+    if request.method == "POST":
+        texto = (request.POST.get("texto") or "").strip()
+        if tienda_conversacion is None:
+            messages.error(request, "Elija una tienda para enviar su mensaje.")
+        elif not texto:
+            messages.error(request, "Escriba su mensaje antes de enviarlo.")
+        else:
+            if conversacion is None:
+                conversacion, _creada = Conversacion.objects.get_or_create(
+                    tienda=tienda_conversacion,
+                    usuario=request.user,
+                    defaults={
+                        "nombre": _nombre_de(request.user)[:160],
+                        "email": request.user.email or "",
+                    },
+                )
+            Mensaje.objects.create(
+                conversacion=conversacion,
+                autor=request.user,
+                nombre=_nombre_de(request.user)[:160],
+                texto=texto[:2000],
+                es_vendedor=False,
+                leido_por_cliente=True,
+                leido_por_vendedor=False,
+            )
+            Conversacion.objects.filter(pk=conversacion.pk).update(
+                actualizada=timezone.now()
+            )
+            if tienda_slug is not None:
+                destino = _url(request, "mensajes")
+            else:
+                destino = reverse("tienda:mensaje", kwargs={"pk": conversacion.pk})
+            return redirect(destino)
+        if conversacion is not None and tienda_slug is None:
+            # Si falló el envío, se queda en el mismo hilo.
+            pass
+
+    if conversacion is not None:
+        conversacion.mensajes.filter(
+            es_vendedor=True, leido_por_cliente=False
+        ).update(leido_por_cliente=True)
+        hilo = list(conversacion.mensajes.select_related("autor"))
+    else:
+        hilo = []
+
+    texto_inicial = ""
+    if not hilo:
+        if pedido_consulta is not None:
+            texto_inicial = (
+                f"Hola, quiero consultar sobre mi pedido {pedido_consulta.numero}."
+            )
+        elif producto_consulta is not None:
+            texto_inicial = (
+                f"Hola, quiero consultar sobre {producto_consulta.nombre}."
+            )
+
+    contexto = {
+        **_publico(tienda_pagina, mercado=mercado),
+        "conversacion": conversacion,
+        "conversaciones": conversaciones,
+        "tienda_conversacion": tienda_conversacion,
+        "hilo": hilo,
+        "puede_iniciar": tienda_conversacion is not None,
+        "producto_consulta": producto_consulta,
+        "pedido_consulta": pedido_consulta,
+        "texto_inicial": texto_inicial,
+    }
+    return render(request, "tienda/mensajes.html", contexto)
+
+
+@login_required
+@requiere_lectura("mensajes_tienda")
+def mensajes_tienda(request: HttpRequest) -> HttpResponse:
+    """La bandeja del vendedor: todas las conversaciones de su tienda."""
+    tienda, _todas = _espacio_de_trabajo(request)
+    conversaciones = list(
+        _en_tienda(
+            Conversacion.objects.select_related("usuario", "tienda").prefetch_related(
+                "mensajes"
+            ),
+            tienda,
+            campo="tienda",
+        ).order_by("-actualizada", "-pk")
+    )
+    contexto = {
+        **marco(request),
+        "conversaciones": conversaciones,
+        "cuantas": len(conversaciones),
+        "sin_leer": sum(
+            conversacion.no_leidos_para_vendedor for conversacion in conversaciones
+        ),
+    }
+    return render(request, "tienda/mensajes_tienda.html", contexto)
+
+
+@login_required
+@requiere_lectura("mensajes_tienda")
+def mensaje_tienda(request: HttpRequest, pk: int) -> HttpResponse:
+    """La conversación con un cliente, con sus pedidos a la vista."""
+    tienda, _todas = _espacio_de_trabajo(request)
+    conversacion = get_object_or_404(
+        _en_tienda(
+            Conversacion.objects.select_related("tienda", "usuario"),
+            tienda,
+            campo="tienda",
+        ),
+        pk=pk,
+    )
+    if request.method == "POST":
+        exigir_escritura(request, "mensajes_tienda")
+        texto = (request.POST.get("texto") or "").strip()
+        if not texto:
+            messages.error(request, "Escriba su respuesta antes de enviarla.")
+        else:
+            Mensaje.objects.create(
+                conversacion=conversacion,
+                autor=request.user,
+                nombre=_nombre_de(request.user)[:160],
+                texto=texto[:2000],
+                es_vendedor=True,
+                leido_por_vendedor=True,
+                leido_por_cliente=False,
+            )
+            Conversacion.objects.filter(pk=conversacion.pk).update(
+                actualizada=timezone.now()
+            )
+            messages.success(request, "El mensaje quedó enviado al cliente.")
+        return redirect("gestion_tienda:mensaje", pk=conversacion.pk)
+
+    conversacion.mensajes.filter(
+        es_vendedor=False, leido_por_vendedor=False
+    ).update(leido_por_vendedor=True)
+    hilo = list(conversacion.mensajes.select_related("autor"))
+    consulta_pedidos = Pedido.objects.filter(
+        Q(usuario=conversacion.usuario)
+        | Q(email__iexact=conversacion.email or "")
+    )
+    pedidos_cliente = list(
+        _en_tienda(consulta_pedidos, tienda, campo="tienda")
+        .select_related("factura")
+        .order_by("-creado", "-pk")[:6]
+    )
+    contexto = {
+        **marco(request),
+        "conversacion": conversacion,
+        "hilo": hilo,
+        "pedidos_cliente": pedidos_cliente,
+    }
+    return render(request, "tienda/mensaje_tienda.html", contexto)
+
+
+@login_required
+@requiere_lectura("mensajes_tienda")
+def mensaje_desde_pedido(request: HttpRequest, pk: int) -> HttpResponse:
+    """Abre el chat con quien hizo un pedido que sí tiene cuenta de comprador."""
+    tienda, _todas = _espacio_de_trabajo(request)
+    pedido = get_object_or_404(
+        _en_tienda(Pedido.objects.all(), tienda, campo="tienda"), pk=pk
+    )
+    if not pedido.usuario_id:
+        messages.error(
+            request,
+            "Ese pedido no tiene una cuenta de comprador con la que chatear.",
+        )
+        return redirect("gestion_tienda:pedido", pk=pedido.pk)
+    exigir_escritura(request, "mensajes_tienda")
+    tienda_conversacion = pedido.tienda or tienda or Tienda.principal()
+    conversacion, _creada = Conversacion.objects.get_or_create(
+        tienda=tienda_conversacion,
+        usuario=pedido.usuario,
+        defaults={
+            "nombre": pedido.nombre or _nombre_de(pedido.usuario)[:160],
+            "email": pedido.email or pedido.usuario.email or "",
+        },
+    )
+    return redirect("gestion_tienda:mensaje", pk=conversacion.pk)
 
 
 # ------------------------------------------------------ preguntas y reseñas

@@ -45,8 +45,10 @@ __all__ = [
     "PruebasDeLaTiendaPublica",
     "PruebasDeLosPedidos",
     "PruebasDeLasCategorias",
+    "PruebasDeCategoriasGlobales",
     "PruebasDelListado",
     "PruebasDeExplorarTodasLasTiendas",
+    "PruebasDelChat",
     "PruebasDelTextoEnriquecido",
     "PruebasDeLasPreguntas",
     "PruebasDeLasResenas",
@@ -947,10 +949,12 @@ class PruebasDeLosPedidos(TestCase):
 
 
 class PruebasDeLasCategorias(TestCase):
-    """Las categorías se crean y se corrigen desde la aplicación."""
+    """Las categorías globales las administra la plataforma."""
 
     def setUp(self):
-        User.objects.create_user("quien-lleva-la-tienda", password="clave")
+        User.objects.create_superuser(
+            "quien-lleva-la-tienda", password="clave"
+        )
         self.client.force_login(User.objects.get(username="quien-lleva-la-tienda"))
 
     def test_sin_sesion_no_se_entra(self):
@@ -992,13 +996,57 @@ class PruebasDeLasCategorias(TestCase):
         ropa.refresh_from_db()
         self.assertIsNone(ropa.padre_id)
 
-    def test_la_opcion_del_menu_existe(self):
+    def test_la_opcion_del_menu_es_de_la_plataforma(self):
         from personalize_options.models import Opcion
 
         opcion = Opcion.objects.get(clave="categorias_tienda")
-        self.assertEqual(opcion.grupo, "Tienda")
+        self.assertEqual(opcion.grupo, "Sistema")
         self.assertEqual(opcion.url, "/panel_usuario/tienda/categorias/")
-        self.assertLess(opcion.orden, Opcion.objects.get(clave="pedidos").orden)
+
+    def test_un_vendedor_no_puede_entrar_a_categorias_globales(self):
+        User.objects.create_user("vendedor", password="clave")
+        self.client.force_login(User.objects.get(username="vendedor"))
+        self.assertEqual(
+            self.client.get("/panel_usuario/tienda/categorias/").status_code, 403
+        )
+        self.assertEqual(
+            self.client.get("/panel_usuario/tienda/categorias/nueva/").status_code, 403
+        )
+
+
+class PruebasDeCategoriasGlobales(TestCase):
+    """Una sola categoría sirve a todas las tiendas, sin perder su enlace."""
+
+    def setUp(self):
+        from multitienda.models import Tienda
+
+        Tienda.objects.all().delete()
+        self.tienda = Tienda.objects.create(nombre="Compuventas", slug="compuventas")
+        self.otra = Tienda.objects.create(nombre="Otra", slug="otra")
+        self.categoria = Categoria.objects.create(nombre="Periféricos", slug="perifericos")
+        self.de_aqui = crear_en_tienda(
+            codigo="P-001", descripcion="Mouse de aquí", tienda=self.tienda,
+            publicado=True, categoria=self.categoria, precio_web=Decimal("10.00"),
+        )
+        self.de_otra = crear_en_tienda(
+            codigo="P-002", descripcion="Mouse de otra", tienda=self.otra,
+            publicado=True, categoria=self.categoria, precio_web=Decimal("20.00"),
+        )
+
+    def test_cada_tienda_filtra_sus_productos_con_la_misma_categoria(self):
+        aqui = self.client.get(f"/{self.tienda.slug}/c/{self.categoria.slug}/")
+        otra = self.client.get(f"/{self.otra.slug}/c/{self.categoria.slug}/")
+
+        self.assertEqual(aqui.status_code, 200)
+        self.assertEqual(otra.status_code, 200)
+        self.assertContains(aqui, "Mouse de aquí")
+        self.assertNotContains(aqui, "Mouse de otra")
+        self.assertContains(otra, "Mouse de otra")
+        self.assertNotContains(otra, "Mouse de aquí")
+
+    def test_el_menu_de_cada_tienda_apunta_a_su_enlace_con_la_categoria_global(self):
+        pagina = self.client.get(f"/{self.tienda.slug}/")
+        self.assertContains(pagina, f"/{self.tienda.slug}/c/{self.categoria.slug}/")
 
 
 class PruebasDelListado(TestCase):
@@ -1113,9 +1161,7 @@ class PruebasDeExplorarTodasLasTiendas(TestCase):
             publicado=True,
             precio_web=Decimal("40.00"),
         )
-        self.categoria = Categoria.objects.create(
-            nombre="Periféricos", tienda=self.otra
-        )
+        self.categoria = Categoria.objects.create(nombre="Periféricos")
 
     def test_desde_una_tienda_se_encuentran_productos_de_todas(self):
         respuesta = self.client.get("/cristhian-jr/buscar/", {"q": "mouse"})
@@ -1221,6 +1267,130 @@ class PruebasDeExplorarTodasLasTiendas(TestCase):
         self.assertContains(respuesta, 'class="marca" href="/"')
         for url in ("/orvique/", "/cristhian-jr/explorar/"):
             self.assertContains(self.client.get(url), 'class="marca" href="/"')
+
+
+class PruebasDelChat(TestCase):
+    """El chat entre el comprador y la tienda."""
+
+    def setUp(self):
+        from multitienda.models import Tienda
+
+        Tienda.objects.all().delete()
+        self.tienda = Tienda.objects.create(nombre="Compuventas", slug="compuventas")
+        self.otra = Tienda.objects.create(nombre="Otra tienda", slug="otra")
+        self.cliente = User.objects.create_user(
+            "ana", email="ana@example.com", password="Clave-Segura-2026!",
+            first_name="Ana Pérez",
+        )
+        self.vendedor = User.objects.create_user(
+            "vendedor", email="vendedor@example.com", password="Clave-Segura-2026!",
+            first_name="Luis Vendedor",
+        )
+        from multitienda.models import MiembroTienda
+
+        MiembroTienda.objects.create(
+            tienda=self.tienda,
+            usuario=self.vendedor,
+            rol=MiembroTienda.Rol.ADMINISTRADOR,
+        )
+        self.producto = crear_en_tienda(
+            codigo="P-100", descripcion="Mouse", tienda=self.tienda,
+            publicado=True, precio_web=Decimal("10.00"),
+        )
+
+    def test_sin_sesion_el_chat_pide_entrar(self):
+        respuesta = self.client.get("/compuventas/mensajes/")
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertIn("/compuventas/cuenta/entrar/", respuesta["Location"])
+
+    def test_el_comprador_escribe_y_el_vendedor_le_responde(self):
+        from .models import Conversacion, Mensaje
+
+        self.client.force_login(self.cliente)
+        respuesta = self.client.post(
+            "/compuventas/mensajes/",
+            {"texto": "Hola, ¿lo tienen en negro?"},
+        )
+        self.assertRedirects(respuesta, "/compuventas/mensajes/")
+        conversacion = Conversacion.objects.get(tienda=self.tienda, usuario=self.cliente)
+        mensaje = conversacion.mensajes.get()
+        self.assertFalse(mensaje.es_vendedor)
+        self.assertEqual(mensaje.nombre, "Ana Pérez")
+        self.assertFalse(mensaje.leido_por_vendedor)
+
+        self.client.force_login(self.vendedor)
+        bandeja = self.client.get("/panel_usuario/tienda/mensajes/")
+        self.assertEqual(bandeja.status_code, 200)
+        self.assertContains(bandeja, "Ana Pérez")
+        self.assertContains(bandeja, "Hola, ¿lo tienen en negro?")
+
+        hilo = self.client.get(f"/panel_usuario/tienda/mensajes/{conversacion.pk}/")
+        self.assertEqual(hilo.status_code, 200)
+        self.assertContains(hilo, "Hola, ¿lo tienen en negro?")
+        mensaje.refresh_from_db()
+        self.assertTrue(mensaje.leido_por_vendedor)
+
+        respuesta = self.client.post(
+            f"/panel_usuario/tienda/mensajes/{conversacion.pk}/",
+            {"texto": "Sí, lo tenemos en negro."},
+        )
+        self.assertRedirects(
+            respuesta, f"/panel_usuario/tienda/mensajes/{conversacion.pk}/"
+        )
+        del_vendedor = Mensaje.objects.get(es_vendedor=True)
+        self.assertEqual(del_vendedor.texto, "Sí, lo tenemos en negro.")
+        self.assertEqual(del_vendedor.nombre, "Luis Vendedor")
+
+        self.client.force_login(self.cliente)
+        pagina = self.client.get("/compuventas/mensajes/")
+        self.assertContains(pagina, "Sí, lo tenemos en negro.")
+        del_vendedor.refresh_from_db()
+        self.assertTrue(del_vendedor.leido_por_cliente)
+
+    def test_el_vendedor_solo_ve_las_conversaciones_de_su_tienda(self):
+        from .models import Conversacion
+
+        ajena = Conversacion.objects.create(
+            tienda=self.otra, usuario=self.cliente, nombre="Ana Pérez",
+            email="ana@example.com",
+        )
+        self.client.force_login(self.vendedor)
+        lista = self.client.get("/panel_usuario/tienda/mensajes/")
+        self.assertNotContains(lista, self.otra.nombre)
+        self.assertEqual(
+            self.client.get(
+                f"/panel_usuario/tienda/mensajes/{ajena.pk}/"
+            ).status_code,
+            404,
+        )
+
+    def test_la_bandeja_del_comprador_lista_sus_conversaciones(self):
+        from .models import Conversacion
+
+        Conversacion.objects.create(
+            tienda=self.tienda, usuario=self.cliente, nombre="Ana Pérez",
+            email="ana@example.com",
+        )
+        self.client.force_login(self.cliente)
+        respuesta = self.client.get("/mensajes/")
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Compuventas")
+        self.assertContains(respuesta, "Mis mensajes")
+
+    def test_el_chat_desde_el_pedido_abre_la_conversacion(self):
+        from .models import Conversacion
+        from tienda.models import Pedido
+
+        pedido = Pedido.objects.create(
+            tienda=self.tienda, usuario=self.cliente, nombre="Ana Pérez",
+            email="ana@example.com", total=Decimal("10.00"),
+        )
+        self.client.force_login(self.cliente)
+        respuesta = self.client.get(f"/compuventas/mensajes/?pedido={pedido.pk}")
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, pedido.numero)
+        self.assertContains(respuesta, "Consulta sobre el pedido")
+        self.assertEqual(Conversacion.objects.count(), 0)
 
 
 class PruebasDelTextoEnriquecido(TestCase):

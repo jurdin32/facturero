@@ -52,6 +52,8 @@ __all__ = [
     "LineaPedido",
     "Pregunta",
     "RespuestaPregunta",
+    "Conversacion",
+    "Mensaje",
     "EXTENSIONES_IMAGEN",
     "EXTENSIONES_VIDEO",
     "TAMANO_MAXIMO_IMAGEN",
@@ -142,15 +144,6 @@ class Categoria(models.Model):
         related_name="hijas",
         help_text="Vacío para una categoría de primer nivel.",
     )
-    tienda = models.ForeignKey(
-        "multitienda.Tienda",
-        verbose_name="tienda",
-        null=True,
-        blank=True,
-        on_delete=models.CASCADE,
-        related_name="categorias",
-        help_text="Tienda a la que pertenece esta categoría.",
-    )
     activa = models.BooleanField(
         "activa",
         default=True,
@@ -199,15 +192,6 @@ class Categoria(models.Model):
     def save(self, *args: object, **kwargs: object) -> None:
         if not (self.slug or "").strip():
             self.slug = _slug_libre(Categoria, self.nombre, self.pk)
-        if self.tienda_id is None:
-            try:
-                from multitienda.models import Tienda
-
-                principal = Tienda.principal()
-                if principal is not None:
-                    self.tienda = principal
-            except Exception:  # noqa: BLE001 - las migraciones no siempre tienen la app
-                pass
         super().save(*args, **kwargs)
 
     def con_descendientes(self) -> List[int]:
@@ -926,6 +910,109 @@ class RespuestaPregunta(models.Model):
     def __str__(self) -> str:
         papel = "Vendedor" if self.es_vendedor else "Comprador"
         return f"{papel} · {self.nombre}: {self.texto[:50]}"
+
+
+class Conversacion(models.Model):
+    """Un hilo de chat entre un comprador con cuenta y una tienda.
+
+    Hay uno por tienda y comprador: el comprador escribe desde la vitrina y el
+    vendedor desde la trastienda, sin perder el hilo cuando se tratan varios
+    productos o pedidos.
+    """
+
+    tienda = models.ForeignKey(
+        "multitienda.Tienda",
+        verbose_name="tienda",
+        on_delete=models.CASCADE,
+        related_name="conversaciones",
+        help_text="La tienda que atiende esta conversación.",
+    )
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="cliente",
+        on_delete=models.CASCADE,
+        related_name="conversaciones_de_tienda",
+        help_text="La cuenta del comprador que escribe.",
+    )
+    nombre = models.CharField("nombre", max_length=160)
+    email = models.EmailField("correo", blank=True)
+    creada = models.DateTimeField("creada", auto_now_add=True)
+    actualizada = models.DateTimeField("actualizada", auto_now=True)
+
+    class Meta:
+        verbose_name = "conversación"
+        verbose_name_plural = "conversaciones"
+        ordering = ["-actualizada", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tienda", "usuario"], name="tienda_conversacion_unica"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.nombre} · {self.tienda}"
+
+    @property
+    def ultimo_mensaje(self) -> Optional["Mensaje"]:
+        return self.mensajes.order_by("-creado", "-pk").first()
+
+    @property
+    def no_leidos_para_vendedor(self) -> int:
+        return self.mensajes.filter(
+            es_vendedor=False, leido_por_vendedor=False
+        ).count()
+
+    @property
+    def no_leidos_para_cliente(self) -> int:
+        return self.mensajes.filter(
+            es_vendedor=True, leido_por_cliente=False
+        ).count()
+
+
+class Mensaje(models.Model):
+    """Un mensaje de la conversación entre el cliente y la tienda."""
+
+    conversacion = models.ForeignKey(
+        Conversacion,
+        verbose_name="conversación",
+        on_delete=models.CASCADE,
+        related_name="mensajes",
+    )
+    autor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="autor",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="mensajes_de_tienda",
+    )
+    nombre = models.CharField("nombre", max_length=160)
+    texto = models.TextField("mensaje", max_length=2000)
+    es_vendedor = models.BooleanField(
+        "es del vendedor",
+        default=False,
+        help_text="Distingue los mensajes de la tienda de los del comprador.",
+    )
+    leido_por_vendedor = models.BooleanField(
+        "leído por el vendedor", default=False
+    )
+    leido_por_cliente = models.BooleanField(
+        "leído por el cliente", default=False
+    )
+    creado = models.DateTimeField("creado", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "mensaje"
+        verbose_name_plural = "mensajes"
+        ordering = ["creado", "pk"]
+
+    def __str__(self) -> str:
+        papel = "Vendedor" if self.es_vendedor else "Cliente"
+        return f"{papel} · {self.nombre}: {self.texto[:50]}"
+
+    @property
+    def es_cliente(self) -> bool:
+        return not self.es_vendedor
 
 
 class Resena(models.Model):

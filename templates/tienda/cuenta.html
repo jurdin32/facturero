@@ -24,6 +24,7 @@
               <div class="cuenta-pedido-derecha">
                 <span class="cifra">$ {{ pedido.total|floatformat:2 }}</span>
                 <a href="{% url_tienda 'gracias' pedido.referencia %}">Ver</a>
+                <a href="{% url_tienda 'mensajes' %}?pedido={{ pedido.pk }}">Chatear</a>
               </div>
             </li>
           {% endfor %}
@@ -85,6 +86,28 @@
         </div>
       {% else %}
         <p class="tarjeta-meta">Todavía no ha hecho preguntas sobre productos.</p>
+      {% endif %}
+
+      <h2>Mis conversaciones</h2>
+      {% if conversaciones %}
+        <ul class="cuenta-pedidos">
+          {% for c in conversaciones %}
+            <li>
+              <div>
+                <strong>{{ c.tienda.nombre }}</strong>
+                <span class="tarjeta-meta">{{ c.actualizada|date:"d/m/Y H:i" }}</span>
+              </div>
+              <div class="cuenta-pedido-derecha">
+                {% if c.no_leidos_para_cliente %}
+                  <span class="chat-contador">{{ c.no_leidos_para_cliente }} nuevo{{ c.no_leidos_para_cliente|pluralize }}</span>
+                {% endif %}
+                <a href="{% url 'tienda:mensaje' c.pk %}">Abrir chat</a>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="tarjeta-meta">Todavía no tiene conversaciones con tiendas.</p>
       {% endif %}
 
       <div class="cuenta-acciones">

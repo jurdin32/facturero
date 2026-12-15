@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block titulo %}Mensajes de la tienda{% endblock %}
+
+{% block contenido %}
+<div class="titulo-fila">
+  <div>
+    <h1 class="titulo">Mensajes de la tienda</h1>
+    <p class="subtitulo">
+      {{ cuantas }} conversación{{ cuantas|pluralize:"es" }} ·
+      {{ sin_leer }} mensaje{{ sin_leer|pluralize }} sin leer
+    </p>
+  </div>
+</div>
+
+{% if conversaciones %}
+  <div class="chat-lista">
+    {% for c in conversaciones %}
+      <a class="chat-tarjeta{% if c.no_leidos_para_vendedor %} chat-tarjeta-nueva{% endif %}"
+         href="{% url 'gestion_tienda:mensaje' c.pk %}">
+        <div class="chat-tarjeta-cabecera">
+          <strong>{{ c.nombre }}</strong>
+          {% if c.no_leidos_para_vendedor %}
+            <span class="chat-contador">{{ c.no_leidos_para_vendedor }} nuevo{{ c.no_leidos_para_vendedor|pluralize }}</span>
+          {% endif %}
+          <span class="listado-meta">{{ c.actualizada|date:"d/m/Y H:i" }}</span>
+        </div>
+        {% if c.email %}<span class="listado-meta">{{ c.email }}</span>{% endif %}
+        {% if c.ultimo_mensaje %}
+          <p class="chat-tarjeta-ultimo">
+            <span class="tarjeta-meta">{% if c.ultimo_mensaje.es_vendedor %}Vendedor{% else %}Cliente{% endif %}:</span>
+            {{ c.ultimo_mensaje.texto|truncatechars:140 }}
+          </p>
+        {% endif %}
+      </a>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="vacio">
+    <p>No hay conversaciones por ahora.</p>
+    <p class="tenue">Cuando un cliente le escriba desde la tienda, el chat aparece aquí.</p>
+  </div>
+{% endif %}
+{% endblock %}

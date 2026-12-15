@@ -26,6 +26,11 @@
         <button class="button outline alert" type="submit"><span class="mif-cancel"></span> Anular</button>
       </form>
     {% endif %}
+    {% if pedido.usuario_id %}
+      <a class="button outline" href="{% url 'gestion_tienda:mensaje_desde_pedido' pedido.pk %}">
+        <span class="mif-chat-bubble-outline"></span> Chatear con el cliente
+      </a>
+    {% endif %}
     {% if pedido.factura_id %}
       {% if pedido.facturado %}
         <a class="button success" href="{% url 'facturacion:factura' pedido.factura.pk %}">

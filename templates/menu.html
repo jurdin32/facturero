@@ -19,6 +19,7 @@ opciones.
 {% url 'gestion_tienda:categorias' as las_categorias_tienda %}
 {% url 'gestion_tienda:preguntas' as las_preguntas_tienda %}
 {% url 'gestion_tienda:resenas' as las_resenas_tienda %}
+{% url 'gestion_tienda:mensajes' as los_mensajes_tienda %}
 {% url 'configuracion:sri' as la_configuracion %}
 {% url 'seguridad:roles' as las_roles %}
 {% url 'seguridad:usuarios' as las_usuarios %}
@@ -38,7 +39,7 @@ se creen desde la aplicación, con dirección, salen solos.{% endcomment %}
 {% opciones_del_menu "Facturar" "facturar facturas" as extras_facturar %}
 {% opciones_del_menu "Comprobantes" "notas_credito notas_debito liquidaciones_compra guias_remision retenciones" as extras_comprobantes %}
 {% opciones_del_menu "Catálogo" "productos clientes conductores vehiculos inventario" as extras_catalogo %}
-{% opciones_del_menu "Tienda" "mi_tienda movimientos_tienda categorias_tienda pedidos preguntas_tienda resenas_tienda" as extras_tienda %}
+{% opciones_del_menu "Tienda" "mi_tienda movimientos_tienda pedidos preguntas_tienda resenas_tienda mensajes_tienda" as extras_tienda %}
 {% apartados_nuevos "Resumen Facturar Comprobantes Catálogo Tienda Sistema" as apartados_nuevos %}
 {% menu_activa as menu_activa %}
 {% menu_abiertos as menu_abiertos %}
@@ -231,7 +232,7 @@ se creen desde la aplicación, con dirección, salen solos.{% endcomment %}
   {% endif %}
 
   {% if not ocultar_tienda %}
-  {% if "mi_tienda" in visibles or "movimientos_tienda" in visibles or "categorias_tienda" in visibles or "pedidos" in visibles or "preguntas_tienda" in visibles or "resenas_tienda" in visibles or extras_tienda %}
+  {% if "mi_tienda" in visibles or "movimientos_tienda" in visibles or "pedidos" in visibles or "preguntas_tienda" in visibles or "resenas_tienda" in visibles or "mensajes_tienda" in visibles or extras_tienda %}
     <li class="menu-grupo" style="order: {% orden_apartado 'Tienda' %}">
       <details{% if 'Tienda' in menu_abiertos %} open{% endif %}>
         <summary>
@@ -256,14 +257,6 @@ se creen desde la aplicación, con dirección, salen solos.{% endcomment %}
               </a>
             </li>
           {% endif %}
-          {% if "categorias_tienda" in visibles %}
-            <li class="{% if menu_activa == 'categorias_tienda' %}active{% endif %}" style="order: {% orden_opcion 'categorias_tienda' %}">
-              <a href="{{ las_categorias_tienda }}">
-                <span class="mif-folder icon"></span>
-                <span class="caption">Categorías</span>
-              </a>
-            </li>
-          {% endif %}
           {% if "pedidos" in visibles %}
             <li class="{% if menu_activa == 'pedidos' %}active{% endif %}" style="order: {% orden_opcion 'pedidos' %}">
               <a href="{{ los_pedidos }}">
@@ -285,6 +278,14 @@ se creen desde la aplicación, con dirección, salen solos.{% endcomment %}
               <a href="{{ las_resenas_tienda }}">
                 <span class="mif-star-full icon"></span>
                 <span class="caption">Reseñas</span>
+              </a>
+            </li>
+          {% endif %}
+          {% if "mensajes_tienda" in visibles %}
+            <li class="{% if menu_activa == 'mensajes_tienda' %}active{% endif %}" style="order: {% orden_opcion 'mensajes_tienda' %}">
+              <a href="{{ los_mensajes_tienda }}">
+                <span class="mif-chat-bubble-outline icon"></span>
+                <span class="caption">Mensajes</span>
               </a>
             </li>
           {% endif %}

@@ -7,7 +7,7 @@
   <div>
     <h1 class="titulo">{% if es_nueva %}Nueva categoría{% else %}{{ categoria.nombre }}{% endif %}</h1>
     <p class="subtitulo">
-      El árbol con el que se navega la tienda.
+      El árbol global con el que se navegan todas las tiendas.
       · <a class="enlace" href="{% url 'gestion_tienda:categorias' %}">volver a las categorías</a>
     </p>
   </div>

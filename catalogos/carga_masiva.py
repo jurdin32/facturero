@@ -374,17 +374,8 @@ def _errores_de_formulario(formulario: Any) -> list[str]:
 
 
 def _categorias_disponibles(tienda: Any) -> Any:
-    from multitienda.tenencia import TIENDA_NINGUNA, tiene_tienda
-
-    consulta = Categoria.objects.all().select_related("padre")
-    if tienda is TIENDA_NINGUNA:
-        consulta = consulta.filter(tienda__isnull=True)
-    elif tiene_tienda(tienda):
-        if getattr(tienda, "es_principal", False):
-            consulta = consulta.filter(Q(tienda=tienda) | Q(tienda__isnull=True))
-        else:
-            consulta = consulta.filter(tienda=tienda)
-    return consulta
+    """Las categorías son globales; la tienda no cambia el catálogo disponible."""
+    return Categoria.objects.all().select_related("padre")
 
 
 def _partes_de_categoria(valor: Any) -> list[str]:
@@ -425,7 +416,6 @@ def _crear_categoria(valor: Any, tienda: Any) -> Categoria:
             existente = Categoria.objects.create(
                 nombre=parte,
                 padre=padre,
-                tienda=tienda,
             )
             disponibles.append(existente)
         padre = existente
@@ -461,8 +451,10 @@ def _resolver_categoria(valor: Any, tienda: Any, crear: bool = False) -> str:
     if posibles:
         return str(posibles[0].pk)
     if not crear:
-        _partes_de_categoria(valor)
-        return ""
+        raise ErrorValor(
+            f"La categoría «{_texto(valor)}» no existe en el mercado. "
+            "Pida a la plataforma que la cree o elija una de las que ya hay."
+        )
     return str(_crear_categoria(valor, tienda).pk)
 
 
@@ -1095,8 +1087,12 @@ def _guardar_fila(
 def importar_archivo(
     archivo: Any, peticion: Any = None, tienda: Any = None
 ) -> dict[str, Any]:
-    """Valida e importa las filas válidas; cada fila se guarda por separado."""
-    filas, error = _analizar(archivo, tienda, crear_categorias=True)
+    """Valida e importa las filas válidas; cada fila se guarda por separado.
+
+    Las categorías del mercado las crea la plataforma: la importación solo puede
+    usar las que ya existen.
+    """
+    filas, error = _analizar(archivo, tienda, crear_categorias=False)
     if error is not None:
         return {"ok": False, "error": error}
     resultados: list[dict[str, Any]] = []

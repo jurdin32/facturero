@@ -228,17 +228,7 @@ class FormularioTienda(forms.ModelForm):
             de_fecha(self.fields[nombre])
             self.fields[nombre].input_formats = ["%Y-%m-%d", "%d/%m/%Y"]
         categorias = self.fields["categoria"]
-        consulta = Categoria.objects.all()
-        if tienda is TIENDA_NINGUNA:
-            consulta = consulta.filter(tienda__isnull=True)
-        elif tienda is not None:
-            from django.db.models import Q
-
-            if getattr(tienda, "es_principal", False):
-                consulta = consulta.filter(Q(tienda=tienda) | Q(tienda__isnull=True))
-            else:
-                consulta = consulta.filter(tienda=tienda)
-        categorias.queryset = consulta
+        categorias.queryset = Categoria.objects.all()
         categorias.label_from_instance = lambda categoria: categoria.ruta
 
     def save(self, commit: bool = True) -> ProductoTienda:

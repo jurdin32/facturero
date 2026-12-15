@@ -81,6 +81,7 @@ class SuperadminGlobalMiddleware:
         "/panel_usuario/seguridad",
         "/panel_usuario/admin",
         "/panel_usuario/multitienda",
+        "/panel_usuario/tienda/categorias",
         "/panel_usuario/reportes/manual",
         "/panel_usuario/entrar",
         "/panel_usuario/salir",

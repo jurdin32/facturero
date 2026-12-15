@@ -375,7 +375,7 @@ class PruebasDelMenu(TestCase):
             "Nueva factura", "Facturas emitidas", "Notas de crédito", "Notas de débito",
             "Liquidaciones de compra", "Guías de remisión", "Retenciones",
             "Productos y servicios", "Clientes", "Conductores", "Vehículos", "Inventario",
-            "Categorías", "Pedidos de la tienda",
+            "Categorías del mercado", "Pedidos de la tienda",
             "Configuración del SRI", "Roles y permisos", "Usuarios y sus roles",
             "Caja del turno", "Revisión de caja", "Vales de caja",
             "Plan de cuentas", "Asientos contables",
@@ -438,6 +438,17 @@ class PruebasDelMenu(TestCase):
                     fetch_redirect_response=False,
                 )
 
+    def test_el_superadmin_administra_las_categorias_globales(self) -> None:
+        dueno = User.objects.create_superuser(
+            "dueno-categorias", "dueno@example.com", "clave"
+        )
+        self.client.force_login(dueno)
+        pagina = self._pagina("/panel_usuario/control/")
+        self.assertIn("Categorías del mercado", pagina)
+        self.assertEqual(
+            self.client.get("/panel_usuario/tienda/categorias/").status_code, 200
+        )
+
     def test_el_superadmin_si_ve_la_administracion_en_el_menu(self) -> None:
         dueno = User.objects.create_superuser("dueno-admin-menu", "dueno@example.com", "clave")
         self.client.force_login(dueno)
@@ -469,7 +480,6 @@ class PruebasDelMenu(TestCase):
             ("/panel_usuario/catalogos/conductores/", "Catálogo"),
             ("/panel_usuario/catalogos/vehiculos/", "Catálogo"),
             ("/panel_usuario/inventario/", "Catálogo"),
-            ("/panel_usuario/tienda/categorias/", "Tienda"),
             ("/panel_usuario/tienda/pedidos/", "Tienda"),
             ("/panel_usuario/configuracion/sri/", "Sistema"),
         ):

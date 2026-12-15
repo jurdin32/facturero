@@ -56,6 +56,14 @@
     <div class="cuenta-cabecera">
       {% firstof next request.get_full_path as volver %}
       {% if request.user.is_authenticated %}
+        <a class="cuenta-enlace" href="{% url_tienda 'mensajes' %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-5a8 8 0 0 1 8-8h2a8 8 0 0 1 8 2z"></path>
+          </svg>
+          <span class="cuenta-texto">Mensajes</span>
+          {% if mensajes_sin_leer %}<span class="contador">{{ mensajes_sin_leer }}</span>{% endif %}
+        </a>
         <a class="cuenta-enlace" href="{% url_tienda 'cuenta' %}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
