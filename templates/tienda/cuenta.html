@@ -26,7 +26,7 @@
       <button type="button" class="cuenta-ek-opcion" data-cuenta-tab="panel-preguntas" aria-controls="panel-preguntas" aria-selected="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-5a8 8 0 0 1 8-8h2a8 8 0 0 1 8 2z"></path><path d="M9.5 9a2.5 2.5 0 0 1 5 .5c0 1.5-2.5 2-2.5 3.5"></path><path d="M12 16h.01"></path></svg>
         <span>Mis preguntas</span>
-        <em>{{ preguntas|length }}</em>
+        <em>{{ total_preguntas }}</em>
       </button>
       <button type="button" class="cuenta-ek-opcion" data-cuenta-tab="panel-conversaciones" aria-controls="panel-conversaciones" aria-selected="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H8l-5 3v-5.5A8.5 8.5 0 1 1 21 11.5z"></path><path d="M8 10h8"></path><path d="M8 14h5"></path></svg>
@@ -69,8 +69,8 @@
             <span class="cuenta-ek-tarjeta-icono" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-5a8 8 0 0 1 8-8h2a8 8 0 0 1 8 2z"></path><path d="M9.5 9a2.5 2.5 0 0 1 5 .5c0 1.5-2.5 2-2.5 3.5"></path><path d="M12 16h.01"></path></svg>
             </span>
-            <strong>{{ preguntas|length }}</strong>
-            <span>Pregunta{{ preguntas|length|pluralize }}</span>
+            <strong>{{ total_preguntas }}</strong>
+            <span>Pregunta{{ total_preguntas|pluralize }}</span>
             <small>Ver mis preguntas</small>
           </a>
           <a class="cuenta-ek-tarjeta" href="#panel-conversaciones" data-cuenta-ir="panel-conversaciones">
@@ -126,42 +126,63 @@
             <p class="seccion-eyebrow">Actividad</p>
             <h2>Mis preguntas</h2>
           </div>
-          <span class="cuenta-ek-contador">{{ preguntas|length }}</span>
+          <span class="cuenta-ek-contador">{{ total_preguntas }}</span>
         </div>
         {% if preguntas %}
           <div class="cuenta-preguntas">
             {% for pregunta in preguntas %}
-              <div class="cuenta-pregunta">
-                <div class="cuenta-pregunta-cabecera">
-                  <strong>{{ pregunta.producto.nombre }}</strong>
-                  <a href="{% url_tienda 'producto' pregunta.producto.slug %}">Ver producto</a>
-                </div>
-                <p class="tarjeta-meta">{{ pregunta.creada|date:"d/m/Y H:i" }}</p>
-                <p class="cuenta-pregunta-texto">{{ pregunta.texto }}</p>
-
-                {% for respuesta in pregunta.respuestas.all %}
-                  <div class="respuesta{% if not respuesta.es_vendedor %} respuesta-comprador{% endif %}">
-                    <span class="etiqueta-vendedor">
-                      {% if respuesta.es_vendedor %}Vendedor{% else %}Usted{% endif %} ·
-                      {{ respuesta.creada|date:"d/m/Y H:i" }}
-                    </span>
-                    {{ respuesta.texto }}
-                  </div>
-                {% empty %}
-                  {% if pregunta.respuesta %}
-                    <div class="respuesta">
-                      <span class="etiqueta-vendedor">Vendedor</span>
-                      {{ pregunta.respuesta }}
+              <article class="cuenta-pregunta">
+                <header class="cuenta-pregunta-cabecera">
+                  <div class="cuenta-pregunta-producto">
+                    <span class="cuenta-pregunta-icono" aria-hidden="true">?</span>
+                    <div>
+                      <a class="cuenta-pregunta-producto-nombre" href="{% url_tienda 'producto' pregunta.producto.slug %}">{{ pregunta.producto.nombre }}</a>
+                      <span class="cuenta-pregunta-fecha">{{ pregunta.creada|date:"d/m/Y H:i" }}</span>
                     </div>
-                  {% elif not pregunta.publicada %}
-                    <p class="tarjeta-meta">Esta pregunta está oculta en la tienda.</p>
-                  {% else %}
-                    <p class="tarjeta-meta">Esperando la respuesta del vendedor.</p>
-                  {% endif %}
-                {% endfor %}
+                  </div>
+                  <span class="cuenta-pregunta-estado{% if not pregunta.publicada %} cuenta-pregunta-oculta{% elif pregunta.respuesta or pregunta.respuestas.all %} cuenta-pregunta-respondida{% endif %}">
+                    {% if not pregunta.publicada %}Oculta{% elif pregunta.respuesta or pregunta.respuestas.all %}Respondida{% else %}Esperando respuesta{% endif %}
+                  </span>
+                </header>
+
+                <div class="cuenta-pregunta-bloque">
+                  <span class="cuenta-pregunta-etiqueta">Tu pregunta</span>
+                  <p class="cuenta-pregunta-texto">{{ pregunta.texto }}</p>
+                </div>
+
+                {% if pregunta.respuestas.all %}
+                  <div class="cuenta-pregunta-respuestas">
+                    <span class="cuenta-pregunta-etiqueta">Conversación</span>
+                    {% for respuesta in pregunta.respuestas.all %}
+                      <div class="respuesta cuenta-pregunta-respuesta{% if not respuesta.es_vendedor %} respuesta-comprador{% endif %}">
+                        <div class="cuenta-pregunta-respuesta-cabecera">
+                          <span class="etiqueta-vendedor">
+                            {% if respuesta.es_vendedor %}Vendedor{% else %}Usted{% endif %}
+                          </span>
+                          <span class="cuenta-pregunta-respuesta-fecha">{{ respuesta.creada|date:"d/m/Y H:i" }}</span>
+                        </div>
+                        <p>{{ respuesta.texto }}</p>
+                      </div>
+                    {% endfor %}
+                  </div>
+                {% elif pregunta.respuesta %}
+                  <div class="cuenta-pregunta-respuestas">
+                    <span class="cuenta-pregunta-etiqueta">Conversación</span>
+                    <div class="respuesta cuenta-pregunta-respuesta">
+                      <div class="cuenta-pregunta-respuesta-cabecera">
+                        <span class="etiqueta-vendedor">Vendedor</span>
+                      </div>
+                      <p>{{ pregunta.respuesta }}</p>
+                    </div>
+                  </div>
+                {% elif not pregunta.publicada %}
+                  <p class="cuenta-pregunta-espera">Esta pregunta está oculta en la tienda.</p>
+                {% else %}
+                  <p class="cuenta-pregunta-espera">Esperando la respuesta del vendedor.</p>
+                {% endif %}
 
                 {% if pregunta.publicada and pregunta.respuesta %}
-                  <details class="formulario-plegable respuesta-comprador-form"{% if pregunta.respuestas.all %} open{% endif %}>
+                  <details class="formulario-plegable respuesta-comprador-form cuenta-pregunta-responder">
                     <summary>Responder al vendedor</summary>
                     <form method="post" action="{% url_tienda 'responder_pregunta' pregunta.producto.slug pregunta.pk %}">
                       {% csrf_token %}
@@ -175,9 +196,30 @@
                     </form>
                   </details>
                 {% endif %}
-              </div>
+              </article>
             {% endfor %}
           </div>
+          {% if pagina_preguntas.paginator.num_pages > 1 %}
+            <nav class="cuenta-paginacion" aria-label="Páginas de preguntas">
+              {% if pagina_preguntas.has_previous %}
+                <a href="?preguntas_pagina={{ pagina_preguntas.previous_page_number }}#panel-preguntas">← Anterior</a>
+              {% else %}
+                <span class="apagado">← Anterior</span>
+              {% endif %}
+              {% for numero in pagina_preguntas.paginator.page_range %}
+                {% if numero == pagina_preguntas.number %}
+                  <span class="actual" aria-current="page">{{ numero }}</span>
+                {% elif numero > pagina_preguntas.number|add:"-3" and numero < pagina_preguntas.number|add:"3" %}
+                  <a href="?preguntas_pagina={{ numero }}#panel-preguntas">{{ numero }}</a>
+                {% endif %}
+              {% endfor %}
+              {% if pagina_preguntas.has_next %}
+                <a href="?preguntas_pagina={{ pagina_preguntas.next_page_number }}#panel-preguntas">Siguiente →</a>
+              {% else %}
+                <span class="apagado">Siguiente →</span>
+              {% endif %}
+            </nav>
+          {% endif %}
         {% else %}
           <p class="tarjeta-meta">Todavía no ha hecho preguntas sobre productos.</p>
         {% endif %}

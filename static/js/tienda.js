@@ -488,6 +488,10 @@
         }
       });
     }
+    var parametros = window.URLSearchParams ? new URLSearchParams(window.location.search) : null;
+    if (parametros && parametros.get("preguntas_pagina")) {
+      activar("panel-preguntas");
+    }
   }
 
   function arrancar() {

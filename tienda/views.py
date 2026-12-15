@@ -963,6 +963,9 @@ def cuenta(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpRespo
         .prefetch_related("respuestas")
         .order_by("-creada", "-pk")
     )
+    pagina_preguntas = Paginator(preguntas, 5).get_page(
+        request.GET.get("preguntas_pagina")
+    )
     conversaciones = (
         Conversacion.objects.filter(usuario=request.user)
         .select_related("tienda")
@@ -975,7 +978,9 @@ def cuenta(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpRespo
         _contexto_de_la_cuenta(
             tienda,
             pedidos=pedidos,
-            preguntas=preguntas,
+            preguntas=pagina_preguntas.object_list,
+            total_preguntas=pagina_preguntas.paginator.count,
+            pagina_preguntas=pagina_preguntas,
             conversaciones=conversaciones,
         ),
     )

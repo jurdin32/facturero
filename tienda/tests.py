@@ -2116,6 +2116,29 @@ class PruebasDeLasPreguntas(TestCase):
         cuenta = self.client.get("/cuenta/")
         self.assertContains(cuenta, "Perfecto, gracias.")
 
+    def test_las_preguntas_de_mi_cuenta_se_paginan_de_cinco_en_cinco(self):
+        cliente = self._cliente()
+        for numero in range(6):
+            Pregunta.objects.create(
+                producto=self.producto, usuario=cliente, nombre="Ana Pérez",
+                email="ana@example.com", texto=f"Pregunta {numero}",
+            )
+        self.client.force_login(cliente)
+
+        primera = self.client.get("/cuenta/")
+
+        self.assertEqual(primera.context["total_preguntas"], 6)
+        self.assertEqual(len(primera.context["preguntas"]), 5)
+        self.assertContains(primera, "Pregunta 5")
+        self.assertNotContains(primera, "Pregunta 0")
+        self.assertContains(primera, "?preguntas_pagina=2#panel-preguntas")
+
+        segunda = self.client.get("/cuenta/", {"preguntas_pagina": 2})
+
+        self.assertContains(segunda, "Pregunta 0")
+        self.assertNotContains(segunda, "Pregunta 5")
+        self.assertEqual(len(segunda.context["preguntas"]), 1)
+
     def test_la_replica_del_comprador_vuelve_a_salir_en_el_panel_del_vendedor(self):
         cliente = self._cliente()
         pregunta = Pregunta.objects.create(
