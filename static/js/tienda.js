@@ -515,9 +515,31 @@
     });
   }
 
+  function menuCategorias() {
+    var menu = document.querySelector(".menu-categorias");
+    if (!menu) {
+      return;
+    }
+    document.addEventListener("click", function (evento) {
+      if (menu.open && !menu.contains(evento.target)) {
+        menu.open = false;
+      }
+    });
+    document.addEventListener("keydown", function (evento) {
+      if (evento.key === "Escape" && menu.open) {
+        menu.open = false;
+        var boton = menu.querySelector(".menu-categorias-boton");
+        if (boton) {
+          boton.focus();
+        }
+      }
+    });
+  }
+
   function arrancar() {
     escaparate();
     menuMovil();
+    menuCategorias();
     galeria();
     compartir();
     estrellas();

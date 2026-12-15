@@ -32,6 +32,7 @@
 </head>
 <body{% if request.user.is_authenticated %} data-mensajes-pendientes-url="{% url 'tienda:mensajes_pendientes' %}" data-ws-notificaciones="/ws/notificaciones/"{% endif %}>
 
+{% categorias_en_menu as menu_categorias %}
 <header class="cabecera">
   <div class="barra-superior">
     <div class="lienzo barra-superior-caja">
@@ -161,23 +162,27 @@
             {% endif %}
           {% endif %}
 
-          {% categorias_en_menu as menu_categorias %}
           {% if menu_categorias %}
-            <span class="menu-movil-titulo">Categorías</span>
-            {% for categoria in menu_categorias %}
-              <a class="menu-movil-opcion menu-movil-categoria" href="{% url_tienda 'categoria' categoria.slug %}">
-                {% icono_categoria categoria %}
-                <span>{{ categoria.nombre }}</span>
-              </a>
-              {% for hija in categoria.hijas.all %}
-                {% if hija.activa %}
-                  <a class="menu-movil-opcion menu-movil-categoria menu-movil-subcategoria" href="{% url_tienda 'categoria' hija.slug %}">
-                    {% icono_categoria hija %}
-                    <span>{{ hija.nombre }}</span>
+            <details class="menu-movil-categorias">
+              <summary class="menu-movil-opcion menu-movil-resumen">Categorías</summary>
+              <div class="menu-movil-categorias-panel">
+                <a class="menu-movil-opcion menu-movil-categoria" href="{% url_tienda 'productos' %}">
+                  <span>Todas las categorías</span>
+                </a>
+                {% for categoria in menu_categorias %}
+                  <a class="menu-movil-opcion menu-movil-categoria" href="{% url_tienda 'categoria' categoria.slug %}">
+                    {% icono_categoria categoria %}
+                    <span>{{ categoria.nombre }}</span>
                   </a>
-                {% endif %}
-              {% endfor %}
-            {% endfor %}
+                  {% for hija in categoria.hijas_visibles %}
+                    <a class="menu-movil-opcion menu-movil-categoria menu-movil-subcategoria" href="{% url_tienda 'categoria' hija.slug %}">
+                      {% icono_categoria hija %}
+                      <span>{{ hija.nombre }}</span>
+                    </a>
+                  {% endfor %}
+                {% endfor %}
+              </div>
+            </details>
           {% endif %}
 
           {% if producto and producto.descuento %}
@@ -193,6 +198,29 @@
 
   <div class="barra-navegacion">
   <nav class="lienzo navegacion" aria-label="Categorías">
+    <details class="menu-categorias">
+      <summary class="menu-categorias-boton">
+        <span class="menu-categorias-icono" aria-hidden="true"></span>
+        <span>Categorías</span>
+      </summary>
+      <div class="menu-categorias-panel">
+        {% if menu_categorias %}
+          <a class="menu-categorias-opcion menu-categorias-todas" href="{% url_tienda 'productos' %}">Todas las categorías</a>
+          {% for categoria in menu_categorias %}
+            <a class="menu-categorias-opcion" href="{% url_tienda 'categoria' categoria.slug %}">
+              {% icono_categoria categoria %}<span>{{ categoria.nombre }}</span>
+            </a>
+            {% for hija in categoria.hijas_visibles %}
+              <a class="menu-categorias-opcion menu-categorias-sub" href="{% url_tienda 'categoria' hija.slug %}">
+                {% icono_categoria hija %}<span>{{ hija.nombre }}</span>
+              </a>
+            {% endfor %}
+          {% endfor %}
+        {% else %}
+          <p class="menu-categorias-vacio">Todavía no hay categorías con productos.</p>
+        {% endif %}
+      </div>
+    </details>
     {% if mercado %}
       <a href="{% url 'tienda:portada' %}">Inicio</a>
       <a href="{% url 'tienda:explorar' %}">Explorar todas las tiendas</a>
@@ -205,9 +233,6 @@
       <a href="{% url_tienda 'portada' %}">Inicio</a>
       <a href="{% url_tienda 'productos' %}">Productos</a>
       <a href="{% url 'tienda:explorar' %}">Explorar todas las tiendas</a>
-      {% for categoria in categorias_del_menu %}
-        <a href="{% url_tienda 'categoria' categoria.slug %}">{% icono_categoria categoria %}<span>{{ categoria.nombre }}</span></a>
-      {% endfor %}
       <a href="{% url_tienda 'ofertas' %}">Ofertas</a>
       <a href="{% url_tienda 'seguimiento' %}">Mis pedidos</a>
       {% if tienda_actual and not tienda_actual.es_principal %}

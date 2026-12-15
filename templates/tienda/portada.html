@@ -154,33 +154,6 @@
 {% endif %}
 
 {% if total %}
-  {% if categorias %}
-    <section class="seccion seccion-portada">
-      <div class="lienzo">
-        <div class="seccion-cabecera seccion-cabecera-portada">
-          <div>
-            <p class="seccion-eyebrow">Encuentre lo que necesita</p>
-            <h2>Categorías</h2>
-          </div>
-        </div>
-        <div class="categorias-tarjetas">
-          {% for categoria in categorias %}
-            <a class="categoria-tarjeta" href="{% url_tienda 'categoria' categoria.slug %}">
-              <span class="categoria-tarjeta-icono" aria-hidden="true">
-                {% icono_categoria categoria %}
-              </span>
-              <span class="categoria-tarjeta-texto">
-                <strong>{{ categoria.nombre }}</strong>
-                <small>{{ categoria.total_publicados }} producto{{ categoria.total_publicados|pluralize }}</small>
-              </span>
-              <span class="categoria-tarjeta-flecha" aria-hidden="true">→</span>
-            </a>
-          {% endfor %}
-        </div>
-      </div>
-    </section>
-  {% endif %}
-
   <section class="seccion-portada portada-promos-seccion">
     <div class="lienzo">
       <div class="portada-promos">
