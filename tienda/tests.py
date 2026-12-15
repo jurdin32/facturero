@@ -2291,8 +2291,27 @@ class PruebasDeLasResenas(TestCase):
         )
         return usuario
 
+    def _compra(self, cliente: User, producto: ProductoTienda = None):
+        from .models import LineaPedido, Pedido
+
+        pedido = Pedido.objects.create(
+            nombre=cliente.get_full_name(),
+            email=cliente.email,
+            usuario=cliente,
+        )
+        LineaPedido.objects.create(
+            pedido=pedido,
+            producto=producto or self.producto,
+            descripcion="Camiseta",
+            cantidad=Decimal("1"),
+            precio_unitario=Decimal("10.00"),
+            tarifa_iva=Decimal("15.00"),
+        )
+        return pedido
+
     def test_un_comprador_con_sesion_deja_su_resena_y_queda_por_aprobar(self):
         cliente = self._cliente()
+        compra = self._compra(cliente)
         self.client.force_login(cliente)
         respuesta = self.client.post(
             f"/p/{self.producto.slug}/resenar/",
@@ -2304,7 +2323,47 @@ class PruebasDeLasResenas(TestCase):
         self.assertEqual(resena.usuario, cliente)
         self.assertEqual(resena.nombre, "Ana Pérez")
         self.assertEqual(resena.email, "ana@example.com")
+        self.assertEqual(resena.pedido, compra)
         self.assertFalse(resena.aprobada)
+
+    def test_sin_compra_no_se_puede_dejar_resena(self):
+        cliente = self._cliente()
+        self.client.force_login(cliente)
+
+        ficha = self.client.get(f"/p/{self.producto.slug}/")
+        self.assertContains(ficha, "Solo puede dejar una opinión si compró este producto.")
+        self.assertNotContains(ficha, 'name="calificacion"')
+
+        respuesta = self.client.post(
+            f"/p/{self.producto.slug}/resenar/",
+            {"calificacion": "4", "comentario": "Muy bueno"},
+            follow=True,
+        )
+        self.assertContains(respuesta, "Solo puede dejar una opinión si compró este producto.")
+        self.assertEqual(Resena.objects.count(), 0)
+
+    def test_una_compra_como_invitado_con_el_mismo_correo_da_derecho_a_opinar(self):
+        from .models import LineaPedido, Pedido
+
+        cliente = self._cliente()
+        invitado = Pedido.objects.create(nombre="Ana Pérez", email="ana@example.com")
+        LineaPedido.objects.create(
+            pedido=invitado,
+            producto=self.producto,
+            descripcion="Camiseta",
+            cantidad=Decimal("1"),
+            precio_unitario=Decimal("10.00"),
+            tarifa_iva=Decimal("15.00"),
+        )
+        self.client.force_login(cliente)
+
+        respuesta = self.client.post(
+            f"/p/{self.producto.slug}/resenar/",
+            {"calificacion": "5", "comentario": "Muy bueno"},
+        )
+
+        self.assertRedirects(respuesta, f"/p/{self.producto.slug}/")
+        self.assertEqual(Resena.objects.get().pedido, invitado)
 
     def test_sin_sesion_no_se_puede_dejar_resena(self):
         respuesta = self.client.post(
@@ -2317,6 +2376,7 @@ class PruebasDeLasResenas(TestCase):
 
     def test_cada_usuario_solo_califica_una_vez_el_mismo_producto(self):
         cliente = self._cliente()
+        self._compra(cliente)
         self.client.force_login(cliente)
         self.client.post(
             f"/p/{self.producto.slug}/resenar/",
@@ -2334,6 +2394,8 @@ class PruebasDeLasResenas(TestCase):
     def test_otro_usuario_si_puede_calificar_el_mismo_producto(self):
         primero = self._cliente()
         segundo = self._cliente("Luis Gómez", "luis@example.com")
+        self._compra(primero)
+        self._compra(segundo)
         self.client.force_login(primero)
         self.client.post(
             f"/p/{self.producto.slug}/resenar/",
@@ -2396,6 +2458,7 @@ class PruebasDeLasResenas(TestCase):
 
     def test_la_ficha_avisa_cuando_el_usuario_ya_califico(self):
         cliente = self._cliente()
+        self._compra(cliente)
         self.client.force_login(cliente)
         self.client.post(
             f"/p/{self.producto.slug}/resenar/",
@@ -2411,7 +2474,9 @@ class PruebasDeLasResenas(TestCase):
         self.assertContains(respuesta, "/cuenta/entrar/")
 
     def test_sin_calificacion_no_se_guarda(self):
-        self.client.force_login(self._cliente())
+        cliente = self._cliente()
+        self._compra(cliente)
+        self.client.force_login(cliente)
         self.client.post(
             f"/p/{self.producto.slug}/resenar/",
             {"comentario": "Muy bueno"},

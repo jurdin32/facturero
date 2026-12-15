@@ -12,6 +12,7 @@ from typing import Any, Optional
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from factec.catalogos import PORCENTAJE_IVA
 from factec.django.documentos import (
     IVA_POR_OMISION,
@@ -163,7 +164,8 @@ def compras_sin_resenar(usuario: Any, producto: Any) -> Any:
 
     Cada pedido confirmado de un producto da derecho a una opinión de ese producto.
     Los pedidos anulados no cuentan. Si una compra ya se usó para una reseña, no se
-    vuelve a ofrecer.
+    vuelve a ofrecer. También cuenta el pedido hecho como invitado con el mismo
+    correo de la cuenta, igual que en «Mi cuenta».
     """
     if not getattr(usuario, "is_authenticated", False) or producto is None:
         return Pedido.objects.none()
@@ -172,9 +174,13 @@ def compras_sin_resenar(usuario: Any, producto: Any) -> Any:
         usuario=usuario,
         pedido__isnull=False,
     ).values_list("pedido_id", flat=True)
+    filtro = Q(usuario=usuario)
+    correo = (getattr(usuario, "email", "") or "").strip()
+    if correo:
+        filtro |= Q(usuario__isnull=True, email__iexact=correo)
     return (
         Pedido.objects.filter(
-            usuario=usuario,
+            filtro,
             anulado=False,
             lineas__producto=producto,
         )
@@ -187,14 +193,14 @@ def compras_sin_resenar(usuario: Any, producto: Any) -> Any:
 def puede_resenar(usuario: Any, producto: Any) -> bool:
     """¿Puede dejar una opinión de este producto?
 
-    La primera opinión de un comprador siempre se permite; después solo se puede
-    volver a opinar cuando hay una compra nueva del producto sin reseñar.
+    Solo puede opinar quien compró el producto. Cada compra da derecho a una
+    opinión; si ya la usó, necesita una compra nueva para volver a opinar.
     """
-    if not getattr(usuario, "is_authenticated", False) or producto is None:
-        return False
-    if compras_sin_resenar(usuario, producto).exists():
-        return True
-    return not Resena.objects.filter(producto=producto, usuario=usuario).exists()
+    return bool(
+        getattr(usuario, "is_authenticated", False)
+        and producto is not None
+        and compras_sin_resenar(usuario, producto).exists()
+    )
 
 
 def factura_del_pedido(pedido: Pedido) -> Factura:

@@ -324,14 +324,20 @@
           </form>
         </details>
       {% else %}
-        <div class="aviso info">
-          {% if mi_resena.aprobada %}
-            Ya publicó su opinión para este producto.
-          {% else %}
-            Ya envió su opinión para este producto; está pendiente de revisión.
-          {% endif %}
-          Para comentarlo de nuevo, primero compre este producto otra vez.
-        </div>
+        {% if mi_resena %}
+          <div class="aviso info">
+            {% if mi_resena.aprobada %}
+              Ya publicó su opinión para este producto.
+            {% else %}
+              Ya envió su opinión para este producto; está pendiente de revisión.
+            {% endif %}
+            Para comentarlo de nuevo, primero compre este producto otra vez.
+          </div>
+        {% else %}
+          <div class="aviso info">
+            Solo puede dejar una opinión si compró este producto.
+          </div>
+        {% endif %}
       {% endif %}
     {% else %}
       <p class="tarjeta-meta">

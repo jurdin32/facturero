@@ -1160,10 +1160,15 @@ def resenar(request: HttpRequest, slug: str, tienda_slug: Optional[str] = None) 
         )
         return redirect(f"{_url(request, 'entrar')}?{urlencode({'next': destino})}")
     if not puede_resenar(request.user, el_producto):
-        messages.info(
-            request,
-            "Ya calificó este producto. Podrá comentarlo de nuevo cuando lo compre otra vez.",
-        )
+        if Resena.objects.filter(producto=el_producto, usuario=request.user).exists():
+            messages.info(
+                request,
+                "Ya calificó este producto. Podrá comentarlo de nuevo cuando lo compre otra vez.",
+            )
+        else:
+            messages.info(
+                request, "Solo puede dejar una opinión si compró este producto."
+            )
         return redirect(destino)
     formulario = FormularioResena(request.POST)
     if formulario.is_valid():
