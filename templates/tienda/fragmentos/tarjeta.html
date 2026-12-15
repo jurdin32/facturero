@@ -1,16 +1,22 @@
 {% load tiendas %}
 {# Una tarjeta del catálogo, como las del mercado: foto, precio y oferta. #}
 <a class="tarjeta" href="{{ producto.url_publica }}">
-  <div class="tarjeta-foto">
-    {% if producto.descuento %}<span class="etiqueta-oferta">-{{ producto.descuento }} %</span>{% endif %}
-    {% with foto=producto.imagen_principal %}
+  {% with foto=producto.imagen_principal %}
+    <div class="tarjeta-foto{% if not foto %} tarjeta-foto-vacia{% endif %}">
+      {% if producto.descuento %}<span class="etiqueta-oferta">-{{ producto.descuento }} %</span>{% endif %}
       {% if foto %}
         <img src="{{ foto.imagen.url }}" alt="{{ foto.alt|default:producto.nombre }}" loading="lazy">
       {% else %}
-        <span class="sin-foto">Sin foto</span>
+        <span class="sin-foto">
+          <span class="sin-foto-icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="9" cy="10" r="1.6"></circle><path d="m21 15-5-5-9 9"></path></svg>
+          </span>
+          <span>Sin foto</span>
+        </span>
       {% endif %}
-    {% endwith %}
-  </div>
+      <span class="tarjeta-ver">Ver producto <span aria-hidden="true">→</span></span>
+    </div>
+  {% endwith %}
   <div class="tarjeta-cuerpo">
     {% if mostrar_tienda and producto.tienda %}
       <span class="tarjeta-tienda">{{ producto.tienda.nombre }}</span>
@@ -20,10 +26,13 @@
       $ {{ producto.precio|floatformat:2 }}
       {% if producto.precio_anterior %}<span class="precio-antes">$ {{ producto.precio_anterior|floatformat:2 }}</span>{% endif %}
     </span>
-    {% if producto.con_stock %}
-      <span class="envio">Disponible · entrega a coordinar</span>
-    {% else %}
-      <span class="envio agotado">Agotado por ahora</span>
-    {% endif %}
+    <span class="tarjeta-pie">
+      {% if producto.con_stock %}
+        <span class="envio">Disponible · entrega a coordinar</span>
+      {% else %}
+        <span class="envio agotado">Agotado por ahora</span>
+      {% endif %}
+      <span class="tarjeta-flecha" aria-hidden="true">→</span>
+    </span>
   </div>
 </a>
