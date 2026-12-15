@@ -23,11 +23,17 @@ class BaseDeCaja(TestCase):
     """Un turno cerrado con faltante, que es el caso que se revisa."""
 
     def setUp(self) -> None:
+        from personalize_options.models import Nivel, Permiso, Rol
+
         Usuario = get_user_model()
         self.cajero = Usuario.objects.create_user("cajero", password="clave-larga-1")
         self.supervisor = Usuario.objects.create_user("supervisor", password="clave-larga-2")
-        self.supervisor.is_superuser = True
-        self.supervisor.save()
+        rol = Rol.objects.create(nombre="Supervisión de caja")
+        rol.usuarios.add(self.supervisor)
+        for opcion in ("revision_caja", "vales_caja"):
+            Permiso.objects.create(
+                rol=rol, opcion=opcion, nivel=Nivel.ESCRITURA.value
+            )
 
         self.sesion = servicios.abrir(self.cajero, Decimal("50.00"), "turno de prueba")
         servicios.registrar_movimiento(

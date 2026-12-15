@@ -43,6 +43,7 @@ se creen desde la aplicación, con dirección, salen solos.{% endcomment %}
 {% menu_activa as menu_activa %}
 {% menu_abiertos as menu_abiertos %}
 <ul class="sidenav" data-menu-ordenable>
+  {% if not solo_globales %}
   {% if "tablero" in visibles %}
     <li class="{% if menu_activa == 'tablero' %}active{% endif %}" style="order: {% orden_opcion 'tablero' %}">
       <a href="{{ el_tablero }}">
@@ -59,7 +60,9 @@ se creen desde la aplicación, con dirección, salen solos.{% endcomment %}
       </a>
     </li>
   {% endfor %}
+  {% endif %}
 
+  {% if not solo_globales %}
   {% if "facturar" in visibles or "facturas" in visibles or extras_facturar %}
     <li class="menu-grupo" style="order: {% orden_apartado 'Facturar' %}">
       <details{% if 'Facturar' in menu_abiertos %} open{% endif %}>
@@ -97,7 +100,9 @@ se creen desde la aplicación, con dirección, salen solos.{% endcomment %}
       </details>
     </li>
   {% endif %}
+  {% endif %}
 
+  {% if not solo_globales %}
   {% if "notas_credito" in visibles or "notas_debito" in visibles or "liquidaciones_compra" in visibles or "guias_remision" in visibles or "retenciones" in visibles or extras_comprobantes %}
     <li class="menu-grupo" style="order: {% orden_apartado 'Comprobantes' %}">
       <details{% if 'Comprobantes' in menu_abiertos %} open{% endif %}>
@@ -159,7 +164,9 @@ se creen desde la aplicación, con dirección, salen solos.{% endcomment %}
       </details>
     </li>
   {% endif %}
+  {% endif %}
 
+  {% if not solo_globales %}
   {% if "productos" in visibles or "clientes" in visibles or "conductores" in visibles or "vehiculos" in visibles or "inventario" in visibles or extras_catalogo %}
     <li class="menu-grupo" style="order: {% orden_apartado 'Catálogo' %}">
       <details{% if 'Catálogo' in menu_abiertos %} open{% endif %}>
@@ -220,6 +227,7 @@ se creen desde la aplicación, con dirección, salen solos.{% endcomment %}
         </ul>
       </details>
     </li>
+  {% endif %}
   {% endif %}
 
   {% if not ocultar_tienda %}
@@ -309,7 +317,7 @@ se creen desde la aplicación, con dirección, salen solos.{% endcomment %}
           <span class="mif-chevron-down menu-grupo-flecha" aria-hidden="true"></span>
         </summary>
         <ul class="menu-submenu" data-menu-ordenable>
-          {% if "configuracion" in visibles %}
+          {% if "configuracion" in visibles and not solo_globales %}
             <li class="{% if menu_activa == 'configuracion' %}active{% endif %}" style="order: {% orden_opcion 'configuracion' %}">
               <a href="{{ la_configuracion }}">
                 <span class="mif-cog icon"></span>
@@ -391,6 +399,7 @@ se creen desde la aplicación, con dirección, salen solos.{% endcomment %}
   {% comment %}Los apartados y las opciones que se creen desde la aplicación: salen
   solos, con tal de que lleven dirección y el usuario pueda leerlos.{% endcomment %}
   {% for apartado, nuevas in apartados_nuevos %}
+    {% if not solo_globales or apartado == "Ayuda" %}
     <li class="menu-grupo" style="order: {% orden_apartado apartado %}">
       <details{% if apartado in menu_abiertos %} open{% endif %}>
         <summary>
@@ -410,6 +419,7 @@ se creen desde la aplicación, con dirección, salen solos.{% endcomment %}
         </ul>
       </details>
     </li>
+    {% endif %}
   {% endfor %}
 
 </ul>

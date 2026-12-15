@@ -11,7 +11,7 @@ from typing import Any, Optional
 
 from configuracion.tienda_contexto import fijar_tienda, soltar_tienda
 
-__all__ = ["TiendaActivaMiddleware"]
+__all__ = ["SuperadminGlobalMiddleware", "TiendaActivaMiddleware"]
 
 
 class TiendaActivaMiddleware:
@@ -65,3 +65,51 @@ class TiendaActivaMiddleware:
             return Tienda.objects.filter(slug=primero, activa=True).first()
         except Exception:  # noqa: BLE001
             return None
+
+
+class SuperadminGlobalMiddleware:
+    """El superadministrador no es un comercio: solo entra a las acciones globales.
+
+    Las pantallas del negocio (facturar, catálogo, caja, contabilidad, reportes…) y
+    las de una tienda no son suyas; si intenta abrirlas se le lleva al control
+    monetario. El admin de Django, la seguridad global, los ajustes y las opciones
+    siguen abiertos para él.
+    """
+
+    PREFIJOS_GLOBALES = (
+        "/panel_usuario/control",
+        "/panel_usuario/seguridad",
+        "/panel_usuario/admin",
+        "/panel_usuario/multitienda",
+        "/panel_usuario/reportes/manual",
+        "/panel_usuario/entrar",
+        "/panel_usuario/salir",
+        "/panel_usuario/cambiar-clave",
+        "/panel_usuario/bloquear",
+        "/panel_usuario/bloqueado",
+        "/panel_usuario/desbloquear",
+    )
+
+    def __init__(self, get_response: Any) -> None:
+        self.get_response = get_response
+
+    def __call__(self, request: Any) -> Any:
+        if self._restringir(request):
+            from django.shortcuts import redirect
+
+            return redirect("multitienda:control")
+        return self.get_response(request)
+
+    def _restringir(self, request: Any) -> bool:
+        from .servicios import es_superadmin_global
+
+        usuario = getattr(request, "user", None)
+        if not es_superadmin_global(usuario):
+            return False
+        ruta = request.path or ""
+        if not ruta.startswith("/panel_usuario/"):
+            return False
+        return not any(
+            ruta == prefijo or ruta.startswith(prefijo + "/")
+            for prefijo in self.PREFIJOS_GLOBALES
+        )

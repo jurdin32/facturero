@@ -92,13 +92,13 @@
 
     <main class="contenido">
 
-      {% if messages or sin_emisor and request.user.is_authenticated and not ocultar_aviso_emisor and not aviso_emisor %}
+      {% if messages or sin_emisor and request.user.is_authenticated and not ocultar_aviso_emisor and not aviso_emisor and not solo_globales %}
         <div class="avisos">
           {% for aviso in messages %}
             {# Sin JavaScript se lee aquí; con JavaScript, interfaz.js lo pasa a aviso flotante de Metro. #}
             <div class="aviso aviso-{{ aviso.tags|default:'info' }}" data-aviso="{{ aviso.tags|default:'info' }}">{{ aviso }}</div>
           {% endfor %}
-          {% if sin_emisor and request.user.is_authenticated and not ocultar_aviso_emisor and not aviso_emisor %}
+          {% if sin_emisor and request.user.is_authenticated and not ocultar_aviso_emisor and not aviso_emisor and not solo_globales %}
             <div class="aviso aviso-warning">
               Todavía no hay configuración del emisor. Sin ella no se puede firmar nada:
               <a href="{% url 'configuracion:sri' %}">configúrela con su certificado .p12</a>.
@@ -118,7 +118,7 @@
         <span class="pie-texto">
           <span class="pie-titulo">Facturación electrónica del SRI</span>
           <span class="pie-nota">
-            {% if emisor %}{{ emisor.razon_social }} · RUC <span class="cifra">{{ emisor.ruc }}</span>{% else %}Sin configuración del emisor{% endif %}
+            {% if emisor %}{{ emisor.razon_social }} · RUC <span class="cifra">{{ emisor.ruc }}</span>{% elif solo_globales %}Panel de la plataforma{% else %}Sin configuración del emisor{% endif %}
           </span>
         </span>
       </div>

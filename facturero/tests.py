@@ -229,7 +229,7 @@ class PruebasDeLaApariencia(TestCase):
                 },
             )
             self.assertRedirects(respuesta, "/panel_usuario/seguridad/ajustes/")
-            panel = self.client.get("/panel_usuario/contabilidad/").content.decode()
+            panel = self.client.get("/panel_usuario/control/").content.decode()
             self.assertIn("--marca: #ff5500", panel)
             self.assertIn("--marca-osc: #d14600", panel)
             self.assertIn("--lateral-fondo: #14532d", panel)
@@ -397,10 +397,51 @@ class PruebasDelMenu(TestCase):
             fetch_redirect_response=False,
         )
 
+    def test_el_superadmin_solo_ve_las_acciones_globales(self) -> None:
+        dueno = User.objects.create_superuser("dueno-global", "dueno@example.com", "clave")
+        self.client.force_login(dueno)
+
+        pagina = self._pagina("/panel_usuario/control/")
+        for etiqueta in (
+            "Control monetario",
+            "Tiendas",
+            "Roles y permisos",
+            "Usuarios y sus roles",
+            "Opciones de la aplicación",
+            "Ajustes de la aplicación",
+            "Ordenar el menú",
+            "Administración",
+        ):
+            self.assertIn(etiqueta, pagina, etiqueta)
+        self.assertNotIn("Todavía no hay configuración del emisor", pagina)
+        for etiqueta in (
+            "Configuración del SRI",
+            "Nueva factura",
+            "Productos y servicios",
+            "Caja del turno",
+            "Plan de cuentas",
+            "Reportes y estadísticas",
+        ):
+            self.assertNotIn(etiqueta, pagina, etiqueta)
+
+        for ruta in (
+            "/panel_usuario/",
+            "/panel_usuario/facturar/",
+            "/panel_usuario/configuracion/sri/",
+            "/panel_usuario/catalogos/productos/",
+            "/panel_usuario/contabilidad/",
+        ):
+            with self.subTest(ruta=ruta):
+                self.assertRedirects(
+                    self.client.get(ruta),
+                    "/panel_usuario/control/",
+                    fetch_redirect_response=False,
+                )
+
     def test_el_superadmin_si_ve_la_administracion_en_el_menu(self) -> None:
         dueno = User.objects.create_superuser("dueno-admin-menu", "dueno@example.com", "clave")
         self.client.force_login(dueno)
-        pagina = self._pagina("/panel_usuario/")
+        pagina = self._pagina("/panel_usuario/control/")
         self.assertIn("/panel_usuario/admin/", pagina)
         self.assertIn("Administración", pagina)
 

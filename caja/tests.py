@@ -172,10 +172,15 @@ class LasDosCopiasDelActa(TestCase):
     """El acta se imprime entera para quien supervisa y sin saldos para el cajero."""
 
     def setUp(self) -> None:
+        from personalize_options.models import Nivel, Permiso, Rol
+
         self.cajero = get_user_model().objects.create_user("cajero-acta", password="x")
         self.jefe = get_user_model().objects.create_user("jefe-acta", password="y")
-        self.jefe.is_superuser = True
-        self.jefe.save()
+        rol = Rol.objects.create(nombre="Revisión de caja")
+        rol.usuarios.add(self.jefe)
+        Permiso.objects.create(
+            rol=rol, opcion="revision_caja", nivel=Nivel.LECTURA.value
+        )
 
         self.sesion = servicios.abrir(self.cajero, Decimal("50.00"))
         servicios.registrar_movimiento(

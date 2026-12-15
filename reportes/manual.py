@@ -426,6 +426,10 @@ QUE_HACE: dict[str, str] = {
     "movimientos_tienda": (
         "La consulta de los movimientos monetarios y la ganancia de la propia tienda."
     ),
+    "ordenar_menu": (
+        "El orden de las opciones del menú: se mueven arrastrando o con las flechas "
+        "para que cada usuario vea primero lo que más usa."
+    ),
     "tablero": "Lo facturado en los últimos días, lo que pide atención y los avisos del turno.",
     "facturar": "La hoja de la factura: cliente, líneas del catálogo, IVA y totales.",
     "facturas": "Las facturas emitidas, con filtros por fecha, cliente y estado ante el SRI.",

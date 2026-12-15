@@ -136,7 +136,7 @@ class PruebasDeLosReportes(TestCase):
     """Cada reporte devuelve una tabla y cada salida responde."""
 
     def setUp(self) -> None:
-        self.jefe = User.objects.create_superuser("quien-reporta", "jefe@ejemplo.ec", "clave-de-pruebas")
+        self.jefe = User.objects.create_user("quien-reporta", password="clave-de-pruebas")
         self.client.force_login(self.jefe)
         self.filtro = resolver({"periodo": "anio"})
 
@@ -340,8 +340,8 @@ class PruebasDeLaExperienciaDeReportes(TestCase):
         from personalize_options import ajustes
 
         self.ajustes = ajustes
-        self.jefe = User.objects.create_superuser(
-            "quien-reporta-ui", "jefe@ejemplo.ec", "clave-de-pruebas"
+        self.jefe = User.objects.create_user(
+            "quien-reporta-ui", password="clave-de-pruebas"
         )
         self.client.force_login(self.jefe)
 

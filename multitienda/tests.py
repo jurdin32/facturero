@@ -503,7 +503,7 @@ class PruebasDeTiendas(TestCase):
 
     def test_el_dueno_genera_enlaces_desde_tiendas_sin_una_opcion_duplicada(self):
         self.assertFalse(Opcion.objects.filter(clave="enlaces_registro").exists())
-        menu = self.client.get("/panel_usuario/contabilidad/")
+        menu = self.client.get("/panel_usuario/control/")
         self.assertNotContains(menu, "Enlaces de registro")
         self.assertContains(menu, "/panel_usuario/control/tiendas/")
         control = self.client.get(reverse("multitienda:control"))

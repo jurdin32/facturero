@@ -416,7 +416,7 @@ class PruebasDeLasOpciones(TestCase):
             url="/merma/", icono="database", orden=99,
         )
 
-        pagina = self.client.get("/panel_usuario/").content.decode()
+        pagina = self.client.get("/panel_usuario/control/").content.decode()
 
         self.assertIn("Merma de bodega", pagina)
         self.assertIn('href="/merma/"', pagina)
@@ -424,7 +424,7 @@ class PruebasDeLasOpciones(TestCase):
     def test_una_opción_sin_dirección_no_sale_en_el_menú(self) -> None:
         Opcion.objects.create(clave="merma", nombre="Merma", grupo="Sistema", orden=99)
 
-        self.assertNotIn("Merma", self.client.get("/panel_usuario/").content.decode())
+        self.assertNotIn("Merma", self.client.get("/panel_usuario/control/").content.decode())
 
     def test_la_opción_nueva_sale_en_el_asistente_del_rol(self) -> None:
         Opcion.objects.create(clave="merma", nombre="Merma", grupo="Sistema", orden=99)

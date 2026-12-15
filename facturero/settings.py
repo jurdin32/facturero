@@ -89,6 +89,8 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     # Bloquea la pantalla tras un rato sin usar la aplicación (ver facturero/sesion.py).
     'facturero.sesion.BloqueoPorInactividad',
+    # El superadministrador no es un comercio: solo entra a las acciones globales.
+    'multitienda.middleware.SuperadminGlobalMiddleware',
 ]
 
 ROOT_URLCONF = 'facturero.urls'

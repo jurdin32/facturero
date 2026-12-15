@@ -33,6 +33,7 @@ __all__ = [
     "clonar_rol_para_tienda",
     "crear_rol_de_tienda",
     "es_administrador_de_tienda",
+    "es_superadmin_global",
     "etiqueta_de_rol",
     "guardar_rol_de_tienda",
     "opciones_para_roles_de_tienda",
@@ -95,6 +96,15 @@ def puede_controlar(usuario: Any) -> bool:
     return bool(
         getattr(usuario, "is_authenticated", False)
         and getattr(usuario, "is_superuser", False)
+    )
+
+
+def es_superadmin_global(usuario: Any) -> bool:
+    """El superadministrador que no es un comercio: solo gestiona la plataforma."""
+    return bool(
+        getattr(usuario, "is_authenticated", False)
+        and getattr(usuario, "is_superuser", False)
+        and tienda_de_usuario(usuario) is None
     )
 
 
@@ -441,6 +451,7 @@ _SOLO_PLATAFORMA = {
     "roles",
     "usuarios",
     "opciones",
+    "ordenar_menu",
     "ajustes",
 }
 

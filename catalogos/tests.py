@@ -743,20 +743,18 @@ class PruebasDeEliminarProducto(TestCase):
         self.assertEqual(ficha_ajena.status_code, 404)
 
     def test_el_superadmin_sin_tienda_no_ve_productos_de_ninguna_tienda(self) -> None:
-        producto = self._producto("PRODUCTO DE COMPUVENTAS", self.tienda)
+        from django.urls import reverse
+
+        self._producto("PRODUCTO DE COMPUVENTAS", self.tienda)
         superadmin = User.objects.create_superuser(
             "superadmin-catalogo", "superadmin@example.com", "x"
         )
         self.client.force_login(superadmin)
 
+        # El superadmin no es un comercio: el catálogo lo lleva al control global.
         listado = self.client.get("/panel_usuario/catalogos/productos/")
-
-        self.assertNotContains(listado, "PRODUCTO DE COMPUVENTAS")
-        self.assertEqual(
-            self.client.get(
-                f"/panel_usuario/catalogos/productos/{producto.pk}/"
-            ).status_code,
-            404,
+        self.assertRedirects(
+            listado, reverse("multitienda:control"), fetch_redirect_response=False
         )
 
     def test_eliminar_exige_post(self) -> None:

@@ -6,6 +6,7 @@ from typing import Any, Dict
 
 from .servicios import (
     es_administrador_de_tienda,
+    es_superadmin_global,
     puede_controlar,
     tienda_de_usuario,
 )
@@ -23,4 +24,5 @@ def contexto_de_tiendas(request: Any) -> Dict[str, Any]:
         "ocultar_tienda": bool(
             getattr(usuario, "is_superuser", False) and tienda is None
         ),
+        "solo_globales": es_superadmin_global(usuario),
     }
