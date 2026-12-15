@@ -7764,3 +7764,121 @@ input[type="checkbox"]:disabled::before {
   from { transform: translateY(8px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
 }
+
+
+/* Vista previa del banner de la tienda en la configuración. */
+.vista-previa-banner {
+  margin: 0 0 var(--e4);
+  padding: var(--e4);
+  border: 1px solid var(--linea);
+  border-radius: 14px;
+  background: var(--fondo);
+}
+.vista-previa-banner-cabecera { margin-bottom: .75rem; }
+.vista-previa-eyebrow {
+  margin: 0 0 .15rem;
+  color: var(--tinta);
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.vista-previa-banner-cabecera .ayuda { margin: 0; }
+.banner-demo {
+  --banner-color: #1570ef;
+  overflow: hidden;
+  border-radius: 16px;
+  background: linear-gradient(125deg,
+    color-mix(in srgb, var(--banner-color) 78%, #000 22%),
+    var(--banner-color));
+  color: #fff;
+  box-shadow: 0 14px 32px rgba(16, 24, 40, .18);
+}
+.banner-demo-hero {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1.3rem 1.4rem;
+  background: radial-gradient(circle at 88% 8%, rgba(255, 255, 255, .2), transparent 34%);
+}
+.banner-demo-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 62px;
+  height: 62px;
+  border: 2px solid rgba(255, 255, 255, .3);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, .16);
+  color: #fff;
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+.banner-demo-datos { flex: 1; min-width: 0; }
+.banner-demo-titulo { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; margin-bottom: .55rem; }
+.banner-demo-titulo h2 { margin: 0; color: #fff; font-size: 1.35rem; font-weight: 800; line-height: 1.2; }
+.banner-demo-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .18rem .55rem;
+  border: 1px solid rgba(255, 255, 255, .2);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+  font-size: .66rem;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.banner-demo-punto { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 2px rgba(74, 222, 128, .25); }
+.banner-demo-resena { color: rgba(255, 255, 255, .86); font-size: .86rem; line-height: 1.55; overflow-wrap: anywhere; }
+.banner-demo-resena p { margin: 0 0 .4rem; }
+.banner-demo-resena p:last-child { margin-bottom: 0; }
+.banner-demo-resena strong,
+.banner-demo-resena b { color: #fff; }
+.banner-demo-resena h2,
+.banner-demo-resena h3,
+.banner-demo-resena h4 { margin: .15rem 0 .3rem; color: #fff; font-size: .98rem; font-weight: 800; }
+.banner-demo-resena ul,
+.banner-demo-resena ol { margin: .2rem 0 .45rem 1.15rem; padding: 0; }
+.banner-demo-resena li { margin: .1rem 0; }
+.banner-demo-resena a { color: #fff; text-decoration: underline; }
+.banner-demo-resena blockquote {
+  margin: .35rem 0;
+  padding-left: .65rem;
+  border-left: 2px solid rgba(255, 255, 255, .4);
+  color: rgba(255, 255, 255, .85);
+}
+.banner-demo-promo {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  padding: .75rem 1.4rem;
+  border-top: 1px solid rgba(255, 255, 255, .16);
+  background: rgba(0, 0, 0, .16);
+  color: rgba(255, 255, 255, .86);
+  font-size: .76rem;
+}
+.banner-demo-promo strong { display: block; color: #fff; font-size: .8rem; }
+.banner-demo-promo small { display: block; color: rgba(255, 255, 255, .75); font-size: .7rem; }
+.banner-demo-promo-icono {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .16);
+  color: #fff;
+  font-weight: 800;
+}
+
+/* La configuración de la tienda con sus campos en dos columnas y la reseña a lo ancho. */
+.configuracion-tienda .formulario-rejilla { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 760px) {
+  .configuracion-tienda .formulario-rejilla { grid-template-columns: minmax(0, 1fr); }
+  .banner-demo-hero { padding: 1rem; }
+  .banner-demo-avatar { width: 54px; height: 54px; border-radius: 15px; font-size: 1.25rem; }
+  .banner-demo-titulo h2 { font-size: 1.15rem; }
+}

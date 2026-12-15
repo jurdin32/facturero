@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 {% load static %}
+{% block estilos %}
+  <link rel="stylesheet" href="{% static 'richtexteditor/rte_theme_default.min.css' %}?v={{ sello_estatico }}">
+{% endblock %}
 {% block titulo %}{{ titulo_seccion }}{% endblock %}
 {% block contenido %}
 <div class="titulo-fila">
@@ -33,6 +36,7 @@
       {% endif %}
     {% endif %}{% endfor %}
   </div>
+  {% include "multitienda/_vista_previa_banner.html" %}
   <h2 class="bloque-titulo bloque-subtitulo">Usuario administrador</h2>
   <p class="ayuda">Cada tienda necesita una persona administradora que pueda crear sus demás usuarios.</p>
   <div class="formulario-rejilla">
@@ -52,4 +56,5 @@
   <script src="{% static 'richtexteditor/plugins/all_plugins.min.js' %}?v={{ sello_estatico }}"></script>
   <script src="{% static 'richtexteditor/lang/rte-lang-es.js' %}?v={{ sello_estatico }}"></script>
   <script src="{% static 'js/editor_rico.js' %}?v={{ sello_estatico }}"></script>
+  <script src="{% static 'js/vista_previa_banner.js' %}?v={{ sello_estatico }}"></script>
 {% endblock %}

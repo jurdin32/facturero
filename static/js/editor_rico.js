@@ -35,6 +35,14 @@
     });
   }
 
+  function ponerValor(campo, html) {
+    if (!campo || campo.value === html) {
+      return;
+    }
+    campo.value = html;
+    campo.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
   function sincronizar(formulario) {
     if (!formulario) {
       return;
@@ -46,7 +54,7 @@
         var campo = caja.querySelector("[data-campo]");
         var instancia = host ? editores[host.id] : null;
         if (campo && instancia) {
-          campo.value = instancia.getHTMLCode();
+          ponerValor(campo, instancia.getHTMLCode());
         }
       }
     );
@@ -92,7 +100,7 @@
     editores[id] = instancia;
     instancia.setHTMLCode(campo.value || "");
     instancia.attachEvent("change", function () {
-      campo.value = instancia.getHTMLCode();
+      ponerValor(campo, instancia.getHTMLCode());
     });
 
     var formulario = caja.closest("form");

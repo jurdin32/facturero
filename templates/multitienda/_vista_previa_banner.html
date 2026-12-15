@@ -1,0 +1,27 @@
+<div class="vista-previa-banner" data-banner-preview>
+  <div class="vista-previa-banner-cabecera">
+    <div>
+      <p class="vista-previa-eyebrow">Vista previa del banner</p>
+      <p class="ayuda">Así se verá la cabecera de la tienda con el nombre, el color y la reseña.</p>
+    </div>
+  </div>
+  <div class="banner-demo" data-banner-preview-caja
+       style="--banner-color: {{ tienda.color_primario|default:'#1570ef' }};">
+    <div class="banner-demo-hero">
+      <span class="banner-demo-avatar" data-banner-preview-avatar aria-hidden="true">{{ tienda.nombre|slice:":1"|upper|default:"T" }}</span>
+      <div class="banner-demo-datos">
+        <div class="banner-demo-titulo">
+          <h2 data-banner-preview-nombre>{{ tienda.nombre|default:"Nombre de la tienda" }}</h2>
+          <span class="banner-demo-estado"><span class="banner-demo-punto" aria-hidden="true"></span>Tienda abierta</span>
+        </div>
+        <div class="banner-demo-resena" data-banner-preview-resena>
+          {% if tienda.resena %}{{ tienda.resena_html }}{% elif tienda.descripcion %}<p>{{ tienda.descripcion }}</p>{% else %}<p>Productos publicados con factura electrónica y atención directa.</p>{% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="banner-demo-promo">
+      <span class="banner-demo-promo-icono" aria-hidden="true">✓</span>
+      <span><strong>Catálogo en línea</strong><small>Factura electrónica y atención directa</small></span>
+    </div>
+  </div>
+</div>

@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% load static %}
 {% load personalize_options %}
+{% block estilos %}
+  <link rel="stylesheet" href="{% static 'richtexteditor/rte_theme_default.min.css' %}?v={{ sello_estatico }}">
+{% endblock %}
 {% block titulo %}Datos de la tienda{% endblock %}
 {% block contenido %}
 <div class="titulo-fila">
@@ -18,7 +21,7 @@
   </div>
 </div>
 {% if puede_escribir_configuracion %}
-<form method="post" class="bloque">
+<form method="post" class="bloque configuracion-tienda">
   {% csrf_token %}
   {% if formulario.non_field_errors %}
     <div class="aviso aviso-error">{{ formulario.non_field_errors }}</div>
@@ -42,6 +45,7 @@
       {% for error in formulario.resena.errors %}<p class="error-campo">{{ error }}</p>{% endfor %}
     </div>
   </div>
+  {% include "multitienda/_vista_previa_banner.html" %}
   <p class="ayuda">Dirección pública: <strong>{{ tienda.url_publica }}</strong> · RUC <strong class="cifra">{{ tienda.ruc|default:"—" }}</strong></p>
   <div class="acciones-fila acciones-separadas">
     <button type="submit" class="button primary"><span class="mif-checkmark"></span> Guardar configuración</button>
@@ -61,4 +65,5 @@
   <script src="{% static 'richtexteditor/plugins/all_plugins.min.js' %}?v={{ sello_estatico }}"></script>
   <script src="{% static 'richtexteditor/lang/rte-lang-es.js' %}?v={{ sello_estatico }}"></script>
   <script src="{% static 'js/editor_rico.js' %}?v={{ sello_estatico }}"></script>
+  <script src="{% static 'js/vista_previa_banner.js' %}?v={{ sello_estatico }}"></script>
 {% endblock %}

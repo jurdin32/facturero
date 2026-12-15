@@ -115,6 +115,9 @@ class PruebasDeTiendas(TestCase):
         self.assertContains(pagina, "data-editor-rico")
         self.assertContains(pagina, 'name="resena"')
         self.assertContains(pagina, "editor_rico.js")
+        self.assertContains(pagina, "rte_theme_default.min.css")
+        self.assertContains(pagina, "data-banner-preview")
+        self.assertContains(pagina, "vista_previa_banner.js")
 
     def test_el_dueno_crea_una_tienda_con_su_administrador(self):
         respuesta = self.client.post(
