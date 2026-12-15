@@ -4275,7 +4275,6 @@ body { background: var(--fondo); color: var(--tinta); }
 .barra-superior a { color: rgba(255, 255, 255, .9); }
 .barra-superior a:hover { color: #fff; text-decoration: underline; }
 .barra-superior-mensaje { margin: 0 auto; color: #fff; font-size: .77rem; }
-.barra-superior-extra { color: rgba(255, 255, 255, .85); white-space: nowrap; }
 
 .cabecera { box-shadow: 0 1px 0 var(--linea); }
 .cabecera-fila { padding: .85rem 0; gap: 1.15rem; }
@@ -4593,7 +4592,6 @@ body { background: var(--fondo); color: var(--tinta); }
 
 @media (max-width: 980px) {
   .barra-superior-mensaje { display: none; }
-  .barra-superior-extra { display: none; }
   .portada-promos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .portada-hero-caja { padding: 2.2rem 0 2.4rem; gap: 2rem; }
 }
