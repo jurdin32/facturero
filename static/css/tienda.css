@@ -1856,7 +1856,8 @@ input[type="checkbox"]:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--m
 
 .contacto-vendedor h2 {
   margin: 0 0 .2rem;
-  font-size: 1.1rem;
+  font-size: 1.05rem;
+  letter-spacing: -.01em;
 }
 
 .contacto-vendedor p {
@@ -1922,6 +1923,10 @@ input[type="checkbox"]:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--m
 
 .producto-principal { min-width: 0; }
 
+.producto-principal > .ficha-caja {
+  margin-top: 0;
+}
+
 .producto-lateral {
   position: sticky;
   top: 1rem;
@@ -1960,15 +1965,14 @@ input[type="checkbox"]:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--m
   justify-content: space-between;
   align-items: baseline;
   gap: .5rem;
-  margin-bottom: .5rem;
+  margin-bottom: .45rem;
 }
 
 .categorias-tienda-lateral h2 {
   margin: 0;
-  font-size: .78rem;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  color: var(--tinta-3);
+  font-size: 1.05rem;
+  letter-spacing: -.01em;
+  color: var(--tinta);
 }
 
 .categorias-laterales-cabecera .enlace { font-size: .78rem; }
@@ -1981,7 +1985,7 @@ input[type="checkbox"]:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--m
 
 .categorias-tienda-lateral li a {
   display: block;
-  padding: .28rem 0;
+  padding: .3rem 0;
   color: var(--tinta-2);
   font-size: .88rem;
 }
