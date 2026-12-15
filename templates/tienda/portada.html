@@ -117,34 +117,6 @@
   </div>
 </section>
 
-<section class="portada-beneficios" aria-label="Beneficios de comprar aquí">
-  <div class="lienzo portada-beneficios-caja">
-    <div class="portada-beneficio">
-      <span class="portada-beneficio-icono" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path><path d="M8 13h8"></path><path d="M8 17h5"></path></svg>
-      </span>
-      <span><strong>Factura electrónica</strong><small>Se emite al confirmar su pedido</small></span>
-    </div>
-    <div class="portada-beneficio">
-      <span class="portada-beneficio-icono" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><path d="M3 6h18"></path><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
-      </span>
-      <span><strong>Compra sin vueltas</strong><small>Sin cuenta obligatoria</small></span>
-    </div>
-    <div class="portada-beneficio">
-      <span class="portada-beneficio-icono" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-5a8 8 0 0 1 8-8h2a8 8 0 0 1 8 2z"></path></svg>
-      </span>
-      <span><strong>Chat directo</strong><small>Resuelva sus dudas al instante</small></span>
-    </div>
-    <div class="portada-beneficio">
-      <span class="portada-beneficio-icono" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v10H3z"></path><path d="M14 10h4l3 3v4h-7z"></path><circle cx="7.5" cy="17.5" r="1.8"></circle><circle cx="17.5" cy="17.5" r="1.8"></circle></svg>
-      </span>
-      <span><strong>Entrega coordinada</strong><small>Acuerde los detalles con el vendedor</small></span>
-    </div>
-  </div>
-</section>
 
 {% include "tienda/fragmentos/reputacion.html" %}
 
@@ -193,7 +165,7 @@
               </span>
               <span class="categoria-tarjeta-texto">
                 <strong>{{ categoria.nombre }}</strong>
-                <small>Ver los productos</small>
+                <small>{{ categoria.total_publicados }} producto{{ categoria.total_publicados|pluralize }}</small>
               </span>
               <span class="categoria-tarjeta-flecha" aria-hidden="true">→</span>
             </a>
@@ -202,6 +174,41 @@
       </div>
     </section>
   {% endif %}
+
+  <section class="seccion-portada portada-promos-seccion">
+    <div class="lienzo">
+      <div class="portada-promos">
+        <a class="portada-promo portada-promo-1" href="{% if mercado %}{% url 'tienda:explorar' %}?oferta=1{% else %}{% url_tienda 'ofertas' %}{% endif %}">
+          <span class="portada-promo-icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 11.4 4.2A2 2 0 0 0 10 3.6H4.6a1 1 0 0 0-1 1V10a2 2 0 0 0 .6 1.4l9.2 9.2a2 2 0 0 0 2.8 0l4.4-4.4a2 2 0 0 0 0-2.8z"></path><circle cx="7.5" cy="7.5" r="1.2"></circle></svg>
+          </span>
+          <span><small>Ofertas de la semana</small><strong>Ahorre en lo que necesita</strong></span>
+          <span class="portada-promo-accion">Ver ofertas →</span>
+        </a>
+        <a class="portada-promo portada-promo-2" href="{% url 'tienda:explorar' %}">
+          <span class="portada-promo-icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18l-2-5H5z"></path><path d="M4 9v11h16V9"></path><path d="M9 20v-6h6v6"></path></svg>
+          </span>
+          <span><small>Mercado Factiz</small><strong>Descubra más tiendas</strong></span>
+          <span class="portada-promo-accion">Explorar →</span>
+        </a>
+        <a class="portada-promo portada-promo-3" href="{% url_tienda 'seguimiento' %}">
+          <span class="portada-promo-icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v10H3z"></path><path d="M14 10h4l3 3v4h-7z"></path><circle cx="7.5" cy="17.5" r="1.8"></circle><circle cx="17.5" cy="17.5" r="1.8"></circle></svg>
+          </span>
+          <span><small>Compra sencilla</small><strong>Siga su pedido en línea</strong></span>
+          <span class="portada-promo-accion">Ver pedidos →</span>
+        </a>
+        <a class="portada-promo portada-promo-4" href="{% url_tienda 'mensajes' %}">
+          <span class="portada-promo-icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-5a8 8 0 0 1 8-8h2a8 8 0 0 1 8 2z"></path></svg>
+          </span>
+          <span><small>Atención directa</small><strong>Hable con la tienda</strong></span>
+          <span class="portada-promo-accion">Escribir →</span>
+        </a>
+      </div>
+    </div>
+  </section>
 
   {% if ofertas %}
     <section class="seccion seccion-portada">
@@ -284,4 +291,33 @@
     </div>
   </section>
 {% endif %}
+<section class="portada-beneficios" aria-label="Beneficios de comprar aquí">
+  <div class="lienzo portada-beneficios-caja">
+    <div class="portada-beneficio">
+      <span class="portada-beneficio-icono" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path><path d="M8 13h8"></path><path d="M8 17h5"></path></svg>
+      </span>
+      <span><strong>Factura electrónica</strong><small>Se emite al confirmar su pedido</small></span>
+    </div>
+    <div class="portada-beneficio">
+      <span class="portada-beneficio-icono" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><path d="M3 6h18"></path><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+      </span>
+      <span><strong>Compra sin vueltas</strong><small>Sin cuenta obligatoria</small></span>
+    </div>
+    <div class="portada-beneficio">
+      <span class="portada-beneficio-icono" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-5a8 8 0 0 1 8-8h2a8 8 0 0 1 8 2z"></path></svg>
+      </span>
+      <span><strong>Chat directo</strong><small>Resuelva sus dudas al instante</small></span>
+    </div>
+    <div class="portada-beneficio">
+      <span class="portada-beneficio-icono" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v10H3z"></path><path d="M14 10h4l3 3v4h-7z"></path><circle cx="7.5" cy="17.5" r="1.8"></circle><circle cx="17.5" cy="17.5" r="1.8"></circle></svg>
+      </span>
+      <span><strong>Entrega coordinada</strong><small>Acuerde los detalles con el vendedor</small></span>
+    </div>
+  </div>
+</section>
+
 {% endblock %}

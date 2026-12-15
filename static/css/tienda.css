@@ -4142,3 +4142,117 @@ body { background: var(--fondo); color: var(--tinta); }
   padding: 1.25rem;
 }
 .portada-resalte { background: transparent; }
+
+/* Tarjetas promocionales al estilo marketplace */
+
+.portada-promos-seccion { padding: .4rem 0 1.2rem; }
+
+.portada-promos {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.portada-promo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 154px;
+  padding: 1.05rem 1.1rem;
+  overflow: hidden;
+  border-radius: 14px;
+  color: #fff;
+  text-decoration: none;
+  box-shadow: 0 4px 16px rgba(16, 24, 40, .08);
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+
+.portada-promo::after {
+  content: "";
+  position: absolute;
+  right: -34px;
+  bottom: -48px;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .12);
+  pointer-events: none;
+}
+
+.portada-promo:hover {
+  color: #fff;
+  box-shadow: 0 12px 26px rgba(16, 24, 40, .16);
+  transform: translateY(-3px);
+}
+
+.portada-promo-1 { background: linear-gradient(130deg, #1e4fd8, #3b82f6); }
+.portada-promo-2 { background: linear-gradient(130deg, #0f766e, #14b8a6); }
+.portada-promo-3 { background: linear-gradient(130deg, #6d28d9, #a855f7); }
+.portada-promo-4 { background: linear-gradient(130deg, #c2410c, #f59e0b); }
+
+.portada-promo-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  margin-bottom: .75rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .2);
+}
+
+.portada-promo-icono svg { width: 20px; height: 20px; }
+
+.portada-promo small {
+  display: block;
+  color: rgba(255, 255, 255, .82);
+  font-size: .66rem;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+
+.portada-promo strong {
+  display: block;
+  max-width: 15ch;
+  margin: .12rem 0 .6rem;
+  color: #fff;
+  font-size: .98rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.portada-promo-accion {
+  margin-top: auto;
+  color: #fff;
+  font-size: .73rem;
+  font-weight: 700;
+  opacity: .92;
+}
+
+.categoria-tarjeta small {
+  display: block;
+  margin-top: .08rem;
+  color: var(--tinta-3);
+  font-size: .7rem;
+  font-weight: 500;
+}
+
+.portada-beneficios {
+  margin-top: 1.4rem;
+  border-top: 1px solid var(--linea);
+  border-bottom: 0;
+}
+
+@media (max-width: 920px) {
+  .portada-promos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 520px) {
+  .portada-promos { grid-template-columns: minmax(0, 1fr); }
+  .portada-promo { min-height: 120px; }
+}
+
+@media (max-width: 900px) {
+  .cabecera { position: static; }
+}

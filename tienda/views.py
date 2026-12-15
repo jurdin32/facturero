@@ -223,11 +223,18 @@ def portada(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResp
         if len(diapositivas) == 6:
             break
 
+    categorias = list(
+        Categoria.objects.filter(activa=True, padre__isnull=True).prefetch_related("hijas")
+    )
+    for categoria in categorias:
+        rama = set(categoria.con_descendientes())
+        categoria.total_publicados = sum(
+            1 for producto in publicados if producto.categoria_id in rama
+        )
+
     contexto = {
         **_publico(tienda),
-        "categorias": Categoria.objects.filter(
-            activa=True, padre__isnull=True
-        ).prefetch_related("hijas"),
+        "categorias": categorias,
         "ofertas": ofertas,
         "destacados": destacados,
         "vendidos": list(vendidos),
@@ -275,9 +282,19 @@ def _portada_del_mercado(request: HttpRequest) -> HttpResponse:
         if len(diapositivas) == 6:
             break
 
+    categorias = list(
+        Categoria.objects.filter(activa=True, padre__isnull=True).prefetch_related("hijas")
+    )
+    for categoria in categorias:
+        rama = set(categoria.con_descendientes())
+        categoria.total_publicados = sum(
+            1 for producto in publicados if producto.categoria_id in rama
+        )
+
     contexto = {
         **_publico(None, mercado=True),
         "tiendas": _tiendas_publicas(),
+        "categorias": categorias,
         "ofertas": ofertas,
         "destacados": destacados,
         "vendidos": list(vendidos),
