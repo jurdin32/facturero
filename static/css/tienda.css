@@ -1838,3 +1838,76 @@ input[type="checkbox"]:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--m
   .chat-mensaje { max-width: 94%; }
   .chat-cabecera { flex-direction: column; }
 }
+
+/* ------------------------------------------------ contacto y WhatsApp */
+
+.contacto-vendedor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 1.2rem 0 1.6rem;
+  padding: 1rem 1.2rem;
+  border-radius: var(--radio);
+  background: var(--blanco);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, .06);
+}
+
+.contacto-vendedor h2 {
+  margin: 0 0 .2rem;
+  font-size: 1.1rem;
+}
+
+.contacto-vendedor p {
+  margin: 0;
+  color: var(--tinta-3);
+  font-size: .88rem;
+}
+
+.contacto-vendedor-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem;
+}
+
+.contacto-vendedor-acciones .boton {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+}
+
+.contacto-vendedor-acciones .boton svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+
+.boton.whatsapp {
+  background: #25d366;
+  color: #fff;
+}
+
+.boton.whatsapp:hover {
+  background: #1ebe57;
+  color: #fff;
+}
+
+.contacto-vendedor-admin {
+  width: 100%;
+  font-size: .82rem !important;
+}
+
+@media (max-width: 640px) {
+  .contacto-vendedor {
+    align-items: flex-start;
+  }
+  .contacto-vendedor-acciones {
+    width: 100%;
+  }
+  .contacto-vendedor-acciones .boton {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

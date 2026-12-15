@@ -145,6 +145,15 @@ class Tienda(models.Model):
         validators=[COLOR_VALIDO],
         help_text="Color de acento de la vitrina pública.",
     )
+    whatsapp = models.CharField(
+        "WhatsApp del vendedor",
+        max_length=30,
+        blank=True,
+        help_text=(
+            "Número con código de país, por ejemplo +593 999 999 999. Si se deja "
+            "vacío, la ficha del producto no muestra el botón de WhatsApp."
+        ),
+    )
     activa = models.BooleanField(
         "activa",
         default=True,
@@ -190,6 +199,11 @@ class Tienda(models.Model):
     @property
     def paleta(self) -> dict[str, str]:
         return paleta_marca(self.color_primario)
+
+    @property
+    def whatsapp_digitos(self) -> str:
+        """El número listo para ``wa.me``: solo dígitos, con el código de país."""
+        return re.sub(r"\D", "", self.whatsapp or "")
 
     @property
     def color_oscuro(self) -> str:

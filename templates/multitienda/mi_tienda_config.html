@@ -8,7 +8,7 @@
     <h1 class="titulo">Datos de {{ tienda.nombre }}</h1>
     {% puede_leer "manual" as ver_manual %}
     <p class="subtitulo">
-      Cambie el nombre, la descripción y el color de su vitrina pública.
+      Cambie el nombre, la descripción, el color y el WhatsApp de su vitrina pública.
       {% if ver_manual %} · <a class="enlace" href="{% url 'reportes:manual' %}#datos_tienda">¿Cómo personalizar mi tienda?</a>{% endif %}
     </p>
   </div>

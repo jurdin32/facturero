@@ -74,12 +74,15 @@ SECCIONES: tuple[dict[str, Any], ...] = (
         "titulo": "Datos de la tienda y su vitrina",
         "capturas": (),
         "resumen": (
-            "El nombre, la descripción y el color con los que tu tienda se presenta en "
-            "su dirección pública."
+            "El nombre, la descripción, el color y el WhatsApp con los que tu tienda se "
+            "presenta en su dirección pública."
         ),
         "pasos": (
             "Abra «Sistema → Datos de la tienda» o el botón «Configurar tienda» de Mi tienda.",
             "Cambie el nombre visible, la descripción y el color principal de la vitrina.",
+            "Escriba el WhatsApp del vendedor con el código de país (por ejemplo "
+            "+593 999 999 999): el botón de WhatsApp de cada producto lo usa para abrir "
+            "el chat con el mensaje, el enlace y la foto del producto.",
             "Pulse «Guardar configuración»: el color se aplica enseguida en tu vitrina y "
             "en el panel de la tienda.",
             "La dirección pública (dominio.com/<dirección>/) se muestra en la misma "

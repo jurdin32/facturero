@@ -3,6 +3,13 @@
 
 {% block titulo %}{{ producto.nombre }}{% endblock %}
 {% block descripcion %}{{ producto.resumen_html|striptags|default:producto.nombre }}{% endblock %}
+{% block og_titulo %}{{ producto.nombre }}{% endblock %}
+{% block og_descripcion %}{{ producto.resumen|striptags|truncatechars:160|default:producto.nombre }}{% endblock %}
+{% block og_extra %}
+  <meta property="og:type" content="product">
+  <meta property="og:url" content="{{ producto_url_absoluta }}">
+  {% if producto_imagen_absoluta %}<meta property="og:image" content="{{ producto_imagen_absoluta }}">{% endif %}
+{% endblock %}
 
 {% block contenido %}
 <div class="lienzo">
@@ -142,7 +149,6 @@
           <p class="vendedor-linea">Factura electrónica autorizada por el SRI a su nombre.</p>
           <p class="vendedor-linea">Garantía directa con el vendedor · Entrega a coordinar.</p>
           <a class="vendedor-enlace" href="#preguntas">Hacer una pregunta al vendedor</a>
-          <a class="vendedor-enlace" href="{% url_tienda 'mensajes' %}?producto={{ producto.pk }}">Chatear con la tienda</a>
         </div>
 
         <p class="compartir">
@@ -192,6 +198,40 @@
       <p class="detalles-lista" style="margin-top:1rem">{{ producto.datos_adicionales }}</p>
     {% endif %}
   </div>
+
+  <section class="contacto-vendedor" id="contacto-vendedor">
+    <div>
+      <h2>¿Le interesa este producto?</h2>
+      <p>Escriba a la tienda para confirmar stock, entrega o cualquier detalle.</p>
+    </div>
+    <div class="contacto-vendedor-acciones">
+      {% if whatsapp_url %}
+        <a class="boton whatsapp" href="{{ whatsapp_url }}" target="_blank" rel="noopener"
+           data-whatsapp-share
+           data-producto="{{ producto.nombre }}"
+           data-precio="$ {{ producto.precio|floatformat:2 }}"
+           data-enlace="{{ producto_url_absoluta }}"
+           data-foto="{{ producto_imagen_absoluta }}">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="currentColor" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.347-.347.52-.52.174-.174.232-.298.347-.497.116-.198.058-.371-.058-.52-.116-.149-1.043-2.512-1.43-3.44-.377-.905-.76-.782-1.043-.797-.27-.014-.58-.017-.89-.017-.31 0-.813.116-1.238.58-.425.463-1.62 1.582-1.62 3.86 0 2.279 1.66 4.48 1.891 4.79.232.31 3.267 5.223 7.914 7.112 1.104.477 1.963.762 2.636.975 1.104.35 2.107.301 2.902.182.885-.132 2.717-1.111 3.102-2.184.385-1.074.385-1.994.27-2.184-.116-.19-.425-.29-.722-.44zM12 2a10 10 0 0 0-8.6 15.1L2 22l5.05-1.33A10 10 0 1 0 12 2zm0 18.2a8.17 8.17 0 0 1-4.17-1.14l-.3-.18-3.05.8.81-2.96-.2-.31A8.2 8.2 0 1 1 12 20.2z"/>
+          </svg>
+          Preguntar por WhatsApp
+        </a>
+      {% endif %}
+      <a class="boton claro" href="{% url_tienda 'mensajes' %}?producto={{ producto.pk }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-5a8 8 0 0 1 8-8h2a8 8 0 0 1 8 2z"></path>
+        </svg>
+        Escribir al vendedor
+      </a>
+    </div>
+    {% if not whatsapp_url and es_admin_tienda and tienda_actual %}
+      <p class="contacto-vendedor-admin">
+        <a class="enlace" href="{% url 'multitienda:mi_tienda_config' tienda_actual.slug %}">Configurar el WhatsApp de la tienda</a>
+      </p>
+    {% endif %}
+  </section>
 
   <div class="descripcion" id="preguntas">
     <h2>Preguntas y respuestas

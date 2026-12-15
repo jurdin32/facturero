@@ -720,6 +720,88 @@ class PruebasDeLasDirecciones(TestCase):
         self.assertEqual(respuesta["Location"], "/panel_usuario/entrar/")
 
 
+class PruebasDelWhatsappDelVendedor(TestCase):
+    """El botón de WhatsApp de la ficha, con mensaje, enlace y foto."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.carpeta = tempfile.mkdtemp()
+        cls.override = override_settings(MEDIA_ROOT=cls.carpeta)
+        cls.override.enable()
+        super().setUpClass()
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        cls.override.disable()
+        shutil.rmtree(cls.carpeta, ignore_errors=True)
+
+    def setUp(self):
+        from multitienda.models import Tienda
+
+        Tienda.objects.all().delete()
+        self.tienda = Tienda.objects.create(
+            nombre="Compuventas",
+            slug="compuventas",
+            whatsapp="+593 999 999 999",
+        )
+        self.producto = crear_en_tienda(
+            codigo="P-001",
+            descripcion="Mouse inalámbrico",
+            tienda=self.tienda,
+            publicado=True,
+            precio_web=Decimal("10.00"),
+        )
+        ImagenProducto.objects.create(
+            producto=self.producto,
+            imagen=SimpleUploadedFile(
+                "mouse.png", b"\x89PNG\r\n\x1a\n", content_type="image/png"
+            ),
+            alt="Mouse de frente",
+            orden=0,
+        )
+
+    def test_la_ficha_ofrece_whatsapp_con_mensaje_enlace_y_foto(self):
+        import re
+        from urllib.parse import parse_qs, urlparse
+
+        pagina = self.client.get(
+            f"/{self.tienda.slug}/p/{self.producto.slug}/"
+        )
+        html = pagina.content.decode()
+        self.assertEqual(pagina.status_code, 200)
+        self.assertContains(pagina, "Preguntar por WhatsApp")
+        self.assertContains(pagina, "Escribir al vendedor")
+        encontrado = re.search(r'href="(https://wa\.me/[^"]+)"', html)
+        self.assertIsNotNone(encontrado)
+        url = encontrado.group(1)
+        partes = urlparse(url)
+        self.assertEqual(partes.netloc, "wa.me")
+        self.assertEqual(partes.path, "/593999999999")
+        mensaje = parse_qs(partes.query)["text"][0]
+        self.assertIn("quiero información del producto", mensaje)
+        self.assertIn(self.producto.nombre, mensaje)
+        self.assertIn(
+            f"http://testserver/{self.tienda.slug}/p/{self.producto.slug}/",
+            mensaje,
+        )
+        self.assertIn("http://testserver/media/", mensaje)
+        self.assertContains(pagina, 'property="og:image"')
+        self.assertContains(pagina, "http://testserver/media/")
+
+    def test_sin_whatsapp_configurado_no_sale_el_boton_pero_si_el_chat(self):
+        self.tienda.whatsapp = ""
+        self.tienda.save(update_fields=["whatsapp"])
+        pagina = self.client.get(
+            f"/{self.tienda.slug}/p/{self.producto.slug}/"
+        )
+        self.assertContains(pagina, "Escribir al vendedor")
+        self.assertNotContains(pagina, "Preguntar por WhatsApp")
+        self.assertNotContains(pagina, "https://wa.me/")
+
+    def test_el_numero_de_whatsapp_se_limpia_para_wa_me(self):
+        self.assertEqual(self.tienda.whatsapp_digitos, "593999999999")
+
 class PruebasDeLaTiendaPublica(TestCase):
     """El catálogo que ve cualquiera y el pedido que deja."""
 

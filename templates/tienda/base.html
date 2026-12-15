@@ -6,6 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block titulo %}Tienda{% endblock %}</title>
   <meta name="description" content="{% block descripcion %}El catálogo de la tienda.{% endblock %}">
+  <meta property="og:site_name" content="{{ nombre_tienda }}">
+  <meta property="og:title" content="{% block og_titulo %}{{ nombre_tienda }}{% endblock %}">
+  <meta property="og:description" content="{% block og_descripcion %}El catálogo de la tienda.{% endblock %}">
+  {% block og_extra %}{% endblock %}
   <link rel="stylesheet" href="{% static 'css/tienda.css' %}?v={{ sello_estatico }}">
   <style>
     :root {

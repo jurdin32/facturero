@@ -112,7 +112,7 @@ class FormularioConfiguracionTienda(forms.ModelForm):
 
     class Meta:
         model = Tienda
-        fields = ["nombre", "descripcion", "color_primario"]
+        fields = ["nombre", "descripcion", "color_primario", "whatsapp"]
         labels = {"nombre": "Nombre de la tienda", "descripcion": "Descripción"}
         widgets = {
             "nombre": forms.TextInput(attrs=caja(icono="shop", placeholder="Compuventas")),
@@ -122,10 +122,21 @@ class FormularioConfiguracionTienda(forms.ModelForm):
             "color_primario": SelectorColor(
                 attrs=caja(icono="palette", placeholder="#1570ef")
             ),
+            "whatsapp": forms.TextInput(
+                attrs=caja(
+                    icono="whatsapp",
+                    placeholder="+593 999 999 999",
+                    inputmode="tel",
+                )
+            ),
         }
         help_texts = {
             "color_primario": (
                 "Elija el color en la muestra o escriba su código #rrggbb."
+            ),
+            "whatsapp": (
+                "Número con código de país. Se usa en el botón de WhatsApp de cada "
+                "producto; si queda vacío, el botón no aparece."
             ),
         }
 
@@ -176,6 +187,15 @@ class FormularioRegistroTienda(forms.Form):
         initial="#1570ef",
         widget=SelectorColor(attrs=caja(icono="palette", placeholder="#1570ef")),
         help_text="Elija el color en la muestra o escriba su código #rrggbb.",
+    )
+    whatsapp = forms.CharField(
+        label="WhatsApp del vendedor",
+        max_length=30,
+        required=False,
+        widget=forms.TextInput(
+            attrs=caja(icono="whatsapp", placeholder="+593 999 999 999", inputmode="tel")
+        ),
+        help_text="Opcional. Número con código de país para que los clientes le escriban por WhatsApp.",
     )
     confirmar_datos = forms.BooleanField(
         label="Confirmo que los datos del RUC son correctos y deseo activar mi tienda",
@@ -370,6 +390,7 @@ class FormularioTienda(forms.ModelForm):
             "slug",
             "descripcion",
             "color_primario",
+            "whatsapp",
             "porcentaje_ganancia",
             "activa",
         ]
@@ -394,6 +415,13 @@ class FormularioTienda(forms.ModelForm):
             "color_primario": SelectorColor(
                 attrs=caja(icono="palette", placeholder="#1570ef")
             ),
+            "whatsapp": forms.TextInput(
+                attrs=caja(
+                    icono="whatsapp",
+                    placeholder="+593 999 999 999",
+                    inputmode="tel",
+                )
+            ),
             "porcentaje_ganancia": forms.TextInput(
                 attrs=caja(icono="percent", placeholder="Vacío = porcentaje general")
             ),
@@ -402,6 +430,7 @@ class FormularioTienda(forms.ModelForm):
             "slug": "La tienda se publica en dominio.com/<dirección>. Solo minúsculas, números y guiones.",
             "porcentaje_ganancia": "Opcional. Si se deja vacío se usa el porcentaje general de la plataforma.",
             "color_primario": "Elija el color en la muestra o escriba su código #rrggbb.",
+            "whatsapp": "Número con código de país para el botón de WhatsApp de los productos.",
         }
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:

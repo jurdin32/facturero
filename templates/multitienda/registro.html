@@ -97,7 +97,7 @@
       <h2 class="registro-subtitulo">Datos de la tienda</h2>
       <div class="registro-rejilla">
         {% for campo in formulario %}
-          {% if campo.name in "ruc nombre slug descripcion color_primario" %}
+          {% if campo.name in "ruc nombre slug descripcion color_primario whatsapp" %}
             <div class="registro-campo{% if campo.errors %} registro-campo-error{% endif %}">
               <label class="etiqueta" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
               {{ campo }}

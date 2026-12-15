@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
 from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from django.contrib import messages
 from django.contrib.auth import login, logout, update_session_auth_hash
@@ -502,9 +502,33 @@ def producto(request: HttpRequest, slug: str, tienda_slug: Optional[str] = None)
         .prefetch_related("respuestas")
     )
     _recordar_visto(request, el_producto, tienda)
+    foto = el_producto.imagen_principal
+    producto_url_absoluta = request.build_absolute_uri(el_producto.url_publica)
+    producto_imagen_absoluta = (
+        request.build_absolute_uri(foto.imagen.url) if foto and foto.imagen else ""
+    )
+    tienda_vendedora = el_producto.tienda or tienda
+    whatsapp_url = ""
+    if tienda_vendedora is not None and tienda_vendedora.whatsapp_digitos:
+        mensaje = [
+            "Hola, quiero información del producto:",
+            "",
+            f"*{el_producto.nombre}*",
+            f"Precio: $ {number_format(el_producto.precio, 2)}",
+        ]
+        if producto_imagen_absoluta:
+            mensaje.append(f"Foto: {producto_imagen_absoluta}")
+        mensaje.append(f"Enlace: {producto_url_absoluta}")
+        whatsapp_url = (
+            f"https://wa.me/{tienda_vendedora.whatsapp_digitos}"
+            f"?text={quote(chr(10).join(mensaje), safe='')}"
+        )
     contexto = {
         **_publico(tienda),
         "producto": el_producto,
+        "producto_url_absoluta": producto_url_absoluta,
+        "producto_imagen_absoluta": producto_imagen_absoluta,
+        "whatsapp_url": whatsapp_url,
         "relacionados": relacionados,
         "resenas": resenas,
         "mi_resena": mi_resena,

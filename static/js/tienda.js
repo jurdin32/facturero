@@ -304,12 +304,63 @@
     }
   }
 
+  function whatsapp() {
+    // En el móvil se comparte la foto como archivo adjunto si el navegador
+    // lo permite; en escritorio (o si falla) queda el enlace normal a wa.me.
+    document.querySelectorAll("[data-whatsapp-share]").forEach(function (boton) {
+      boton.addEventListener("click", function (evento) {
+        var foto = boton.getAttribute("data-foto");
+        if (!foto || !navigator.share || !navigator.canShare) {
+          return;
+        }
+        evento.preventDefault();
+        var nombre = (boton.getAttribute("data-producto") || "producto")
+          .replace(/[^a-z0-9]+/gi, "-")
+          .replace(/^-+|-+$/g, "")
+          .toLowerCase() || "producto";
+        var texto =
+          "Hola, quiero información del producto:\n\n" +
+          (boton.getAttribute("data-producto") || "") +
+          "\nPrecio: " + (boton.getAttribute("data-precio") || "") +
+          "\nEnlace: " + (boton.getAttribute("data-enlace") || "");
+        fetch(foto)
+          .then(function (respuesta) {
+            if (!respuesta.ok) { throw new Error("foto"); }
+            return respuesta.blob();
+          })
+          .then(function (blob) {
+            var tipo = blob.type || "image/jpeg";
+            var archivo = new File(
+              [blob],
+              nombre + "." + (tipo.split("/")[1] || "jpg"),
+              { type: tipo }
+            );
+            if (!navigator.canShare({ files: [archivo] })) {
+              window.location.href = boton.getAttribute("href");
+              return;
+            }
+            return navigator.share({
+              files: [archivo],
+              title: boton.getAttribute("data-producto") || "",
+              text: texto
+            });
+          })
+          .catch(function (error) {
+            if (!error || error.name !== "AbortError") {
+              window.location.href = boton.getAttribute("href");
+            }
+          });
+      });
+    });
+  }
+
   function arrancar() {
     escaparate();
     galeria();
     compartir();
     estrellas();
     carrito();
+    whatsapp();
   }
 
   if (document.readyState === "loading") {

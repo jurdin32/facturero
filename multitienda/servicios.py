@@ -830,6 +830,7 @@ def registrar_tienda_desde_invitacion(
             slug=(datos.get("slug") or "").strip().lower(),
             descripcion=(datos.get("descripcion") or "").strip(),
             color_primario=datos.get("color_primario") or "#1570ef",
+            whatsapp=(datos.get("whatsapp") or "").strip(),
             activa=True,
         )
         tienda.full_clean()

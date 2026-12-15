@@ -954,12 +954,14 @@ class PruebasDeEnlacesDeRegistro(TestCase):
         self.assertEqual(pagina.status_code, 200)
         self.assertContains(pagina, 'data-color-selector')
         self.assertContains(pagina, 'value="#1570ef"')
+        self.assertContains(pagina, 'name="whatsapp"')
         respuesta = self.client.post(
             reverse("multitienda:mi_tienda_config", args=[tienda.slug]),
             {
                 "nombre": "Compuventas Ecuador",
                 "descripcion": "Tecnología",
                 "color_primario": "#ff5500",
+                "whatsapp": "+593 999 999 999",
             },
         )
         self.assertRedirects(
@@ -968,6 +970,8 @@ class PruebasDeEnlacesDeRegistro(TestCase):
         tienda = Tienda.objects.get(ruc=self.ruc)
         self.assertEqual(tienda.nombre, "Compuventas Ecuador")
         self.assertEqual(tienda.color_primario, "#ff5500")
+        self.assertEqual(tienda.whatsapp, "+593 999 999 999")
+        self.assertEqual(tienda.whatsapp_digitos, "593999999999")
         pagina = self.client.get(
             reverse("multitienda:mi_tienda_config", args=[tienda.slug])
         )

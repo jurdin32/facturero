@@ -13,7 +13,7 @@
   {% csrf_token %}
   <h2 class="bloque-titulo">Datos de la tienda</h2>
   <div class="formulario-rejilla">
-    {% for campo in formulario %}{% if campo.name in "nombre ruc slug descripcion color_primario porcentaje_ganancia activa" %}
+    {% for campo in formulario %}{% if campo.name in "nombre ruc slug descripcion color_primario whatsapp porcentaje_ganancia activa" %}
       {% include "multitienda/_campo.html" with campo=campo %}
     {% endif %}{% endfor %}
   </div>
