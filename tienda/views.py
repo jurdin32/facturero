@@ -235,6 +235,7 @@ def portada(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpResp
     contexto = {
         **_publico(tienda),
         "categorias": categorias,
+        "precio_desde": min((producto.precio for producto in publicados), default=None),
         "ofertas": ofertas,
         "destacados": destacados,
         "vendidos": list(vendidos),
@@ -295,6 +296,7 @@ def _portada_del_mercado(request: HttpRequest) -> HttpResponse:
         **_publico(None, mercado=True),
         "tiendas": _tiendas_publicas(),
         "categorias": categorias,
+        "precio_desde": min((producto.precio for producto in publicados), default=None),
         "ofertas": ofertas,
         "destacados": destacados,
         "vendidos": list(vendidos),

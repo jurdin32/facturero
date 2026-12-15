@@ -33,6 +33,17 @@
 <body{% if request.user.is_authenticated %} data-mensajes-pendientes-url="{% url 'tienda:mensajes_pendientes' %}" data-ws-notificaciones="/ws/notificaciones/"{% endif %}>
 
 <header class="cabecera">
+  <div class="barra-superior">
+    <div class="lienzo barra-superior-caja">
+      <div class="barra-superior-enlaces">
+        <a href="{% url_tienda 'cuenta' %}">Mi cuenta</a>
+        <a href="{% url_tienda 'seguimiento' %}">Mis pedidos</a>
+        <a href="{% url 'tienda:explorar' %}">Explorar tiendas</a>
+      </div>
+      <p class="barra-superior-mensaje">Bienvenido a {{ nombre_tienda }}</p>
+      <span class="barra-superior-extra">{% if tienda_actual and tienda_actual.whatsapp %}Escríbenos: {{ tienda_actual.whatsapp }}{% else %}Factura electrónica SRI{% endif %}</span>
+    </div>
+  </div>
   <div class="lienzo cabecera-fila">
     <a class="marca" href="{% url 'tienda:portada' %}">
       {% if logo_empresa %}
@@ -49,6 +60,7 @@
       <input id="buscar" type="search" name="q" value="{{ request.GET.q|default:'' }}"
              placeholder="{% if busqueda_solo_tienda %}Buscar en {{ nombre_tienda }}…{% else %}Buscar en todas las tiendas…{% endif %}" autocomplete="off">
       <button type="submit" aria-label="Buscar">
+        <span class="buscador-texto">Buscar</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
              stroke-linecap="round" aria-hidden="true">
           <circle cx="11" cy="11" r="7"></circle>
@@ -98,6 +110,7 @@
     </a>
   </div>
 
+  <div class="barra-navegacion">
   <nav class="lienzo navegacion" aria-label="Categorías">
     {% if mercado %}
       <a href="{% url 'tienda:portada' %}">Inicio</a>
@@ -120,6 +133,7 @@
       {% endif %}
     {% endif %}
   </nav>
+  </div>
 </header>
 
 {% if messages %}
