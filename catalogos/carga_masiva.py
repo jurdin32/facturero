@@ -1074,11 +1074,16 @@ def _guardar_fila(
             setattr(tienda, nombre, valor)
         tienda.save()
         for indice, (archivo, alt) in enumerate(archivos):
+            es_video_archivo = es_video(archivo.name)
+            if not es_video_archivo:
+                from tienda.imagenes import normalizar_imagen
+
+                archivo = normalizar_imagen(archivo)
             imagen = ImagenProducto(
                 producto=tienda,
                 alt=alt[:160],
                 orden=indice,
-                es_video=es_video(archivo.name),
+                es_video=es_video_archivo,
             )
             imagen.imagen.save(archivo.name, archivo, save=False)
             imagen.save()

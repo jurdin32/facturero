@@ -371,6 +371,53 @@ class PruebasDeLasImagenes(TestCase):
         with self.assertRaises(ValidationError):
             imagen.full_clean()
 
+    def _foto_real(self, nombre: str, ancho: int, alto: int, formato: str = "PNG"):
+        from io import BytesIO
+
+        from PIL import Image
+
+        salida = BytesIO()
+        Image.new("RGB", (ancho, alto), (220, 30, 30)).save(salida, format=formato)
+        return SimpleUploadedFile(
+            nombre, salida.getvalue(), content_type=f"image/{formato.lower()}"
+        )
+
+    def _guardada(self, nombre: str, ancho: int, alto: int, formato: str = "PNG") -> ImagenProducto:
+        return ImagenProducto.objects.create(
+            producto=self.producto,
+            imagen=self._foto_real(nombre, ancho, alto, formato),
+            alt=nombre,
+            orden=0,
+        )
+
+    def test_una_foto_ancha_queda_cuadrada_sin_recortar_el_producto(self):
+        from PIL import Image
+
+        foto = self._guardada("panorama.png", 800, 400)
+
+        with Image.open(foto.imagen.path) as imagen:
+            self.assertEqual(imagen.size, (1200, 1200))
+            self.assertEqual(imagen.getpixel((600, 600)), (220, 30, 30))
+            self.assertEqual(imagen.getpixel((5, 600)), (220, 30, 30))
+            self.assertEqual(imagen.getpixel((600, 100)), (255, 255, 255))
+
+    def test_una_foto_vertical_queda_cuadrada_con_fondo_blanco(self):
+        from PIL import Image
+
+        foto = self._guardada("vertical.jpg", 400, 800, formato="JPEG")
+
+        self.assertTrue(foto.imagen.name.endswith(".jpg"))
+        with Image.open(foto.imagen.path) as imagen:
+            self.assertEqual(imagen.size, (1200, 1200))
+            rojo = imagen.getpixel((600, 5))
+            blanco = imagen.getpixel((100, 600))
+            self.assertGreater(rojo[0], 180)
+            self.assertLess(rojo[1], 80)
+            self.assertGreater(blanco[0], 240)
+            self.assertGreater(blanco[1], 240)
+            self.assertGreater(blanco[2], 240)
+
+
 
 class PruebasDelAdmin(TestCase):
     """Las pantallas del admin cargan y el inline publica el producto existente."""

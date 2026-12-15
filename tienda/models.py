@@ -42,6 +42,7 @@ from factec.django.documentos import Cliente, Producto
 from factec.django.models import EstadoComprobante
 from factec.modelos import cuantizar
 
+from .imagenes import normalizar_imagen
 from .texto import a_html
 
 __all__ = [
@@ -600,6 +601,16 @@ class ImagenProducto(models.Model):
 
     def __str__(self) -> str:
         return self.alt or f"Imagen de {self.producto_id}"
+
+    def save(self, *args: object, **kwargs: object) -> None:
+        if self.imagen and not self.es_video:
+            normalizada = normalizar_imagen(self.imagen)
+            if normalizada is not self.imagen:
+                self.imagen = normalizada
+                campos = kwargs.get("update_fields")
+                if campos is not None:
+                    kwargs["update_fields"] = list(set(campos) | {"imagen"})
+        super().save(*args, **kwargs)
 
     @property
     def extension(self) -> str:

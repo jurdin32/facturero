@@ -5891,3 +5891,6 @@ body { background: var(--fondo); color: var(--tinta); }
   .cuenta-pregunta { padding: .85rem; }
   .cuenta-pregunta-respuestas { padding-left: .55rem; }
 }
+
+/* Las fotos de producto se guardan en un cuadrado estándar de 1200 px. */
+.tarjeta-foto { aspect-ratio: 1 / 1; }
