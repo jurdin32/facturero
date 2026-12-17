@@ -519,6 +519,16 @@
         campos.push(campo);
       }
     });
+    var observaciones = document.querySelector("[data-observaciones-entrega]");
+    function actualizarObservaciones() {
+      if (!observaciones || !seleccion.value) {
+        return;
+      }
+      var opcion = seleccion.options[seleccion.selectedIndex];
+      if (opcion) {
+        observaciones.value = opcion.getAttribute("data-observaciones") || "";
+      }
+    }
     function actualizar(enfocar) {
       var usarOtra = !seleccion.value;
       Array.prototype.forEach.call(cajasOtra, function (caja) {
@@ -534,6 +544,28 @@
       }
     }
     seleccion.addEventListener("change", function () {
+      actualizarObservaciones();
+      actualizar(true);
+    });
+    actualizar(false);
+  }
+
+  function facturacionCheckout() {
+    var casilla = document.querySelector("[data-mismos-datos-facturacion]");
+    var caja = document.querySelector("[data-campos-facturacion]");
+    if (!casilla || !caja) {
+      return;
+    }
+    function actualizar(enfocar) {
+      caja.hidden = casilla.checked;
+      if (!casilla.checked && enfocar) {
+        var primero = caja.querySelector("input, textarea, select");
+        if (primero) {
+          primero.focus();
+        }
+      }
+    }
+    casilla.addEventListener("change", function () {
       actualizar(true);
     });
     actualizar(false);
@@ -595,6 +627,7 @@
     pasosCarrito();
     cuentaTabs();
     direccionCheckout();
+    facturacionCheckout();
   }
 
   if (document.readyState === "loading") {

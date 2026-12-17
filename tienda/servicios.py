@@ -33,6 +33,14 @@ __all__ = [
     "puede_resenar",
 ]
 
+CAMPOS_DE_FACTURACION = (
+    "facturacion_nombre",
+    "facturacion_identificacion",
+    "facturacion_email",
+    "facturacion_direccion",
+    "facturacion_telefono",
+)
+
 
 def datos_de_comprador(usuario: Any) -> dict:
     """Lo que ya se sabe del comprador para completar un pedido o su perfil.
@@ -56,6 +64,11 @@ def datos_de_comprador(usuario: Any) -> dict:
             valor = (getattr(perfil, campo) or "").strip()
             if valor:
                 datos[campo] = valor
+        datos["mismos_datos_facturacion"] = perfil.mismos_datos_facturacion
+        for campo in CAMPOS_DE_FACTURACION:
+            valor = (getattr(perfil, campo) or "").strip()
+            if valor:
+                datos[campo] = valor
     faltan = [
         campo for campo in ("identificacion", "telefono", "direccion", "ciudad")
         if not datos.get(campo)
@@ -76,6 +89,12 @@ def datos_de_comprador(usuario: Any) -> dict:
                 valor = (getattr(ultimo, campo, "") or "").strip()
                 if valor:
                     datos[campo] = valor
+            if perfil is None:
+                datos["mismos_datos_facturacion"] = ultimo.mismos_datos_facturacion
+                for campo in CAMPOS_DE_FACTURACION:
+                    valor = (getattr(ultimo, campo) or "").strip()
+                    if valor:
+                        datos[campo] = valor
     return datos
 
 
@@ -90,6 +109,11 @@ def guardar_datos_de_comprador(usuario: Any, datos: dict) -> Any:
         valor = (datos.get(campo) or "").strip()
         if valor:
             setattr(perfil, campo, valor)
+    if "mismos_datos_facturacion" in datos:
+        perfil.mismos_datos_facturacion = bool(datos.get("mismos_datos_facturacion"))
+    for campo in CAMPOS_DE_FACTURACION:
+        if campo in datos:
+            setattr(perfil, campo, (datos.get(campo) or "").strip())
     perfil.save()
     cambios = []
     nombre = (datos.get("nombre") or "").strip()
@@ -147,7 +171,9 @@ def cliente_para(datos: dict, tienda: Any = None) -> Cliente:
             asignar(cliente, "cliente", tienda)
         except Exception:
             cliente = (
-                Cliente.objects.filter(identificacion=identificacion)
+                filtrar_clientes(
+                    Cliente.objects.filter(identificacion=identificacion), tienda
+                )
                 .order_by("pk")
                 .first()
             )
@@ -197,6 +223,33 @@ def crear_pedido(
                 tienda = Tienda.principal()
             except Exception:  # noqa: BLE001
                 tienda = None
+        direccion_comprador = ", ".join(
+            parte
+            for parte in (
+                (datos.get("direccion") or "").strip(),
+                (datos.get("ciudad") or "").strip(),
+            )
+            if parte
+        )
+        mismos = datos.get("mismos_datos_facturacion", True)
+        if mismos:
+            facturacion = {
+                "nombre": datos.get("nombre") or "",
+                "identificacion": datos.get("identificacion") or "",
+                "email": datos.get("email") or "",
+                "direccion": direccion_comprador,
+                "telefono": datos.get("telefono") or "",
+            }
+        else:
+            facturacion = {
+                "nombre": datos.get("facturacion_nombre")
+                or datos.get("nombre")
+                or "",
+                "identificacion": datos.get("facturacion_identificacion") or "",
+                "email": datos.get("facturacion_email") or "",
+                "direccion": datos.get("facturacion_direccion") or "",
+                "telefono": datos.get("facturacion_telefono") or "",
+            }
         pedido = Pedido.objects.create(
             tienda=tienda,
             nombre=datos.get("nombre") or "Consumidor Final",
@@ -205,8 +258,15 @@ def crear_pedido(
             telefono=datos.get("telefono") or "",
             direccion=datos.get("direccion") or "",
             ciudad=datos.get("ciudad") or "",
+            observaciones_entrega=datos.get("observaciones_entrega") or "",
             nota=datos.get("nota") or "",
-            cliente=cliente_para(datos, tienda=tienda),
+            mismos_datos_facturacion=mismos,
+            facturacion_nombre=facturacion["nombre"],
+            facturacion_identificacion=facturacion["identificacion"],
+            facturacion_email=facturacion["email"],
+            facturacion_direccion=facturacion["direccion"],
+            facturacion_telefono=facturacion["telefono"],
+            cliente=cliente_para(facturacion, tienda=tienda),
             usuario=usuario if getattr(usuario, "pk", None) else None,
         )
         for linea in lineas:
@@ -294,13 +354,7 @@ def factura_del_pedido(pedido: Pedido, usuario: Any = None) -> Factura:
         raise ValidationError("Un pedido anulado no se factura.")
 
     cliente = pedido.cliente or cliente_para(
-        {
-            "nombre": pedido.nombre,
-            "identificacion": pedido.identificacion,
-            "direccion": pedido.direccion_completa,
-            "email": pedido.email,
-            "telefono": pedido.telefono,
-        },
+        pedido.datos_de_facturacion,
         tienda=pedido.tienda,
     )
     factura = Factura.objects.create(

@@ -858,6 +858,9 @@ def registrar_tienda_desde_invitacion(
         )
         tienda.administrador = usuario
         tienda.save(update_fields=["administrador", "actualizada"])
+        from .contabilidad import preparar_contabilidad
+
+        preparar_contabilidad(tienda)
         asignar_rol_de_tienda(tienda, usuario, rol_administrador_de_tienda())
 
         invitacion.estado = InvitacionTienda.Estado.USADO

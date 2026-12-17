@@ -41,13 +41,15 @@ class TiendaActivaMiddleware:
         autenticado = bool(getattr(usuario, "is_authenticated", False))
 
         if ruta.startswith("/panel_usuario/") or ruta.startswith("/registro/"):
-            if autenticado and not getattr(usuario, "is_superuser", False):
+            if autenticado:
                 try:
                     from multitienda.servicios import tienda_de_usuario
 
-                    return tienda_de_usuario(usuario)
+                    tienda_usuario = tienda_de_usuario(usuario)
+                    if tienda_usuario is not None:
+                        return tienda_usuario
                 except Exception:  # noqa: BLE001
-                    return None
+                    pass
             return None
 
         if ruta == "/":

@@ -174,18 +174,27 @@ def filtrar_clientes(consulta: QuerySet, tienda: Optional[Tienda]) -> QuerySet:
 
 
 def filtrar_documento(consulta: QuerySet, tipo: str, tienda: Optional[Tienda]) -> QuerySet:
-    """Deja los comprobantes fiscales de la tienda según su registro de auditoría."""
+    """Deja los comprobantes fiscales de la tienda.
+
+    Se reconoce por el registro de auditoría (que guarda la tienda) y también por
+    la configuración del emisor del comprobante, para no perder los emitidos
+    automáticamente desde el worker antes de que exista el registro.
+    """
     if tienda is None:
         return consulta
+    from django.db.models import Q
+
     from facturacion.models import RegistroComprobante
 
     registros = RegistroComprobante.objects.filter(tipo=str(tipo))
     if tienda is TIENDA_NINGUNA:
-        return consulta.exclude(
+        condicion = Q(
             pk__in=registros.filter(tienda__isnull=False).values_list("objeto_id", flat=True)
-        )
+        ) | Q(comprobante__configuracion__tienda_asociada__isnull=False)
+        return consulta.exclude(condicion)
     return consulta.filter(
-        pk__in=registros.filter(tienda=tienda).values_list("objeto_id", flat=True)
+        Q(pk__in=registros.filter(tienda=tienda).values_list("objeto_id", flat=True))
+        | Q(comprobante__configuracion__tienda_asociada__tienda=tienda)
     )
 
 

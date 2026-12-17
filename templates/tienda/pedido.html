@@ -183,6 +183,12 @@
                   <span class="pedido-dato-valor">{{ pedido.direccion_completa }}</span>
                 </div>
               {% endif %}
+              {% if pedido.observaciones_entrega %}
+                <div class="pedido-dato">
+                  <span class="pedido-dato-etiqueta">Observaciones de entrega</span>
+                  <span class="pedido-dato-valor">{{ pedido.observaciones_entrega }}</span>
+                </div>
+              {% endif %}
               {% if pedido.cliente %}
                 <div class="pedido-dato">
                   <span class="pedido-dato-etiqueta">Cliente del catálogo</span>
@@ -192,6 +198,43 @@
                 </div>
               {% endif %}
             </div>
+
+            {% with facturacion=pedido.datos_de_facturacion %}
+              <h2 class="bloque-titulo pedido-lateral-titulo">Datos de facturación</h2>
+              <div class="pedido-datos">
+                <div class="pedido-dato">
+                  <span class="pedido-dato-etiqueta">Nombre o razón social</span>
+                  <span class="pedido-dato-valor">{{ facturacion.nombre }}</span>
+                </div>
+                {% if facturacion.identificacion %}
+                  <div class="pedido-dato">
+                    <span class="pedido-dato-etiqueta">Cédula o RUC</span>
+                    <span class="pedido-dato-valor cifra">{{ facturacion.identificacion }}</span>
+                  </div>
+                {% endif %}
+                {% if facturacion.email %}
+                  <div class="pedido-dato">
+                    <span class="pedido-dato-etiqueta">Correo</span>
+                    <span class="pedido-dato-valor">{{ facturacion.email }}</span>
+                  </div>
+                {% endif %}
+                {% if facturacion.direccion %}
+                  <div class="pedido-dato">
+                    <span class="pedido-dato-etiqueta">Dirección</span>
+                    <span class="pedido-dato-valor">{{ facturacion.direccion }}</span>
+                  </div>
+                {% endif %}
+                {% if facturacion.telefono %}
+                  <div class="pedido-dato">
+                    <span class="pedido-dato-etiqueta">Teléfono</span>
+                    <span class="pedido-dato-valor">{{ facturacion.telefono }}</span>
+                  </div>
+                {% endif %}
+              </div>
+              {% if pedido.mismos_datos_facturacion %}
+                <p class="ayuda">La factura sale con los datos de quien compró.</p>
+              {% endif %}
+            {% endwith %}
           </div>
         </aside>
       </div>

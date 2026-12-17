@@ -39,14 +39,24 @@
       </div>
 
       {% if puede_escribir_chat %}
-        <form class="chat-form" method="post" action="" data-chat-form>
+        <form class="chat-form" method="post" action="" enctype="multipart/form-data" data-chat-form>
           {% csrf_token %}
-          <label class="chat-sr" for="chat-texto">Responder al cliente</label>
-          <textarea id="chat-texto" name="texto" rows="1" maxlength="2000" required
-                    placeholder="Escribe un mensaje…"></textarea>
-          <button class="chat-enviar" type="submit" aria-label="Enviar mensaje" title="Enviar mensaje">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"></path><path d="M22 2 15 22l-4-9-9-4 20-7z"></path></svg>
-          </button>
+          <p class="chat-form-error" data-chat-error hidden></p>
+          <div class="chat-adjuntos-previos" data-chat-archivos-lista hidden></div>
+          <div class="chat-form-fila">
+            <label class="chat-adjuntar" for="chat-archivos" title="Adjuntar archivos">
+              <span class="chat-sr">Adjuntar archivos</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 11.6 12.2 20.8a5 5 0 0 1-7.1-7.1l9.5-9.5a3.4 3.4 0 0 1 4.8 4.8l-9.5 9.5a1.8 1.8 0 0 1-2.6-2.6l8.9-8.9"></path></svg>
+            </label>
+            <input class="chat-archivos-campo" type="file" id="chat-archivos" name="archivos" multiple
+                   accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/csv,application/zip">
+            <label class="chat-sr" for="chat-texto">Responder al cliente</label>
+            <textarea id="chat-texto" name="texto" rows="1" maxlength="2000"
+                      placeholder="Escribe un mensaje…"></textarea>
+            <button class="chat-enviar" type="submit" aria-label="Enviar mensaje" title="Enviar mensaje">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"></path><path d="M22 2 15 22l-4-9-9-4 20-7z"></path></svg>
+            </button>
+          </div>
         </form>
       {% else %}
         <p class="ayuda chat-solo-lectura">Su rol solo permite leer esta conversación.</p>

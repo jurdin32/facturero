@@ -1,0 +1,378 @@
+{% extends "base.html" %}
+{% block titulo %}Análisis de ventas{% endblock %}
+
+{% block contenido %}
+
+<div class="titulo-fila reporte-cabecera">
+  <div>
+    <p class="migas">
+      <a href="{% url 'reportes:indice' %}?{{ filtro.consulta }}">Reportes y estadísticas</a>
+      <span class="migas-sep">·</span> Ventas y facturación
+    </p>
+    <h1 class="titulo">Análisis de ventas</h1>
+    <p class="subtitulo">
+      {{ filtro.etiqueta }} · {{ usuario_nombre }} · por {{ agrupacion_nombre|lower }}
+    </p>
+    <div class="reporte-cabecera-chips">
+      <span class="chip small info soft"><span class="icon mif-calendar"></span><span class="label">{{ filtro.etiqueta }}</span></span>
+      <span class="chip small soft"><span class="icon mif-user"></span><span class="label">{{ usuario_nombre }}</span></span>
+      <span class="chip small soft"><span class="label">Agrupado por {{ agrupacion_nombre|lower }}</span></span>
+      {% if busqueda %}
+        <span class="chip small soft"><span class="icon mif-search"></span><span class="label">«{{ busqueda }}»</span></span>
+      {% endif %}
+    </div>
+  </div>
+  <div class="titulo-acciones">
+    <a class="button small" href="{% url 'reportes:indice' %}?{{ filtro.consulta }}"><span class="mif-arrow-left"></span> Volver</a>
+    <button type="button" class="button small" onclick="window.print()"><span class="mif-printer"></span> Imprimir</button>
+  </div>
+</div>
+
+{% if enlaces_periodo %}
+  <div class="reportes-nav reporte-atajos" aria-label="Períodos rápidos">
+    {% for atajo in enlaces_periodo %}
+      <a class="reporte-nav-chip{% if atajo.activo %} activo{% endif %}" href="?{{ atajo.consulta }}">{{ atajo.nombre }}</a>
+    {% endfor %}
+  </div>
+{% endif %}
+
+<form class="filtros filtros-reporte" method="get">
+  <div class="row">
+    <div class="cell-12 cell-md-3 cell-lg-2">
+      <div class="filtro">
+        <label class="etiqueta" for="periodo">Período</label>
+        <select name="periodo" id="periodo" data-role="select" data-prepend="<span class='mif-calendar'></span>">
+          {% for clave, nombre in periodos %}
+            <option value="{{ clave }}"{% if clave == filtro.clave %} selected{% endif %}>{{ nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="cell-6 cell-md-2 cell-lg-2">
+      <div class="filtro">
+        <label class="etiqueta" for="desde">Desde</label>
+        <input type="date" class="campo" name="desde" id="desde" value="{{ filtro.desde|date:'Y-m-d' }}">
+      </div>
+    </div>
+    <div class="cell-6 cell-md-2 cell-lg-2">
+      <div class="filtro">
+        <label class="etiqueta" for="hasta">Hasta</label>
+        <input type="date" class="campo" name="hasta" id="hasta" value="{{ filtro.hasta|date:'Y-m-d' }}">
+      </div>
+    </div>
+    <div class="cell-12 cell-md-2 cell-lg-2">
+      <div class="filtro">
+        <label class="etiqueta" for="agrupacion">Agrupar por</label>
+        <select name="agrupacion" id="agrupacion" data-role="select" data-prepend="<span class='mif-charts'></span>">
+          {% for clave, nombre in agrupaciones %}
+            <option value="{{ clave }}"{% if clave == agrupacion %} selected{% endif %}>{{ nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="cell-12 cell-md-3 cell-lg-2">
+      <div class="filtro">
+        <label class="etiqueta" for="usuario">Usuario</label>
+        <select name="usuario" id="usuario" data-role="select" data-prepend="<span class='mif-user'></span>">
+          <option value=""{% if not usuario_actual %} selected{% endif %}>Todos (global)</option>
+          {% for clave, nombre in usuarios %}
+            <option value="{{ clave }}"{% if clave == usuario_actual %} selected{% endif %}>{{ nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="cell-12 cell-md-4 cell-lg-4">
+      <div class="filtro">
+        <label class="etiqueta" for="q">Buscar qué se vendió</label>
+        <input type="search" class="campo" name="q" id="q" value="{{ busqueda }}"
+               placeholder="Producto, descripción o código…" data-role="input"
+               data-prepend="<span class='mif-search'></span>" data-clear-button="true">
+      </div>
+    </div>
+    <div class="cell-12 cell-md-3 cell-lg-3">
+      <div class="filtro">
+        <label class="etiqueta" for="orden">Ordenar productos</label>
+        <select name="orden" id="orden" data-role="select" data-prepend="<span class='mif-sort-asc'></span>">
+          {% for clave, nombre in ordenes %}
+            <option value="{{ clave }}"{% if clave == orden %} selected{% endif %}>{{ nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="cell-12 cell-md-2 cell-lg-2">
+      <div class="filtro filtro-boton">
+        <button type="submit" class="button primary"><span class="mif-search"></span> Aplicar</button>
+        {% if busqueda or usuario_actual or agrupacion != "dia" or orden != "rotacion" %}
+          <a class="enlace" href="?{{ consulta_limpiar }}">Limpiar</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <p class="ayuda">
+    Las fechas «Desde» y «Hasta» se usan con el período «Rango de fechas». El análisis usa solo
+    comprobantes autorizados por el SRI: las notas de crédito restan y las de débito suman.
+  </p>
+</form>
+
+{% if mostrar_resumen and metricas %}
+  <div class="reporte-metricas">
+    {% for metrica in metricas %}
+      <div class="metrica{% if metrica.fuerte %} metrica-fuerte{% endif %}">
+        <span class="metrica-etiqueta">{{ metrica.etiqueta }}</span>
+        <span class="metrica-valor{% if metrica.texto %} metrica-valor-texto{% endif %}">{{ metrica.valor }}</span>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
+
+{% if usuario_actual %}
+  <p class="ayuda analisis-filtro-activo">
+    Está mirando solo las ventas de <strong>{{ usuario_nombre }}</strong>.
+    <a class="enlace" href="?{{ consulta_global }}">Ver todas (global)</a>.
+  </p>
+{% endif %}
+
+{% if mostrar_grafico %}
+  <section class="bloque reporte-grafico">
+    <div class="reporte-grafico-cabecera">
+      <div>
+        <h2 class="bloque-titulo">Ventas por {{ agrupacion_nombre|lower }}</h2>
+        <p class="ayuda">{{ filtro.etiqueta }} · {{ usuario_nombre }}.</p>
+      </div>
+    </div>
+    {% if serie %}
+      <div class="serie" role="img" aria-label="Ventas por {{ agrupacion_nombre|lower }}">
+        {% for barra in serie %}
+          <div class="serie-item" title="{{ barra.etiqueta }}: {{ barra.texto }}">
+            <span class="serie-barra" style="height: {{ barra.alto|floatformat:1 }}%"></span>
+            <span class="serie-etiqueta">{{ barra.etiqueta }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="vacio">
+        <p>No hay ventas en este período.</p>
+        <p class="tenue">Pruebe con otro rango de fechas o con todos los usuarios.</p>
+      </div>
+    {% endif %}
+  </section>
+{% endif %}
+
+<section class="bloque reporte-bloque-tabla">
+  <div class="reporte-tabla-cabecera">
+    <div>
+      <h2 class="bloque-titulo">Ventas por {{ agrupacion_nombre|lower }}</h2>
+      <p class="ayuda">{{ periodos_filas|length }} período{{ periodos_filas|length|pluralize }} con ventas · {{ usuario_nombre }}</p>
+    </div>
+  </div>
+  {% if periodos_filas %}
+    <div class="desliza reporte-tabla-envoltura">
+      <table class="table small libro reporte-tabla">
+        <thead>
+          <tr>
+            <th>Período</th>
+            <th class="col-derecha">Comprobantes</th>
+            <th class="col-derecha">Base imponible</th>
+            <th class="col-derecha">IVA</th>
+            <th class="col-derecha">Total</th>
+            <th class="col-derecha">Participación</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for fila in periodos_filas %}
+            <tr>
+              <td>{{ fila.etiqueta }}</td>
+              <td class="col-derecha cifra">{{ fila.comprobantes }}</td>
+              <td class="col-derecha cifra">$ {{ fila.base }}</td>
+              <td class="col-derecha cifra">$ {{ fila.iva }}</td>
+              <td class="col-derecha cifra"><strong>$ {{ fila.total }}</strong></td>
+              <td class="col-derecha cifra">{{ fila.participacion }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr class="totales">
+            <td>Totales</td>
+            <td class="col-derecha cifra">{{ periodos_totales.comprobantes }}</td>
+            <td class="col-derecha cifra">$ {{ periodos_totales.base }}</td>
+            <td class="col-derecha cifra">$ {{ periodos_totales.iva }}</td>
+            <td class="col-derecha cifra">$ {{ periodos_totales.total }}</td>
+            <td class="col-derecha cifra">{{ periodos_totales.participacion }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  {% else %}
+    <div class="vacio">
+      <p>No hay ventas en este período.</p>
+      <p class="tenue">Pruebe ampliando el período o revise que los comprobantes estén autorizados.</p>
+    </div>
+  {% endif %}
+</section>
+
+<section class="bloque reporte-bloque-tabla">
+  <div class="reporte-tabla-cabecera">
+    <div>
+      <h2 class="bloque-titulo">Qué se vendió</h2>
+      <p class="ayuda">
+        {{ productos_cuantos }} producto{{ productos_cuantos|pluralize }}{% if productos_todos != productos_cuantos %} de {{ productos_todos }}{% endif %}
+        {% if busqueda %} · búsqueda «{{ busqueda }}»{% endif %} · ordenados por {{ orden }}
+      </p>
+    </div>
+    {% if busqueda %}
+      <div class="acciones-fila">
+        <a class="button small outline" href="?{{ consulta_sin_busqueda }}">
+          <span class="mif-cancel"></span> Quitar búsqueda
+        </a>
+      </div>
+    {% endif %}
+  </div>
+  {% if productos_filas %}
+    <div class="desliza reporte-tabla-envoltura">
+      <table class="table small libro reporte-tabla">
+        <thead>
+          <tr>
+            <th class="col-derecha">#</th>
+            <th>Código</th>
+            <th>Producto o servicio</th>
+            <th class="col-derecha">Comprobantes</th>
+            <th class="col-derecha">Unidades vendidas</th>
+            <th class="col-derecha">Total vendido</th>
+            <th class="col-derecha">Participación</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for fila in productos_filas %}
+            <tr>
+              <td class="col-derecha cifra">{{ fila.puesto }}</td>
+              <td class="cifra">{{ fila.codigo|default:"—" }}</td>
+              <td>
+                {{ fila.descripcion }}
+                {% if fila.es_mas_rota %}
+                  <span class="chip success soft"><span class="label">más rota</span></span>
+                {% endif %}
+              </td>
+              <td class="col-derecha cifra">{{ fila.comprobantes }}</td>
+              <td class="col-derecha cifra"><strong>{{ fila.unidades }}</strong></td>
+              <td class="col-derecha cifra">$ {{ fila.total }}</td>
+              <td class="col-derecha cifra">{{ fila.participacion }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr class="totales">
+            <td></td>
+            <td></td>
+            <td>Totales</td>
+            <td class="col-derecha">—</td>
+            <td class="col-derecha cifra">{{ productos_totales.unidades }}</td>
+            <td class="col-derecha cifra">$ {{ productos_totales.total }}</td>
+            <td class="col-derecha cifra">{{ productos_totales.participacion }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  {% else %}
+    <div class="vacio">
+      {% if busqueda %}
+        <p>No hay productos que coincidan con «{{ busqueda }}».</p>
+        <p class="tenue">Pruebe con otra palabra o quite la búsqueda para ver todo lo vendido.</p>
+      {% else %}
+        <p>No hay productos vendidos en este período.</p>
+        <p class="tenue">Pruebe ampliando el período o revise que los comprobantes estén autorizados.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+  <p class="ayuda reporte-pie-tabla">
+    La rotación se mide por unidades vendidas netas: las notas de crédito restan y las liquidaciones de compra suman.
+  </p>
+</section>
+
+<section class="bloque reporte-bloque-tabla">
+  <div class="reporte-tabla-cabecera">
+    <div>
+      <h2 class="bloque-titulo">Ventas por usuario</h2>
+      <p class="ayuda">Ranking global del período · haga clic en un usuario para ver solo sus ventas.</p>
+    </div>
+    {% if usuario_actual %}
+      <div class="acciones-fila">
+        <a class="button small outline" href="?{{ consulta_global }}"><span class="mif-user"></span> Ver todas (global)</a>
+      </div>
+    {% endif %}
+  </div>
+  {% if usuarios_filas %}
+    <div class="desliza reporte-tabla-envoltura">
+      <table class="table small libro reporte-tabla">
+        <thead>
+          <tr>
+            <th>Usuario</th>
+            <th class="col-derecha">Comprobantes</th>
+            <th class="col-derecha">Base imponible</th>
+            <th class="col-derecha">IVA</th>
+            <th class="col-derecha">Total</th>
+            <th class="col-derecha">Participación</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for fila in usuarios_filas %}
+            <tr{% if fila.actual %} class="analisis-usuario-actual"{% endif %}>
+              <td>
+                {% if fila.consulta and not fila.actual %}
+                  <a class="enlace" href="?{{ fila.consulta }}">{{ fila.nombre }}</a>
+                {% else %}
+                  {{ fila.nombre }}
+                {% endif %}
+                {% if fila.actual %}
+                  <span class="chip small info soft"><span class="label">seleccionado</span></span>
+                {% endif %}
+              </td>
+              <td class="col-derecha cifra">{{ fila.comprobantes }}</td>
+              <td class="col-derecha cifra">$ {{ fila.base }}</td>
+              <td class="col-derecha cifra">$ {{ fila.iva }}</td>
+              <td class="col-derecha cifra"><strong>$ {{ fila.total }}</strong></td>
+              <td class="col-derecha cifra">{{ fila.participacion }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr class="totales">
+            <td>Totales</td>
+            <td class="col-derecha cifra">{{ usuarios_totales.comprobantes }}</td>
+            <td class="col-derecha cifra">$ {{ usuarios_totales.base }}</td>
+            <td class="col-derecha cifra">$ {{ usuarios_totales.iva }}</td>
+            <td class="col-derecha cifra">$ {{ usuarios_totales.total }}</td>
+            <td class="col-derecha cifra">{{ usuarios_totales.participacion }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  {% else %}
+    <div class="vacio">
+      <p>No hay ventas en este período.</p>
+    </div>
+  {% endif %}
+  <p class="ayuda reporte-pie-tabla">
+    El usuario es el que registró el comprobante en el sistema: es un dato de control interno,
+    no un dato que se envíe al SRI.
+  </p>
+</section>
+
+<section class="bloque reporte-relacionados">
+  <h2 class="bloque-titulo">Reportes detallados de ventas</h2>
+  <div class="reporte-relacionados-lista">
+    <a class="reporte-relacionado" href="{% url 'reportes:reporte' 'ventas' %}?{{ filtro.consulta }}">
+      <span class="mif-receipt"></span><span>Libro de ventas</span><span class="mif-chevron-right"></span>
+    </a>
+    <a class="reporte-relacionado" href="{% url 'reportes:reporte' 'ventas_por_dia' %}?{{ filtro.consulta }}">
+      <span class="mif-bar-chart"></span><span>Ventas por día</span><span class="mif-chevron-right"></span>
+    </a>
+    <a class="reporte-relacionado" href="{% url 'reportes:reporte' 'ventas_productos' %}?{{ filtro.consulta }}">
+      <span class="mif-cart-product"></span><span>Ventas por producto</span><span class="mif-chevron-right"></span>
+    </a>
+    <a class="reporte-relacionado" href="{% url 'reportes:reporte' 'ventas_por_usuario' %}?{{ filtro.consulta }}">
+      <span class="mif-account-circle"></span><span>Ventas por usuario</span><span class="mif-chevron-right"></span>
+    </a>
+  </div>
+</section>
+
+{% endblock %}

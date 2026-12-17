@@ -514,10 +514,12 @@
         '<div class="buscador-cuerpo"></div>' +
         '<div class="buscador-vacio">' + config.vacio + "</div>" +
         '<div class="buscador-pie"><span class="buscador-cuenta"></span>' +
+        '<div class="acciones-fila">' +
         (config.anadir
           ? '<button type="button" class="button primary" data-anadir-las disabled>Elegir</button>'
           : "") +
         '<button type="button" class="button outline dark" data-cerrar>Cerrar</button>' +
+        "</div>" +
         "</div>" +
         "</div>",
       width: config.ancho,
@@ -818,22 +820,27 @@
     var tabla = document.createElement("table");
     tabla.className = "table small libro buscador-libro";
     var cabecera = document.createElement("thead");
-    if (varios) {
-      var suelta = document.createElement("th");
-      suelta.className = "col-elegir";
-      cabecera.appendChild(suelta);
-    }
     columnas.forEach(function (titulo) {
       var celda = document.createElement("th");
       celda.textContent = titulo;
       cabecera.appendChild(celda);
     });
+    if (varios) {
+      var suelta = document.createElement("th");
+      suelta.className = "col-elegir";
+      cabecera.appendChild(suelta);
+    }
     tabla.appendChild(cabecera);
 
     var filas = document.createElement("tbody");
     datos.forEach(function (dato) {
       var fila = document.createElement("tr");
       var casilla = null;
+      (dato.celdas || []).forEach(function (valor) {
+        var celda = document.createElement("td");
+        celda.textContent = valor === null || valor === undefined ? "" : valor;
+        fila.appendChild(celda);
+      });
       if (varios) {
         var celda = document.createElement("td");
         celda.className = "col-elegir";
@@ -846,11 +853,6 @@
           alElegir(dato, casilla.checked);
         });
       }
-      (dato.celdas || []).forEach(function (valor) {
-        var celda = document.createElement("td");
-        celda.textContent = valor === null || valor === undefined ? "" : valor;
-        fila.appendChild(celda);
-      });
       fila.addEventListener("click", function (evento) {
         if (evento.target.type === "checkbox") return;  // la casilla ya se encarga
         if (varios) {
@@ -1072,6 +1074,7 @@
       ventana.cuenta.textContent = cuantos
         ? cuantos + (cuantos === 1 ? " elegido" : " elegidos")
         : "";
+      ventana.cuenta.className = "buscador-cuenta" + (cuantos ? " fuerte" : "");
       ventana.anadir.disabled = !cuantos;
       ventana.anadir.textContent = cuantos
         ? "Añadir " + cuantos + (cuantos === 1 ? " línea" : " líneas")
@@ -1131,7 +1134,7 @@
       // Lo que ya está en la nota se ve apagado y sin casilla: no se puede repetir.
       var claves = yaEnLaTabla(tabla);
       Array.prototype.forEach.call(ventana.cuerpo.querySelectorAll("tbody tr"), function (fila) {
-        var celda = fila.children[1];
+        var celda = fila.children[0];
         var codigo = celda ? celda.textContent.trim() : "";
         if (!codigo || claves.indexOf(codigo) < 0) return;
         fila.classList.add("tenue");

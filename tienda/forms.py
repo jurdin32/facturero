@@ -62,6 +62,63 @@ def siguiente_seguro(request: Any, propuesto: Any, por_defecto: str) -> str:
     return por_defecto
 
 
+CAMPOS_DE_FACTURACION = (
+    "facturacion_nombre",
+    "facturacion_identificacion",
+    "facturacion_email",
+    "facturacion_direccion",
+    "facturacion_telefono",
+)
+
+
+def _limpiar_datos_de_facturacion(
+    datos: dict, add_error: Any, *, copiar_comprador: bool = True
+) -> None:
+    """Normaliza los datos de facturación y decide si son los del comprador.
+
+    Si la casilla está marcada o no se escribió ningún dato propio, la factura
+    usa los datos del comprador (nombre, identificación, correo, entrega y
+    teléfono), que se copian para dejar una foto en el pedido.
+    """
+    propias = {}
+    for campo in CAMPOS_DE_FACTURACION:
+        valor = (datos.get(campo) or "").strip()
+        if campo == "facturacion_identificacion":
+            valor = re.sub(r"\D", "", valor)
+        propias[campo] = valor
+    datos.update(propias)
+
+    if datos.get("mismos_datos_facturacion") or not any(propias.values()):
+        datos["mismos_datos_facturacion"] = True
+        if copiar_comprador:
+            datos["facturacion_nombre"] = (datos.get("nombre") or "").strip()
+            datos["facturacion_identificacion"] = datos.get("identificacion") or ""
+            datos["facturacion_email"] = (datos.get("email") or "").strip()
+            datos["facturacion_direccion"] = ", ".join(
+                parte
+                for parte in (
+                    (datos.get("direccion") or "").strip(),
+                    (datos.get("ciudad") or "").strip(),
+                )
+                if parte
+            )
+            datos["facturacion_telefono"] = (datos.get("telefono") or "").strip()
+        return
+
+    datos["mismos_datos_facturacion"] = False
+    if not propias["facturacion_nombre"]:
+        add_error(
+            "facturacion_nombre",
+            "Escriba el nombre o la razón social de la factura.",
+        )
+    identificacion = propias["facturacion_identificacion"]
+    if identificacion and len(identificacion) not in (10, 13):
+        add_error(
+            "facturacion_identificacion",
+            "La cédula tiene 10 dígitos y el RUC, 13.",
+        )
+
+
 class FormularioEntradaComprador(forms.Form):
     """La entrada a la cuenta del comprador, con el correo como usuario."""
 
@@ -232,6 +289,67 @@ class FormularioPerfilComprador(forms.Form):
             }
         ),
     )
+    mismos_datos_facturacion = forms.BooleanField(
+        label="Facturar con los datos de mi cuenta",
+        required=False,
+        initial=True,
+        widget=forms.CheckboxInput(attrs={"data-mismos-datos-facturacion": "1"}),
+        help_text="Si lo desmarca, podrá indicar otros datos para la factura.",
+    )
+    facturacion_nombre = forms.CharField(
+        label="Nombre o razón social",
+        max_length=300,
+        required=False,
+        widget=forms.TextInput(
+            attrs={
+                "autocomplete": "organization",
+                "placeholder": "Como consta en el RUC o la cédula",
+            }
+        ),
+    )
+    facturacion_identificacion = forms.CharField(
+        label="Cédula o RUC",
+        max_length=20,
+        required=False,
+        widget=forms.TextInput(
+            attrs={
+                "inputmode": "numeric",
+                "autocomplete": "off",
+                "placeholder": "Opcional: sin ella se factura a consumidor final",
+            }
+        ),
+    )
+    facturacion_email = forms.EmailField(
+        label="Correo para la factura",
+        max_length=254,
+        required=False,
+        widget=forms.EmailInput(
+            attrs={
+                "autocomplete": "email",
+                "placeholder": "Para enviarle la factura",
+            }
+        ),
+    )
+    facturacion_direccion = forms.CharField(
+        label="Dirección de facturación",
+        max_length=300,
+        required=False,
+        widget=forms.TextInput(
+            attrs={
+                "autocomplete": "street-address",
+                "placeholder": "La que sale impresa en la factura",
+            }
+        ),
+    )
+    facturacion_telefono = forms.CharField(
+        label="Teléfono de facturación",
+        max_length=20,
+        required=False,
+        widget=forms.TextInput(
+            attrs={"type": "tel", "autocomplete": "tel", "placeholder": "Opcional"}
+        ),
+    )
+
     def __init__(self, *args: Any, usuario: Any = None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.usuario = usuario
@@ -239,8 +357,23 @@ class FormularioPerfilComprador(forms.Form):
             from .servicios import datos_de_comprador
 
             for campo, valor in datos_de_comprador(usuario).items():
-                if campo in self.fields and valor:
+                if campo not in self.fields:
+                    continue
+                if valor or isinstance(valor, bool) or campo.startswith("facturacion_"):
                     self.initial.setdefault(campo, valor)
+            self._completar_facturacion()
+
+    def _completar_facturacion(self) -> None:
+        self.initial.setdefault("mismos_datos_facturacion", True)
+        propuestas = {
+            "facturacion_nombre": self.initial.get("nombre") or "",
+            "facturacion_identificacion": self.initial.get("identificacion") or "",
+            "facturacion_email": self.initial.get("email") or "",
+            "facturacion_telefono": self.initial.get("telefono") or "",
+        }
+        for campo, valor in propuestas.items():
+            if not self.initial.get(campo):
+                self.initial[campo] = valor
 
     def clean_nombre(self) -> str:
         nombre = (self.cleaned_data.get("nombre") or "").strip()
@@ -263,6 +396,13 @@ class FormularioPerfilComprador(forms.Form):
             raise forms.ValidationError("La cédula tiene 10 dígitos y el RUC, 13.")
         return identificacion
 
+    def clean(self) -> dict:
+        datos = super().clean()
+        _limpiar_datos_de_facturacion(
+            datos, self.add_error, copiar_comprador=False
+        )
+        return datos
+
     def save(self) -> Any:
         from .models import PerfilComprador
 
@@ -274,6 +414,11 @@ class FormularioPerfilComprador(forms.Form):
         perfil, _creado = PerfilComprador.objects.get_or_create(usuario=usuario)
         perfil.identificacion = self.cleaned_data.get("identificacion") or ""
         perfil.telefono = (self.cleaned_data.get("telefono") or "").strip()
+        perfil.mismos_datos_facturacion = bool(
+            self.cleaned_data.get("mismos_datos_facturacion")
+        )
+        for campo in CAMPOS_DE_FACTURACION:
+            setattr(perfil, campo, (self.cleaned_data.get(campo) or "").strip())
         perfil.save()
         return perfil
 
@@ -283,11 +428,12 @@ class FormularioDireccionEntrega(forms.ModelForm):
 
     class Meta:
         model = DireccionEntrega
-        fields = ["alias", "direccion", "ciudad", "predeterminada"]
+        fields = ["alias", "direccion", "ciudad", "observaciones", "predeterminada"]
         labels = {
             "alias": "Nombre de la dirección",
             "direccion": "Dirección de entrega",
             "ciudad": "Ciudad",
+            "observaciones": "Observaciones",
             "predeterminada": "Usar como dirección principal",
         }
         widgets = {
@@ -306,6 +452,14 @@ class FormularioDireccionEntrega(forms.ModelForm):
                     "autocomplete": "address-level2",
                     "placeholder": "Quito, Guayaquil, Cuenca…",
                     "maxlength": 120,
+                }
+            ),
+            "observaciones": forms.Textarea(
+                attrs={
+                    "rows": 2,
+                    "data-role": "textarea",
+                    "placeholder": "Ej.: portón azul, segundo piso, llamar antes de llegar",
+                    "maxlength": 300,
                 }
             ),
         }
@@ -366,6 +520,21 @@ class FormularioDireccionEntrega(forms.ModelForm):
         return objeto
 
 
+class SelectorDireccionEntrega(forms.Select):
+    """El desplegable de direcciones guardadas, con sus observaciones."""
+
+    def create_option(
+        self, name, value, label, selected, index, subindex=None, attrs=None
+    ):
+        opcion = super().create_option(
+            name, value, label, selected, index, subindex, attrs
+        )
+        direccion = getattr(value, "instance", None)
+        if direccion is not None:
+            opcion["attrs"]["data-observaciones"] = direccion.observaciones or ""
+        return opcion
+
+
 class FormularioPedido(forms.ModelForm):
     """Los datos del pedido, con la identificación tal como la escribe la gente."""
 
@@ -378,7 +547,14 @@ class FormularioPedido(forms.ModelForm):
             "telefono",
             "direccion",
             "ciudad",
+            "observaciones_entrega",
             "nota",
+            "mismos_datos_facturacion",
+            "facturacion_nombre",
+            "facturacion_identificacion",
+            "facturacion_email",
+            "facturacion_direccion",
+            "facturacion_telefono",
         ]
         labels = {
             "nombre": "Nombre y apellido",
@@ -387,7 +563,14 @@ class FormularioPedido(forms.ModelForm):
             "telefono": "Teléfono",
             "direccion": "Dirección de entrega",
             "ciudad": "Ciudad",
+            "observaciones_entrega": "Observaciones para la entrega",
             "nota": "Nota para el pedido",
+            "mismos_datos_facturacion": "Facturar con los mismos datos de compra",
+            "facturacion_nombre": "Nombre o razón social",
+            "facturacion_identificacion": "Cédula o RUC",
+            "facturacion_email": "Correo para la factura",
+            "facturacion_direccion": "Dirección de facturación",
+            "facturacion_telefono": "Teléfono de facturación",
         }
         widgets = {
             "nombre": forms.TextInput(
@@ -408,8 +591,44 @@ class FormularioPedido(forms.ModelForm):
             "ciudad": forms.TextInput(
                 attrs=caja(icono="location", placeholder="Quito, Guayaquil, Cuenca…")
             ),
+            "observaciones_entrega": forms.Textarea(
+                attrs={
+                    "rows": 2,
+                    "data-role": "textarea",
+                    "data-observaciones-entrega": "1",
+                    "maxlength": 300,
+                    "placeholder": "Ej.: portón azul, llamar antes de llegar",
+                }
+            ),
             "nota": forms.Textarea(
                 attrs={"rows": 3, "data-role": "textarea", "placeholder": "Opcional"}
+            ),
+            "mismos_datos_facturacion": forms.CheckboxInput(
+                attrs={"data-mismos-datos-facturacion": "1"}
+            ),
+            "facturacion_nombre": forms.TextInput(
+                attrs=caja(
+                    icono="user",
+                    placeholder="Como consta en el RUC o la cédula",
+                )
+            ),
+            "facturacion_identificacion": forms.TextInput(
+                attrs=caja(
+                    icono="user",
+                    placeholder="Opcional: sin ella se factura a consumidor final",
+                )
+            ),
+            "facturacion_email": forms.EmailInput(
+                attrs=caja(icono="envelope", placeholder="Para enviarle la factura")
+            ),
+            "facturacion_direccion": forms.TextInput(
+                attrs=caja(
+                    icono="location",
+                    placeholder="La que sale impresa en la factura",
+                )
+            ),
+            "facturacion_telefono": forms.TextInput(
+                attrs=caja(icono="phone", placeholder="Opcional")
             ),
         }
 
@@ -417,41 +636,78 @@ class FormularioPedido(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.usuario = usuario
         self.direcciones_guardadas = []
-        if not getattr(usuario, "is_authenticated", False):
-            return
-        consulta = DireccionEntrega.objects.filter(usuario=usuario).order_by(
-            "-predeterminada", "-actualizada", "-pk"
-        )
-        self.direcciones_guardadas = list(consulta)
-        self.fields["direccion_guardada"] = forms.ModelChoiceField(
-            queryset=consulta,
-            required=False,
-            label="Dirección de entrega",
-            empty_label="Escribir otra dirección",
-            widget=forms.Select(
-                attrs={"class": "campo-select", "data-direccion-guardada": "1"}
-            ),
-        )
-        if self.direcciones_guardadas:
-            self.fields["direccion"].label = "Otra dirección"
-            self.fields["direccion"].widget.attrs["placeholder"] = (
-                "O escriba una dirección diferente"
+        if getattr(usuario, "is_authenticated", False):
+            consulta = DireccionEntrega.objects.filter(usuario=usuario).order_by(
+                "-predeterminada", "-actualizada", "-pk"
             )
-            self.fields["direccion"].widget.attrs["data-otra-direccion"] = "1"
-            if not self.is_bound:
-                predeterminada = next(
-                    (d for d in self.direcciones_guardadas if d.predeterminada),
-                    self.direcciones_guardadas[0],
+            self.direcciones_guardadas = list(consulta)
+            self.fields["direccion_guardada"] = forms.ModelChoiceField(
+                queryset=consulta,
+                required=False,
+                label="Dirección de entrega",
+                empty_label="Escribir otra dirección",
+                widget=SelectorDireccionEntrega(
+                    attrs={"class": "campo-select", "data-direccion-guardada": "1"}
+                ),
+            )
+            if self.direcciones_guardadas:
+                self.fields["direccion"].label = "Otra dirección"
+                self.fields["direccion"].widget.attrs["placeholder"] = (
+                    "O escriba una dirección diferente"
                 )
-                self.initial["direccion_guardada"] = predeterminada.pk
-                self.initial["ciudad"] = predeterminada.ciudad
-                self.initial.pop("direccion", None)
+                self.fields["direccion"].widget.attrs["data-otra-direccion"] = "1"
+                if not self.is_bound:
+                    predeterminada = next(
+                        (d for d in self.direcciones_guardadas if d.predeterminada),
+                        self.direcciones_guardadas[0],
+                    )
+                    self.initial["direccion_guardada"] = predeterminada.pk
+                    self.initial["ciudad"] = predeterminada.ciudad
+                    self.initial.setdefault(
+                        "observaciones_entrega", predeterminada.observaciones or ""
+                    )
+                    self.initial.pop("direccion", None)
         self.fields["ciudad"].required = False
+        if not self.is_bound:
+            self._completar_facturacion()
+
+    def _completar_facturacion(self) -> None:
+        """Propone los datos de compra como datos de facturación, editables."""
+        self.initial.setdefault("mismos_datos_facturacion", True)
+        inicial = self.initial
+        direccion = self._direccion_inicial()
+        propuestas = {
+            "facturacion_nombre": inicial.get("nombre") or "",
+            "facturacion_identificacion": inicial.get("identificacion") or "",
+            "facturacion_email": inicial.get("email") or "",
+            "facturacion_direccion": direccion,
+            "facturacion_telefono": inicial.get("telefono") or "",
+        }
+        for campo, valor in propuestas.items():
+            self.initial.setdefault(campo, valor)
+
+    def _direccion_inicial(self) -> str:
+        guardada_id = self.initial.get("direccion_guardada")
+        if guardada_id:
+            guardada = next(
+                (d for d in self.direcciones_guardadas if d.pk == guardada_id), None
+            )
+            if guardada is not None:
+                return guardada.direccion_completa
+        return ", ".join(
+            parte
+            for parte in (
+                (self.initial.get("direccion") or "").strip(),
+                (self.initial.get("ciudad") or "").strip(),
+            )
+            if parte
+        )
 
     def clean(self) -> dict:
         datos = super().clean()
         nueva = (datos.get("direccion") or "").strip()
         ciudad = (datos.get("ciudad") or "").strip()
+        observaciones = (datos.get("observaciones_entrega") or "").strip()
         guardada = datos.get("direccion_guardada")
         if nueva:
             datos["direccion"] = nueva
@@ -461,9 +717,13 @@ class FormularioPedido(forms.ModelForm):
         elif guardada is not None:
             datos["direccion"] = guardada.direccion
             datos["ciudad"] = guardada.ciudad
+            if "observaciones_entrega" not in self.data:
+                observaciones = (guardada.observaciones or "").strip()
         else:
             datos["direccion"] = ""
             datos["ciudad"] = ciudad
+        datos["observaciones_entrega"] = observaciones[:300]
+        _limpiar_datos_de_facturacion(datos, self.add_error)
         return datos
 
     def clean_identificacion(self) -> str:

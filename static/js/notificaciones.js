@@ -45,6 +45,15 @@
     return tipo === "error" || tipo === "warning" ? "Entendido" : "Aceptar";
   }
 
+  function escaparHtml(texto) {
+    return String(texto)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
   if (!window.Swal) {
     window.mensajeSistema = function (opciones) {
       opciones = opciones || {};
@@ -77,13 +86,26 @@
     var datos = {
       icon: tipo,
       title: titulo,
-      text: contenido || undefined,
       confirmButtonText: opciones.boton || botonDeTipo(tipo),
       confirmButtonColor: colorMarca(),
       timer: opciones.timer !== undefined ? opciones.timer : tiempoDeCierre(tipo),
       timerProgressBar: true,
-      customClass: { popup: "swal2-app" },
+      customClass: {
+        popup: textos.length > 1 ? "swal2-app swal2-app-lista" : "swal2-app",
+      },
     };
+    if (textos.length > 1) {
+      datos.html =
+        '<ul class="swal2-lista">' +
+        textos
+          .map(function (texto) {
+            return "<li>" + escaparHtml(texto) + "</li>";
+          })
+          .join("") +
+        "</ul>";
+    } else {
+      datos.text = contenido || undefined;
+    }
     if (!datos.timer || datos.timer <= 0) {
       delete datos.timer;
       delete datos.timerProgressBar;

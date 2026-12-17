@@ -16,7 +16,30 @@
       {% endif %}
     </span>
     <div class="chat-mensaje {% if vista_vendedor %}{% if mensaje.es_vendedor %}chat-propio{% else %}chat-ajeno{% endif %}{% else %}{% if mensaje.es_vendedor %}chat-ajeno{% else %}chat-propio{% endif %}{% endif %}">
-      <p>{{ mensaje.texto|urlize|linebreaksbr }}</p>
+      {% if mensaje.texto %}<p>{{ mensaje.texto|urlize|linebreaksbr }}</p>{% endif %}
+      {% with adjuntos=mensaje.adjuntos.all %}
+        {% if adjuntos %}
+          <div class="chat-adjuntos">
+            {% for adjunto in adjuntos %}
+              {% if adjunto.es_imagen %}
+                <a class="chat-adjunto chat-adjunto-imagen" href="{{ adjunto.url }}" target="_blank" rel="noopener" title="Abrir {{ adjunto.nombre }}">
+                  <img src="{{ adjunto.url }}" alt="{{ adjunto.nombre }}" loading="lazy">
+                </a>
+              {% else %}
+                <a class="chat-adjunto chat-adjunto-archivo" href="{{ adjunto.url_descarga }}" title="Descargar {{ adjunto.nombre }}">
+                  <span class="chat-adjunto-icono" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.6 12.2 20.8a5 5 0 0 1-7.1-7.1l9.5-9.5a3.4 3.4 0 0 1 4.8 4.8l-9.5 9.5a1.8 1.8 0 0 1-2.6-2.6l8.9-8.9"></path></svg>
+                  </span>
+                  <span class="chat-adjunto-datos">
+                    <strong>{{ adjunto.nombre }}</strong>
+                    <small>{{ adjunto.tamano_legible }}</small>
+                  </span>
+                </a>
+              {% endif %}
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
     </div>
     <span class="chat-hora">{{ mensaje.creado|date:"H:i" }}</span>
   </div>

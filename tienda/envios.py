@@ -124,6 +124,7 @@ def crear_envio_para_pedido(pedido: Any, usuario: Any = None) -> EnvioPedido:
         pedido=pedido,
         defaults={
             "direccion_entrega": _direccion_de_entrega(pedido),
+            "observaciones": (pedido.observaciones_entrega or "")[:300],
             "fecha_ini_transporte": hoy,
             "fecha_fin_transporte": hoy,
         },

@@ -431,6 +431,10 @@ def tienda_form(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
         if formulario.is_valid():
             with transaction.atomic():
                 tienda = formulario.save()
+                if pk is None:
+                    from .contabilidad import preparar_contabilidad
+
+                    preparar_contabilidad(tienda)
                 if formulario.cleaned_data.get("admin_username"):
                     from .servicios import rol_administrador_de_tienda
 

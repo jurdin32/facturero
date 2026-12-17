@@ -114,11 +114,16 @@ def items_de_documento(request: HttpRequest) -> JsonResponse:
     if modelo is None or partes is None:
         return JsonResponse({"resultados": []})
 
+    tienda = tienda_de_trabajo(request)
     objeto = (
-        modelo.objects.filter(
-            comprobante__estab=partes[0],
-            comprobante__pto_emi=partes[1],
-            comprobante__secuencial=partes[2],
+        filtrar_documento(
+            modelo.objects.filter(
+                comprobante__estab=partes[0],
+                comprobante__pto_emi=partes[1],
+                comprobante__secuencial=partes[2],
+            ),
+            tipo,
+            tienda,
         )
         .order_by("-id")
         .first()
@@ -426,10 +431,16 @@ def formulario(request: HttpRequest, clave: str, pk: Optional[int] = None) -> Ht
         datos = _con_la_contraparte(documento, request.POST, tienda)
     form = documento.formulario(datos, instance=objeto, tienda=tienda)
     formset = (
-        documento.lineas(datos, instance=objeto, prefix="lineas") if documento.lineas else None
+        documento.lineas(
+            datos, instance=objeto, prefix="lineas", form_kwargs={"tienda": tienda}
+        )
+        if documento.lineas
+        else None
     )
     formset2 = (
-        documento.lineas2(datos, instance=objeto, prefix="lineas2")
+        documento.lineas2(
+            datos, instance=objeto, prefix="lineas2", form_kwargs={"tienda": tienda}
+        )
         if documento.lineas2
         else None
     )

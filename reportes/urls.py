@@ -14,5 +14,6 @@ app_name = "reportes"
 urlpatterns = [
     path("", views.indice, name="indice"),
     path("manual/", views.manual_del_sistema, name="manual"),
+    path("analisis-ventas/", views.analisis_ventas, name="analisis_ventas"),
     path("<str:clave>/", views.reporte, name="reporte"),
 ]

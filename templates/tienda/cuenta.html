@@ -285,13 +285,40 @@
             <p class="aviso error" role="alert">{{ formulario_perfil.non_field_errors.0 }}</p>
           {% endif %}
           {% for campo in formulario_perfil %}
-            <div class="campo">
-              <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
-              {{ campo }}
-              {% if campo.help_text %}<p class="ayuda">{{ campo.help_text }}</p>{% endif %}
-              {% if campo.errors %}<p class="error">{{ campo.errors.0 }}</p>{% endif %}
-            </div>
+            {% if campo.name == "nombre" or campo.name == "email" or campo.name == "identificacion" or campo.name == "telefono" %}
+              <div class="campo">
+                <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                {{ campo }}
+                {% if campo.help_text %}<p class="ayuda">{{ campo.help_text }}</p>{% endif %}
+                {% if campo.errors %}<p class="error">{{ campo.errors.0 }}</p>{% endif %}
+              </div>
+            {% endif %}
           {% endfor %}
+
+          <h3 class="cuenta-facturacion-titulo">Datos de facturación</h3>
+          <p class="tarjeta-meta">
+            La factura puede salir con los datos de su cuenta o con otros datos.
+          </p>
+          <div class="campo campo-casilla">
+            <label for="{{ formulario_perfil.mismos_datos_facturacion.id_for_label }}">{{ formulario_perfil.mismos_datos_facturacion.label }}</label>
+            {{ formulario_perfil.mismos_datos_facturacion }}
+            {% if formulario_perfil.mismos_datos_facturacion.help_text %}<p class="ayuda">{{ formulario_perfil.mismos_datos_facturacion.help_text }}</p>{% endif %}
+            {% if formulario_perfil.mismos_datos_facturacion.errors %}<p class="error">{{ formulario_perfil.mismos_datos_facturacion.errors.0 }}</p>{% endif %}
+          </div>
+          <div data-campos-facturacion>
+            {% for campo in formulario_perfil %}
+              {% if campo.name == "facturacion_nombre" or campo.name == "facturacion_identificacion" or campo.name == "facturacion_email" or campo.name == "facturacion_direccion" or campo.name == "facturacion_telefono" %}
+                <div class="campo">
+                  <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                  {{ campo }}
+                  {% if campo.name == "facturacion_identificacion" %}
+                    <p class="ayuda">Opcional. Sin ella se factura a consumidor final.</p>
+                  {% endif %}
+                  {% if campo.errors %}<p class="error">{{ campo.errors.0 }}</p>{% endif %}
+                </div>
+              {% endif %}
+            {% endfor %}
+          </div>
           <div class="cuenta-acciones">
             <button class="boton" type="submit">Guardar mis datos</button>
             <a class="boton claro" href="{% url_tienda 'cambiar_clave' %}">Cambiar mi clave</a>
@@ -319,6 +346,9 @@
                       <span class="cuenta-direccion-principal">Principal</span>
                     {% endif %}
                     <span class="tarjeta-meta">{{ direccion.direccion_completa }}</span>
+                    {% if direccion.observaciones %}
+                      <span class="tarjeta-meta">Observaciones: {{ direccion.observaciones }}</span>
+                    {% endif %}
                   </div>
                   <div class="cuenta-direccion-acciones">
                     {% if not direccion.predeterminada %}

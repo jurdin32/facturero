@@ -245,16 +245,29 @@ class ValeCajaForm(forms.Form):
         ),
     )
 
-    def __init__(self, *args: Any, sesion: Any = None, **kwargs: Any) -> None:
+    def __init__(
+        self, *args: Any, sesion: Any = None, tienda: Any = None, **kwargs: Any
+    ) -> None:
         from django.contrib.auth import get_user_model
 
+        from multitienda.tenencia import (
+            TIENDA_NINGUNA,
+            tiene_tienda,
+            usuarios_con_tienda,
+            usuarios_de_tienda,
+        )
         from .models import ValeCaja
 
         super().__init__(*args, **kwargs)
         self.sesion = sesion
-        self.fields["responsable"].queryset = get_user_model().objects.filter(
-            is_active=True
-        ).order_by("first_name", "username")
+        responsables = get_user_model().objects.filter(is_active=True)
+        if tiene_tienda(tienda):
+            responsables = responsables.filter(pk__in=usuarios_de_tienda(tienda))
+        elif tienda is TIENDA_NINGUNA:
+            responsables = responsables.exclude(pk__in=usuarios_con_tienda())
+        self.fields["responsable"].queryset = responsables.order_by(
+            "first_name", "username"
+        )
         self.fields["tipo"].choices = ValeCaja.Tipo.choices
         if sesion is not None:
             self.fields["tipo"].initial = "faltante"

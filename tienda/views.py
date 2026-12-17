@@ -19,7 +19,7 @@ from django.db import IntegrityError
 from django.core.paginator import Paginator
 from django.utils.formats import number_format
 from django.db.models import Count, Q, Sum
-from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.http import FileResponse, Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -38,6 +38,7 @@ from multitienda.models import Tienda
 
 from .carrito import Carrito, LineaDelCarrito
 from .eventos import (
+    acceso_al_chat,
     datos_de_mensaje,
     difundir_contador_sync,
     difundir_mensaje_sync,
@@ -64,6 +65,7 @@ from .models import (
     Conversacion,
     DireccionEntrega,
     Mensaje,
+    MensajeAdjunto,
     Pedido,
     Pregunta,
     ProductoTienda,
@@ -108,6 +110,7 @@ __all__ = [
     "registrar",
     "salir",
     "preguntas",
+    "adjunto_chat",
     "mensajes",
     "mensajes_pendientes",
     "mensajes_nuevos",
@@ -1853,6 +1856,22 @@ def _identificadores(datos: Any) -> List[int]:
 # ------------------------------------------------------------ chat de la tienda
 
 
+def _archivos_del_mensaje(request: HttpRequest) -> List[Any]:
+    for clave in ("archivos", "archivo", "adjuntos", "adjunto"):
+        archivos = request.FILES.getlist(clave)
+        if archivos:
+            return archivos
+    return []
+
+
+def _texto_de_validacion(error: Exception) -> str:
+    if isinstance(error, ValidationError):
+        mensajes = [str(mensaje) for mensaje in error.messages if str(mensaje).strip()]
+        if mensajes:
+            return " ".join(mensajes)
+    return str(error).strip()
+
+
 def _conversacion_del_usuario(request: HttpRequest, tienda: Tienda) -> Optional[Conversacion]:
     return (
         Conversacion.objects.filter(tienda=tienda, usuario=request.user)
@@ -1884,7 +1903,11 @@ def _hilo_json(
     nombre_vendedor: str = "",
     desde: int = 0,
 ) -> List[Dict[str, Any]]:
-    mensajes = conversacion.mensajes.filter(pk__gt=desde).select_related("autor")
+    mensajes = (
+        conversacion.mensajes.filter(pk__gt=desde)
+        .select_related("autor")
+        .prefetch_related("adjuntos")
+    )
     return [
         _datos_de_mensaje(
             request,
@@ -1969,65 +1992,91 @@ def mensajes(
 
     if request.method == "POST":
         texto = (request.POST.get("texto") or "").strip()
+        archivos = _archivos_del_mensaje(request)
+        error_texto = ""
         if tienda_conversacion is None:
-            messages.error(request, "Elija una tienda para enviar su mensaje.")
-        elif not texto:
-            messages.error(request, "Escriba su mensaje antes de enviarlo.")
-        else:
-            if conversacion is None:
-                conversacion, _creada = Conversacion.objects.get_or_create(
-                    tienda=tienda_conversacion,
-                    usuario=request.user,
-                    defaults={
-                        "nombre": _nombre_de(request.user)[:160],
-                        "email": request.user.email or "",
-                    },
-                )
-            mensaje = guardar_mensaje(
-                conversacion,
-                request.user,
-                texto[:2000],
-                es_vendedor=False,
-            )
-            difundir_mensaje_sync(mensaje)
+            error_texto = "Elija una tienda para enviar su mensaje."
+        elif not texto and not archivos:
+            error_texto = "Escriba su mensaje antes de enviarlo."
+
+        if error_texto:
             if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                return JsonResponse(
-                    {
-                        "ok": True,
-                        "mensaje": _datos_de_mensaje(
-                            request,
-                            mensaje,
-                            vista_vendedor=False,
-                            nombre_vendedor=tienda_conversacion.nombre,
-                        ),
-                        "conversacion_id": conversacion.pk,
-                        "url_nuevos": reverse(
-                            "tienda:mensajes_nuevos", kwargs={"pk": conversacion.pk}
-                        ),
-                        "url_conversacion": (
-                            _url(request, "mensajes")
-                            if tienda_slug is not None
-                            else reverse(
-                                "tienda:mensaje", kwargs={"pk": conversacion.pk}
-                            )
-                        ),
-                        "ws_url": f"/ws/chat/{conversacion.pk}/",
-                    }
-                )
-            if tienda_slug is not None:
-                destino = _url(request, "mensajes")
+                return JsonResponse({"ok": False, "error": error_texto}, status=400)
+            messages.error(request, error_texto)
+        else:
+            from .adjuntos import validar_adjuntos
+
+            try:
+                archivos = validar_adjuntos(archivos)
+            except ValidationError as error:
+                error_texto = _texto_de_validacion(error)
+            if error_texto:
+                if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                    return JsonResponse({"ok": False, "error": error_texto}, status=400)
+                messages.error(request, error_texto)
             else:
-                destino = reverse("tienda:mensaje", kwargs={"pk": conversacion.pk})
-            return redirect(destino)
-        if conversacion is not None and tienda_slug is None:
-            # Si falló el envío, se queda en el mismo hilo.
-            pass
+                if conversacion is None:
+                    conversacion, _creada = Conversacion.objects.get_or_create(
+                        tienda=tienda_conversacion,
+                        usuario=request.user,
+                        defaults={
+                            "nombre": _nombre_de(request.user)[:160],
+                            "email": request.user.email or "",
+                        },
+                    )
+                try:
+                    mensaje = guardar_mensaje(
+                        conversacion,
+                        request.user,
+                        texto[:2000],
+                        es_vendedor=False,
+                        archivos=archivos,
+                    )
+                except ValidationError as error:
+                    error_texto = _texto_de_validacion(error)
+                else:
+                    difundir_mensaje_sync(mensaje)
+                    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                        return JsonResponse(
+                            {
+                                "ok": True,
+                                "mensaje": _datos_de_mensaje(
+                                    request,
+                                    mensaje,
+                                    vista_vendedor=False,
+                                    nombre_vendedor=tienda_conversacion.nombre,
+                                ),
+                                "conversacion_id": conversacion.pk,
+                                "url_nuevos": reverse(
+                                    "tienda:mensajes_nuevos", kwargs={"pk": conversacion.pk}
+                                ),
+                                "url_conversacion": (
+                                    _url(request, "mensajes")
+                                    if tienda_slug is not None
+                                    else reverse(
+                                        "tienda:mensaje", kwargs={"pk": conversacion.pk}
+                                    )
+                                ),
+                                "ws_url": f"/ws/chat/{conversacion.pk}/",
+                            }
+                        )
+                    if tienda_slug is not None:
+                        destino = _url(request, "mensajes")
+                    else:
+                        destino = reverse("tienda:mensaje", kwargs={"pk": conversacion.pk})
+                    return redirect(destino)
+                if error_texto:
+                    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                        return JsonResponse({"ok": False, "error": error_texto}, status=400)
+                    messages.error(request, error_texto)
 
     if conversacion is not None:
         conversacion.mensajes.filter(
             es_vendedor=True, leido_por_cliente=False
         ).update(leido_por_cliente=True)
-        hilo = list(conversacion.mensajes.select_related("autor"))
+        hilo = list(
+            conversacion.mensajes.select_related("autor").prefetch_related("adjuntos")
+        )
     else:
         hilo = []
 
@@ -2054,6 +2103,31 @@ def mensajes(
         "texto_inicial": texto_inicial,
     }
     return render(request, "tienda/mensajes.html", contexto)
+
+
+@login_required
+def adjunto_chat(request: HttpRequest, pk: int) -> HttpResponse:
+    """Sirve un archivo adjunto solo a quien participa en su conversación."""
+    adjunto = get_object_or_404(
+        MensajeAdjunto.objects.select_related("mensaje__conversacion"),
+        pk=pk,
+    )
+    if acceso_al_chat(request.user, adjunto.mensaje.conversacion_id) is None:
+        raise Http404("Ese archivo no está disponible.")
+    try:
+        archivo = adjunto.archivo.open("rb")
+    except (FileNotFoundError, OSError, ValueError):
+        raise Http404("El archivo ya no está disponible.")
+    descargar = request.GET.get("descargar") == "1" or not adjunto.es_imagen
+    respuesta = FileResponse(
+        archivo,
+        as_attachment=descargar,
+        filename=adjunto.nombre,
+        content_type=adjunto.tipo or "application/octet-stream",
+    )
+    respuesta["X-Content-Type-Options"] = "nosniff"
+    respuesta["Cache-Control"] = "private, max-age=3600"
+    return respuesta
 
 
 @login_required
@@ -2102,7 +2176,7 @@ def mensajes_pendientes(request: HttpRequest) -> JsonResponse:
                 "mensaje_id": ultimo.pk,
                 "conversacion": ultimo.conversacion_id,
                 "titulo": ultimo.conversacion.tienda.nombre,
-                "texto": ultimo.texto[:140],
+                "texto": ultimo.resumen[:140],
                 "url": reverse(
                     "tienda:mensaje", kwargs={"pk": ultimo.conversacion_id}
                 ),
@@ -2152,43 +2226,64 @@ def mensaje_tienda(request: HttpRequest, pk: int) -> HttpResponse:
     if request.method == "POST":
         exigir_escritura(request, "mensajes_tienda")
         texto = (request.POST.get("texto") or "").strip()
-        if not texto:
-            messages.error(request, "Escriba su respuesta antes de enviarla.")
+        archivos = _archivos_del_mensaje(request)
+        error_texto = ""
+        if not texto and not archivos:
+            error_texto = "Escriba su respuesta antes de enviarla."
         else:
-            mensaje = guardar_mensaje(
-                conversacion,
-                request.user,
-                texto[:2000],
-                es_vendedor=True,
-            )
-            difundir_mensaje_sync(mensaje)
+            from .adjuntos import validar_adjuntos
+
+            try:
+                archivos = validar_adjuntos(archivos)
+            except ValidationError as error:
+                error_texto = _texto_de_validacion(error)
+            if not error_texto:
+                try:
+                    mensaje = guardar_mensaje(
+                        conversacion,
+                        request.user,
+                        texto[:2000],
+                        es_vendedor=True,
+                        archivos=archivos,
+                    )
+                except ValidationError as error:
+                    error_texto = _texto_de_validacion(error)
+                else:
+                    difundir_mensaje_sync(mensaje)
+                    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                        return JsonResponse(
+                            {
+                                "ok": True,
+                                "mensaje": _datos_de_mensaje(
+                                    request,
+                                    mensaje,
+                                    vista_vendedor=True,
+                                ),
+                                "url_nuevos": reverse(
+                                    "gestion_tienda:mensajes_nuevos",
+                                    kwargs={"pk": conversacion.pk},
+                                ),
+                                "url_conversacion": reverse(
+                                    "gestion_tienda:mensaje",
+                                    kwargs={"pk": conversacion.pk},
+                                ),
+                                "ws_url": f"/ws/chat/{conversacion.pk}/",
+                            }
+                        )
+                    messages.success(request, "El mensaje quedó enviado al cliente.")
+                    return redirect("gestion_tienda:mensaje", pk=conversacion.pk)
+        if error_texto:
             if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                return JsonResponse(
-                    {
-                        "ok": True,
-                        "mensaje": _datos_de_mensaje(
-                            request,
-                            mensaje,
-                            vista_vendedor=True,
-                        ),
-                        "url_nuevos": reverse(
-                            "gestion_tienda:mensajes_nuevos",
-                            kwargs={"pk": conversacion.pk},
-                        ),
-                        "url_conversacion": reverse(
-                            "gestion_tienda:mensaje",
-                            kwargs={"pk": conversacion.pk},
-                        ),
-                        "ws_url": f"/ws/chat/{conversacion.pk}/",
-                    }
-                )
-            messages.success(request, "El mensaje quedó enviado al cliente.")
+                return JsonResponse({"ok": False, "error": error_texto}, status=400)
+            messages.error(request, error_texto)
         return redirect("gestion_tienda:mensaje", pk=conversacion.pk)
 
     conversacion.mensajes.filter(
         es_vendedor=False, leido_por_vendedor=False
     ).update(leido_por_vendedor=True)
-    hilo = list(conversacion.mensajes.select_related("autor"))
+    hilo = list(
+        conversacion.mensajes.select_related("autor").prefetch_related("adjuntos")
+    )
     consulta_pedidos = Pedido.objects.filter(
         Q(usuario=conversacion.usuario)
         | Q(email__iexact=conversacion.email or "")
@@ -2275,7 +2370,7 @@ def mensajes_tienda_pendientes(request: HttpRequest) -> JsonResponse:
                 "mensaje_id": ultimo.pk,
                 "conversacion": ultimo.conversacion_id,
                 "titulo": ultimo.conversacion.nombre,
-                "texto": ultimo.texto[:140],
+                "texto": ultimo.resumen[:140],
                 "url": reverse(
                     "gestion_tienda:mensaje", kwargs={"pk": ultimo.conversacion_id}
                 ),
@@ -2414,7 +2509,9 @@ def resenas(request: HttpRequest) -> HttpResponse:
         "resenas": lista,
         "estado": estado,
         "cuantas": lista.count(),
-        "pendientes": Resena.objects.filter(aprobada=False).count(),
+        "pendientes": _en_tienda(
+            Resena.objects.filter(aprobada=False), tienda, campo="producto__tienda"
+        ).count(),
     }
     return render(request, "tienda/resenas.html", contexto)
 

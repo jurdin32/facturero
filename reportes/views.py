@@ -24,13 +24,13 @@ from conta_ec.django.models import Cuenta
 from factec.django import conf
 
 from facturero.marco import marco
-from multitienda.tenencia import tienda_de_trabajo
+from multitienda.tenencia import filtrar, tienda_de_trabajo
 
-from . import catalogo, manual, salidas
+from . import analisis_ventas as analisis, catalogo, manual, salidas
 from .periodos import PERIODOS, Filtro, resolver
 from .tabla import Tabla
 
-__all__ = ["indice", "manual_del_sistema", "reporte"]
+__all__ = ["analisis_ventas", "indice", "manual_del_sistema", "reporte"]
 
 
 def _emisor() -> tuple[str, str]:
@@ -49,7 +49,8 @@ def _la_cuenta(request: HttpRequest) -> Any:
         numero = 0
     if not numero:
         return None
-    return Cuenta.objects.filter(pk=numero).first()
+    tienda = tienda_de_trabajo(request)
+    return filtrar(Cuenta.objects.filter(pk=numero), "cuenta", tienda).first()
 
 
 def _clave_de_permiso(clave: str) -> str:
@@ -128,11 +129,12 @@ def reporte(request: HttpRequest, clave: str) -> HttpResponse:
     if not permisos.puede_leer(_clave_de_permiso(clave)):
         raise PermissionDenied(f"No tiene permiso para el reporte «{definicion.nombre}».")
 
+    tienda = tienda_de_trabajo(request)
     cuenta = _la_cuenta(request) if definicion.pide_cuenta else None
     filtro = resolver(
         request.GET,
         cuenta=cuenta.pk if cuenta else None,
-        tienda=tienda_de_trabajo(request),
+        tienda=tienda,
     )
     tabla = catalogo.construir(definicion, filtro, cuenta=cuenta)
 
@@ -191,9 +193,109 @@ def reporte(request: HttpRequest, clave: str) -> HttpResponse:
             "periodos": PERIODOS,
             "enlaces_periodo": enlaces_periodo,
             "relacionados": relacionados,
-            "cuentas": Cuenta.objects.order_by("codigo") if definicion.pide_cuenta else [],
+            "cuentas": (
+                filtrar(Cuenta.objects.order_by("codigo"), "cuenta", tienda)
+                if definicion.pide_cuenta
+                else []
+            ),
             "cuenta_actual": cuenta.pk if cuenta else None,
             "ficha": ficha,
+            "mostrar_resumen": ajustes.booleano("reportes_mostrar_resumen", True),
+            "mostrar_grafico": ajustes.booleano("reportes_mostrar_grafico", True),
+        },
+    )
+
+
+def _consulta_cambiada(request: HttpRequest, **cambios: Any) -> str:
+    """Los parámetros de la dirección actual con los cambios pedidos."""
+    parametros = request.GET.copy()
+    for clave, valor in cambios.items():
+        if valor in (None, ""):
+            parametros.pop(clave, None)
+        else:
+            parametros[clave] = str(valor)
+    return parametros.urlencode()
+
+
+@login_required
+@requiere_lectura("reportes")
+def analisis_ventas(request: HttpRequest) -> HttpResponse:
+    """El panel de análisis: métricas, serie por período y productos que más rotan."""
+    from django.contrib.auth import get_user_model
+
+    tienda = tienda_de_trabajo(request)
+    filtro = resolver(request.GET, tienda=tienda)
+    agrupacion = (request.GET.get("agrupacion") or "dia").strip()
+    if agrupacion not in dict(analisis.AGRUPACIONES):
+        agrupacion = "dia"
+    orden = (request.GET.get("orden") or "rotacion").strip()
+    if orden not in dict(analisis.ORDENES):
+        orden = "rotacion"
+    busqueda = (request.GET.get("q") or "").strip()[:120]
+
+    usuario_texto = (request.GET.get("usuario") or "").strip()
+    disponibles = analisis.usuarios_disponibles(tienda)
+    permitidos = {int(pk) for pk, _nombre in disponibles}
+    usuario_id: Optional[int] = None
+    if usuario_texto.isdigit() and int(usuario_texto) in permitidos:
+        usuario_id = int(usuario_texto)
+    usuario = None
+    if usuario_id is not None:
+        usuario = get_user_model().objects.filter(pk=usuario_id).first()
+        if usuario is None:
+            usuario_id = None
+
+    datos = analisis.construir(
+        filtro,
+        agrupacion=agrupacion,
+        usuario_id=usuario_id,
+        busqueda=busqueda,
+        orden=orden,
+    )
+    usuario_nombre = (
+        (usuario.get_full_name() or usuario.get_username())
+        if usuario is not None
+        else "Todos los usuarios (global)"
+    )
+
+    nombres = dict(PERIODOS)
+    enlaces_periodo = []
+    for clave in ("hoy", "semana", "mes", "trimestre", "anio"):
+        parametros = request.GET.copy()
+        parametros["periodo"] = clave
+        parametros.pop("desde", None)
+        parametros.pop("hasta", None)
+        enlaces_periodo.append(
+            {
+                "clave": clave,
+                "nombre": nombres.get(clave, clave),
+                "activo": filtro.clave == clave,
+                "consulta": parametros.urlencode(),
+            }
+        )
+
+    for fila in datos["usuarios_filas"]:
+        if fila["id"] is not None:
+            fila["consulta"] = _consulta_cambiada(request, usuario=fila["id"])
+        else:
+            fila["consulta"] = ""
+
+    return render(
+        request,
+        "reportes/analisis_ventas.html",
+        {
+            **marco(request),
+            **datos,
+            "periodos": PERIODOS,
+            "enlaces_periodo": enlaces_periodo,
+            "usuarios": disponibles,
+            "usuario_actual": str(usuario_id) if usuario_id is not None else "",
+            "usuario_nombre": usuario_nombre,
+            "consulta_global": _consulta_cambiada(request, usuario=""),
+            "consulta_sin_busqueda": _consulta_cambiada(request, q=""),
+            "consulta_limpiar": _consulta_cambiada(
+                request, agrupacion="", usuario="", q="", orden=""
+            ),
             "mostrar_resumen": ajustes.booleano("reportes_mostrar_resumen", True),
             "mostrar_grafico": ajustes.booleano("reportes_mostrar_grafico", True),
         },

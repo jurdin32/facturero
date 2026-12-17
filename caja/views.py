@@ -484,9 +484,10 @@ def vale_nuevo(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
     sesion = (
         get_object_or_404(_sesiones_de_tienda(request), pk=pk) if pk else None
     )
+    tienda = tienda_de_trabajo(request)
     if request.method == "POST":
         exigir_escritura(request, "vales_caja")
-        formulario = ValeCajaForm(request.POST, sesion=sesion)
+        formulario = ValeCajaForm(request.POST, sesion=sesion, tienda=tienda)
         if formulario.is_valid():
             datos = formulario.cleaned_data
             try:
@@ -512,7 +513,7 @@ def vale_nuevo(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
         else:
             messages.error(request, "Revise lo que está marcado en rojo.")
     else:
-        formulario = ValeCajaForm(sesion=sesion)
+        formulario = ValeCajaForm(sesion=sesion, tienda=tienda)
 
     return render(
         request,

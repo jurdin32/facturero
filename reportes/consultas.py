@@ -41,6 +41,36 @@ from facturero.documentos_sri import ESTADOS
 from .periodos import Filtro, anterior
 from .tabla import CERO, Columna, Tabla, participacion, sumar, variacion
 
+from contextlib import contextmanager
+
+
+@contextmanager
+def _en_tienda(tienda: Any):
+    """Fija el contexto de tienda para los informes contables."""
+    if tienda is None:
+        yield
+        return
+    from configuracion.tienda_contexto import fijar_tienda, soltar_tienda
+
+    token = fijar_tienda(tienda)
+    try:
+        try:
+            from factec.django import conf
+
+            conf.limpiar_cache()
+        except Exception:  # noqa: BLE001
+            pass
+        yield
+    finally:
+        soltar_tienda(token)
+        try:
+            from factec.django import conf
+
+            conf.limpiar_cache()
+        except Exception:  # noqa: BLE001
+            pass
+
+
 __all__ = [
     "balance",
     "compras",
@@ -516,26 +546,41 @@ def _filtrar_emitidos(consulta: Any, tienda: Any) -> Any:
     if tienda is None:
         return consulta
     from django.db.models import Q
+    from factec.django.models import ConfiguracionEmisor
     from facturacion.models import RegistroComprobante
     from multitienda.tenencia import TIENDA_NINGUNA
 
     registros = RegistroComprobante.objects.all()
+    configuraciones = ConfiguracionEmisor.objects.filter(
+        tienda_asociada__isnull=False
+    )
     if tienda is TIENDA_NINGUNA:
         pares = list(
             registros.filter(tienda__isnull=False).values_list("tipo", "objeto_id")
         )
-        if not pares:
-            return consulta
         exclusion = Q()
         for tipo, objeto_id in pares:
             exclusion |= Q(tipo_comprobante=tipo, object_id=objeto_id)
+        ids = list(configuraciones.values_list("pk", flat=True))
+        if ids:
+            exclusion |= Q(configuracion_id__in=ids)
+        if not pares and not ids:
+            return consulta
         return consulta.exclude(exclusion)
+
     pares = list(registros.filter(tienda=tienda).values_list("tipo", "objeto_id"))
-    if not pares:
+    ids = list(
+        configuraciones.filter(tienda_asociada__tienda=tienda).values_list(
+            "pk", flat=True
+        )
+    )
+    if not pares and not ids:
         return consulta.none()
     condicion = Q()
     for tipo, objeto_id in pares:
         condicion |= Q(tipo_comprobante=tipo, object_id=objeto_id)
+    if ids:
+        condicion |= Q(configuracion_id__in=ids)
     return consulta.filter(condicion)
 
 
@@ -728,7 +773,8 @@ def retenciones(filtro: Filtro) -> Tabla:
 
 def libro_diario(filtro: Filtro) -> Tabla:
     """Todos los asientos contabilizados del período, línea por línea."""
-    datos = informes.libro_diario(filtro.desde, filtro.hasta)
+    with _en_tienda(filtro.tienda):
+        datos = informes.libro_diario(filtro.desde, filtro.hasta)
     filas = []
     for bloque in datos["filas"]:
         asiento = bloque["asiento"]
@@ -774,20 +820,23 @@ def libro_diario(filtro: Filtro) -> Tabla:
 
 def libro_mayor(filtro: Filtro, cuenta: Optional[Cuenta] = None) -> Tabla:
     """El extracto de una cuenta: saldo anterior, movimientos y saldo final."""
-    if cuenta is None:
-        cuenta = (
-            Cuenta.objects.filter(lineas__isnull=False).order_by("codigo").first()
-            or Cuenta.objects.order_by("codigo").first()
-        )
-    if cuenta is None:
-        return Tabla(
-            titulo="Libro mayor",
-            subtitulo="Todavía no hay cuentas contables",
-            columnas=(Columna("Cuenta"),),
-            sin_datos="Cargue el plan de cuentas para poder ver el mayor.",
-        )
+    with _en_tienda(filtro.tienda):
+        if cuenta is not None and filtro.tienda is not None:
+            cuenta = Cuenta.objects.filter(pk=cuenta.pk).first()
+        if cuenta is None:
+            cuenta = (
+                Cuenta.objects.filter(lineas__isnull=False).order_by("codigo").first()
+                or Cuenta.objects.order_by("codigo").first()
+            )
+        if cuenta is None:
+            return Tabla(
+                titulo="Libro mayor",
+                subtitulo="Todavía no hay cuentas contables",
+                columnas=(Columna("Cuenta"),),
+                sin_datos="Cargue el plan de cuentas para poder ver el mayor.",
+            )
 
-    datos = informes.libro_mayor(cuenta, filtro.desde, filtro.hasta)
+        datos = informes.libro_mayor(cuenta, filtro.desde, filtro.hasta)
     filas = [
         [
             bloque["asiento"].fecha,
@@ -827,7 +876,8 @@ def libro_mayor(filtro: Filtro, cuenta: Optional[Cuenta] = None) -> Tabla:
 
 def balance(filtro: Filtro) -> Tabla:
     """Sumas y saldos por cuenta: el balance de comprobación."""
-    datos = informes.balance_comprobacion(filtro.desde, filtro.hasta)
+    with _en_tienda(filtro.tienda):
+        datos = informes.balance_comprobacion(filtro.desde, filtro.hasta)
     filas = [
         [fila["codigo"], fila["nombre"], fila["debe"], fila["haber"], fila["saldo_deudor"], fila["saldo_acreedor"]]
         for fila in datos["filas"]
@@ -861,7 +911,8 @@ def balance(filtro: Filtro) -> Tabla:
 
 def resultados(filtro: Filtro) -> Tabla:
     """Ingresos, costos y gastos del período, con la utilidad del ejercicio."""
-    datos = informes.estado_resultados(filtro.desde, filtro.hasta)
+    with _en_tienda(filtro.tienda):
+        datos = informes.estado_resultados(filtro.desde, filtro.hasta)
     filas = []
     for grupo, clave in (("Ingreso", "ingresos"), ("Costo", "costos"), ("Gasto", "gastos")):
         for fila in datos[clave]:
@@ -895,7 +946,8 @@ def resultados(filtro: Filtro) -> Tabla:
 
 def situacion(filtro: Filtro) -> Tabla:
     """Activo, pasivo y patrimonio al cierre del período."""
-    datos = informes.estado_situacion(filtro.hasta)
+    with _en_tienda(filtro.tienda):
+        datos = informes.estado_situacion(filtro.hasta)
     filas = []
     for grupo, clave in (("Activo", "activo"), ("Pasivo", "pasivo"), ("Patrimonio", "patrimonio")):
         for fila in datos[clave]:

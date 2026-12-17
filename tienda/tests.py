@@ -1013,6 +1013,121 @@ class PruebasDeLaTiendaPublica(TestCase):
         self.assertEqual(pedido.cliente.identificacion, Cliente.CONSUMIDOR_FINAL)
         self.assertEqual(pedido.cliente.tipo_identificacion, "07")
 
+    def test_por_omision_la_factura_usa_los_datos_del_comprador(self):
+        self.client.post(
+            "/carrito/agregar/", {"producto": self.producto.pk, "cantidad": "1"}
+        )
+        self.client.post(
+            "/confirmar/",
+            {
+                "nombre": "Ana Pérez",
+                "identificacion": "1710034065",
+                "email": "ana@example.com",
+                "telefono": "0999999999",
+                "direccion": "Av. Amazonas 123",
+                "ciudad": "Quito",
+                "mismos_datos_facturacion": "on",
+            },
+        )
+
+        pedido = Pedido.objects.get()
+        self.assertTrue(pedido.mismos_datos_facturacion)
+        self.assertEqual(pedido.facturacion_nombre, "Ana Pérez")
+        self.assertEqual(pedido.facturacion_identificacion, "1710034065")
+        self.assertEqual(pedido.facturacion_email, "ana@example.com")
+        self.assertEqual(pedido.facturacion_direccion, "Av. Amazonas 123, Quito")
+        self.assertEqual(pedido.datos_de_facturacion["nombre"], "Ana Pérez")
+
+    def test_el_pedido_puede_facturarse_con_otros_datos(self):
+        from .servicios import factura_del_pedido
+
+        self.client.post(
+            "/carrito/agregar/", {"producto": self.producto.pk, "cantidad": "1"}
+        )
+        respuesta = self.client.post(
+            "/confirmar/",
+            {
+                "nombre": "Ana Pérez",
+                "identificacion": "1710034065",
+                "email": "ana@example.com",
+                "telefono": "0999999999",
+                "direccion": "Av. Amazonas 123",
+                "ciudad": "Quito",
+                "facturacion_nombre": "Comercial Andina S.A.",
+                "facturacion_identificacion": "1790012345001",
+                "facturacion_email": "facturacion@andina.ec",
+                "facturacion_direccion": "Av. República 456, Quito",
+                "facturacion_telefono": "022222222",
+            },
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        pedido = Pedido.objects.get()
+        self.assertFalse(pedido.mismos_datos_facturacion)
+        self.assertEqual(pedido.nombre, "Ana Pérez")
+        self.assertEqual(pedido.facturacion_nombre, "Comercial Andina S.A.")
+        self.assertEqual(pedido.cliente.razon_social, "Comercial Andina S.A.")
+        self.assertEqual(pedido.cliente.identificacion, "1790012345001")
+        self.assertEqual(pedido.cliente.tipo_identificacion, "04")
+        self.assertEqual(pedido.cliente.direccion, "Av. República 456, Quito")
+
+        factura = factura_del_pedido(pedido)
+        self.assertEqual(factura.receptor, pedido.cliente)
+
+    def test_los_datos_de_facturacion_propios_se_validan(self):
+        self.client.post(
+            "/carrito/agregar/", {"producto": self.producto.pk, "cantidad": "1"}
+        )
+        sin_nombre = self.client.post(
+            "/confirmar/",
+            {
+                "nombre": "Ana Pérez",
+                "facturacion_identificacion": "1790012345001",
+            },
+        )
+        self.assertIn("facturacion_nombre", sin_nombre.context["formulario"].errors)
+        self.assertEqual(Pedido.objects.count(), 0)
+
+        mala_identificacion = self.client.post(
+            "/confirmar/",
+            {
+                "nombre": "Ana Pérez",
+                "facturacion_nombre": "Comercial Andina S.A.",
+                "facturacion_identificacion": "123",
+            },
+        )
+        self.assertIn(
+            "facturacion_identificacion",
+            mala_identificacion.context["formulario"].errors,
+        )
+        self.assertEqual(Pedido.objects.count(), 0)
+
+    def test_el_checkout_ofrece_los_datos_de_facturacion(self):
+        self.client.post(
+            "/carrito/agregar/", {"producto": self.producto.pk, "cantidad": "1"}
+        )
+        pagina = self.client.get("/confirmar/")
+        self.assertContains(pagina, 'name="mismos_datos_facturacion"')
+        self.assertContains(pagina, 'name="facturacion_nombre"')
+        self.assertContains(pagina, 'name="facturacion_identificacion"')
+
+    def test_el_checkout_guarda_las_observaciones_de_entrega(self):
+        self.client.post(
+            "/carrito/agregar/", {"producto": self.producto.pk, "cantidad": "1"}
+        )
+        respuesta = self.client.post(
+            "/confirmar/",
+            {
+                "nombre": "Ana Pérez",
+                "direccion": "Av. Amazonas 123",
+                "ciudad": "Quito",
+                "observaciones_entrega": "Entregar en la portería",
+            },
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        pedido = Pedido.objects.get()
+        self.assertEqual(pedido.observaciones_entrega, "Entregar en la portería")
+        self.assertEqual(pedido.envio.observaciones, "Entregar en la portería")
+
     def test_una_identificacion_mal_escrita_no_crea_el_pedido(self):
         self.client.post(
             "/carrito/agregar/", {"producto": self.producto.pk, "cantidad": "1"}
@@ -1759,6 +1874,18 @@ class PruebasDeLosPedidos(TestCase):
         caja_servicios.abrir(usuario)
         editar = self.client.get(respuesta["Location"])
         self.assertEqual(editar.status_code, 200)
+
+    def test_la_ficha_muestra_los_datos_de_facturacion_propios(self):
+        self.pedido.mismos_datos_facturacion = False
+        self.pedido.facturacion_nombre = "Comercial Andina S.A."
+        self.pedido.facturacion_identificacion = "1790012345001"
+        self.pedido.facturacion_email = "facturacion@andina.ec"
+        self.pedido.save()
+        respuesta = self.client.get(f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/")
+        self.assertContains(respuesta, "Datos de facturación")
+        self.assertContains(respuesta, "Comercial Andina S.A.")
+        self.assertContains(respuesta, "1790012345001")
+        self.assertContains(respuesta, "facturacion@andina.ec")
 
     def test_facturar_dos_veces_no_duplica(self):
         self.client.post(f"/panel_usuario/tienda/pedidos/{self.pedido.pk}/facturar/")
@@ -3723,6 +3850,54 @@ class PruebasDeLaCuentaDeComprador(TestCase):
         self.assertEqual(pedido.direccion, "Oficina 456")
         self.assertEqual(pedido.ciudad, "Guayaquil")
 
+    def test_la_direccion_guardada_guarda_y_lleva_observaciones(self):
+        usuario = User.objects.create_user(
+            "ana-observa", email="ana@example.com", password="Clave-Segura-2026!"
+        )
+        self.client.force_login(usuario)
+        self.client.post(
+            "/cuenta/",
+            {
+                "accion": "guardar_direccion",
+                "alias": "Casa",
+                "direccion": "Av. Principal 123",
+                "ciudad": "Quito",
+                "observaciones": "Portón azul, segundo piso",
+            },
+        )
+        direccion = DireccionEntrega.objects.get(usuario=usuario)
+        self.assertEqual(direccion.observaciones, "Portón azul, segundo piso")
+        cuenta = self.client.get("/cuenta/")
+        self.assertContains(cuenta, "Portón azul, segundo piso")
+
+        self.client.post(
+            "/carrito/agregar/", {"producto": self.producto.pk, "cantidad": "1"}
+        )
+        pagina = self.client.get("/confirmar/")
+        formulario = pagina.context["formulario"]
+        self.assertEqual(
+            formulario["observaciones_entrega"].value(),
+            "Portón azul, segundo piso",
+        )
+        self.assertContains(pagina, 'data-observaciones="Portón azul, segundo piso"')
+
+        respuesta = self.client.post(
+            "/confirmar/",
+            {
+                "identificacion": "1710034065",
+                "nombre": "Ana Pérez",
+                "email": "ana@example.com",
+                "telefono": "0999999999",
+                "direccion": "",
+                "direccion_guardada": direccion.pk,
+                "nota": "",
+            },
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        pedido = Pedido.objects.latest("pk")
+        self.assertEqual(pedido.observaciones_entrega, "Portón azul, segundo piso")
+        self.assertEqual(pedido.envio.observaciones, "Portón azul, segundo piso")
+
     def test_la_direccion_guardada_pide_ciudad_y_la_muestra(self):
         usuario = User.objects.create_user(
             "ana-ciudad", email="ana@example.com", password="Clave-Segura-2026!"
@@ -3836,6 +4011,100 @@ class PruebasDeLaCuentaDeComprador(TestCase):
         self.assertFalse(DireccionEntrega.objects.filter(pk=trabajo.pk).exists())
         casa.refresh_from_db()
         self.assertTrue(casa.predeterminada)
+
+    def test_el_perfil_guarda_los_datos_de_facturacion(self):
+        usuario = User.objects.create_user(
+            "ana-factura", email="ana@example.com", password="Clave-Segura-2026!"
+        )
+        self.client.force_login(usuario)
+        pagina = self.client.get("/cuenta/")
+        self.assertContains(pagina, "Datos de facturación")
+        self.assertContains(pagina, 'name="mismos_datos_facturacion"')
+        self.assertContains(pagina, 'name="facturacion_nombre"')
+
+        respuesta = self.client.post(
+            "/cuenta/",
+            {
+                "accion": "guardar_perfil",
+                "nombre": "Ana Pérez",
+                "email": "ana@example.com",
+                "identificacion": "1710034065",
+                "telefono": "0999999999",
+                "facturacion_nombre": "Comercial Andina S.A.",
+                "facturacion_identificacion": "1790012345001",
+                "facturacion_email": "facturacion@andina.ec",
+                "facturacion_direccion": "Av. República 456, Quito",
+                "facturacion_telefono": "022222222",
+            },
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        perfil = PerfilComprador.objects.get(usuario=usuario)
+        self.assertFalse(perfil.mismos_datos_facturacion)
+        self.assertEqual(perfil.facturacion_nombre, "Comercial Andina S.A.")
+        self.assertEqual(perfil.facturacion_identificacion, "1790012345001")
+        self.assertEqual(perfil.facturacion_email, "facturacion@andina.ec")
+        self.assertEqual(perfil.facturacion_direccion, "Av. República 456, Quito")
+        self.assertEqual(perfil.facturacion_telefono, "022222222")
+
+        self.client.post(
+            "/carrito/agregar/", {"producto": self.producto.pk, "cantidad": "1"}
+        )
+        confirmar = self.client.get("/confirmar/")
+        formulario = confirmar.context["formulario"]
+        self.assertFalse(formulario["mismos_datos_facturacion"].value())
+        self.assertEqual(
+            formulario["facturacion_nombre"].value(), "Comercial Andina S.A."
+        )
+        self.assertEqual(
+            formulario["facturacion_identificacion"].value(), "1790012345001"
+        )
+
+        respuesta = self.client.post(
+            "/confirmar/",
+            {
+                "nombre": "Ana Pérez",
+                "email": "ana@example.com",
+                "identificacion": "1710034065",
+                "telefono": "0999999999",
+                "direccion": "Calle 10",
+                "ciudad": "Quito",
+                "facturacion_nombre": "Comercial Andina S.A.",
+                "facturacion_identificacion": "1790012345001",
+                "facturacion_email": "facturacion@andina.ec",
+                "facturacion_direccion": "Av. República 456, Quito",
+                "facturacion_telefono": "022222222",
+            },
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        pedido = Pedido.objects.latest("pk")
+        self.assertFalse(pedido.mismos_datos_facturacion)
+        self.assertEqual(pedido.cliente.razon_social, "Comercial Andina S.A.")
+
+    def test_el_perfil_factura_con_los_datos_de_la_cuenta_por_omision(self):
+        usuario = User.objects.create_user(
+            "ana-mismos", email="ana@example.com", password="Clave-Segura-2026!"
+        )
+        self.client.force_login(usuario)
+        self.client.post(
+            "/cuenta/",
+            {
+                "accion": "guardar_perfil",
+                "nombre": "Ana Pérez",
+                "email": "ana@example.com",
+                "identificacion": "1710034065",
+                "telefono": "0999999999",
+                "mismos_datos_facturacion": "on",
+            },
+        )
+        perfil = PerfilComprador.objects.get(usuario=usuario)
+        self.assertTrue(perfil.mismos_datos_facturacion)
+
+        self.client.post(
+            "/carrito/agregar/", {"producto": self.producto.pk, "cantidad": "1"}
+        )
+        formulario = self.client.get("/confirmar/").context["formulario"]
+        self.assertTrue(formulario["mismos_datos_facturacion"].value())
+        self.assertEqual(formulario["facturacion_email"].value(), "ana@example.com")
 
     def test_al_confirmar_el_pedido_se_guardan_los_datos_en_el_perfil(self):
         usuario = User.objects.create_user(

@@ -12,6 +12,7 @@
   {% block og_extra %}{% endblock %}
   <link rel="stylesheet" href="{% static 'vendor/sweetalert2/sweetalert2.min.css' %}?v={{ sello_estatico }}">
   <link rel="stylesheet" href="{% static 'css/tienda.css' %}?v={{ sello_estatico }}">
+  <link rel="stylesheet" href="{% static 'css/claves.css' %}?v={{ sello_estatico }}">
   <style>
     :root {
       --tienda-acento: {{ tienda_actual.paleta.marca|default:'#1570ef' }};
@@ -360,5 +361,6 @@
 <script src="{% static 'js/notificaciones.js' %}?v={{ sello_estatico }}"></script>
 <script src="{% static 'js/tienda.js' %}?v={{ sello_estatico }}"></script>
 <script src="{% static 'js/chat.js' %}?v={{ sello_estatico }}"></script>
+<script src="{% static 'js/claves.js' %}?v={{ sello_estatico }}"></script>
 </body>
 </html>

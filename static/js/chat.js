@@ -148,13 +148,34 @@
   let hiloActivo = null;
 
   function limpiarFormulario(formulario, campo) {
-    if (formulario) formulario.reset();
+    if (formulario) {
+      formulario.reset();
+      mostrarErrorChat(formulario, "");
+      if (typeof formulario.actualizarArchivos === "function") {
+        formulario.actualizarArchivos();
+      }
+    }
     if (campo) {
       campo.value = "";
       campo.defaultValue = "";
       campo.style.height = "auto";
       campo.focus();
     }
+  }
+
+  function mostrarErrorChat(formulario, texto) {
+    if (!formulario) return;
+    const aviso = formulario.querySelector("[data-chat-error]");
+    if (!aviso) return;
+    aviso.textContent = texto || "";
+    aviso.hidden = !texto;
+  }
+
+  function tamanoLegible(bytes) {
+    const numero = Number(bytes) || 0;
+    if (numero < 1024) return numero + " B";
+    if (numero < 1024 * 1024) return Math.round(numero / 1024) + " KB";
+    return (numero / (1024 * 1024)).toFixed(1).replace(".", ",") + " MB";
   }
 
   function iniciarHilo(hilo) {
@@ -179,6 +200,63 @@
     const campo = formulario
       ? formulario.querySelector("textarea, input[type='text']")
       : null;
+    const campoArchivos = formulario
+      ? formulario.querySelector('input[type="file"][name="archivos"]')
+      : null;
+    const listaArchivos = formulario
+      ? formulario.querySelector("[data-chat-archivos-lista]")
+      : null;
+
+    function archivosSeleccionados() {
+      if (!campoArchivos || !campoArchivos.files) return [];
+      return Array.prototype.slice.call(campoArchivos.files);
+    }
+
+    function quitarArchivo(indice) {
+      const archivos = archivosSeleccionados();
+      if (!campoArchivos) return;
+      try {
+        const transferencia = new DataTransfer();
+        archivos.forEach(function (archivo, posicion) {
+          if (posicion !== indice) transferencia.items.add(archivo);
+        });
+        campoArchivos.files = transferencia.files;
+      } catch (error) {
+        campoArchivos.value = "";
+      }
+      actualizarArchivos();
+    }
+
+    function actualizarArchivos() {
+      if (!listaArchivos) return;
+      const archivos = archivosSeleccionados();
+      listaArchivos.innerHTML = "";
+      listaArchivos.hidden = archivos.length === 0;
+      archivos.forEach(function (archivo, indice) {
+        const fila = document.createElement("span");
+        fila.className = "chat-archivo-previo";
+        const nombre = document.createElement("span");
+        nombre.className = "chat-archivo-previo-nombre";
+        nombre.textContent = archivo.name + " · " + tamanoLegible(archivo.size);
+        nombre.title = archivo.name;
+        const quitar = document.createElement("button");
+        quitar.type = "button";
+        quitar.setAttribute("aria-label", "Quitar " + archivo.name);
+        quitar.title = "Quitar archivo";
+        quitar.textContent = "×";
+        quitar.addEventListener("click", function () {
+          quitarArchivo(indice);
+        });
+        fila.appendChild(nombre);
+        fila.appendChild(quitar);
+        listaArchivos.appendChild(fila);
+      });
+    }
+
+    if (formulario) formulario.actualizarArchivos = actualizarArchivos;
+    if (campoArchivos) campoArchivos.addEventListener("change", actualizarArchivos);
+    actualizarArchivos();
+
     if (campo) {
       campo.addEventListener("input", function () {
         campo.style.height = "auto";
@@ -197,9 +275,15 @@
       formulario.addEventListener("submit", function (evento) {
         evento.preventDefault();
         if (estado.enviando) return;
-        if (campo && !campo.value.trim()) return;
-        if (estado.socket && estado.socket.readyState === WebSocket.OPEN) {
-          const texto = campo ? campo.value.trim() : "";
+        const texto = campo ? campo.value.trim() : "";
+        const hayArchivos = archivosSeleccionados().length > 0;
+        if (!texto && !hayArchivos) return;
+        mostrarErrorChat(formulario, "");
+        if (
+          !hayArchivos &&
+          estado.socket &&
+          estado.socket.readyState === WebSocket.OPEN
+        ) {
           try {
             estado.socket.send(JSON.stringify({ tipo: "mensaje", texto: texto }));
           } catch (error) {
@@ -228,16 +312,26 @@
       headers: { "X-Requested-With": "XMLHttpRequest" },
     })
       .then(function (respuesta) {
-        if (!respuesta.ok) return null;
-        return respuesta.json().catch(function () {
-          return null;
-        });
+        return respuesta
+          .json()
+          .catch(function () {
+            return {};
+          })
+          .then(function (datos) {
+            return { ok: respuesta.ok, datos: datos || {} };
+          });
       })
-      .then(function (datos) {
-        if (!datos || !datos.ok || !datos.mensaje) {
+      .then(function (resultado) {
+        const datos = resultado.datos || {};
+        if (!resultado.ok || !datos.ok || !datos.mensaje) {
+          if (datos.error) {
+            mostrarErrorChat(formulario, datos.error);
+            return;
+          }
           window.location.reload();
           return;
         }
+        mostrarErrorChat(formulario, "");
         agregarMensaje(estado, datos.mensaje, { alFinal: true });
         if (datos.url_nuevos) {
           estado.url = datos.url_nuevos;
@@ -257,10 +351,14 @@
         limpiarFormulario(formulario, campo);
       })
       .catch(function () {
+        const textoError =
+          "No se pudo enviar el mensaje. Revise su conexión e inténtelo otra vez.";
+        if (formulario && formulario.querySelector("[data-chat-error]")) {
+          mostrarErrorChat(formulario, textoError);
+          return;
+        }
         if (campo) {
-          campo.setCustomValidity(
-            "No se pudo enviar el mensaje. Revise su conexión e inténtelo otra vez."
-          );
+          campo.setCustomValidity(textoError);
           campo.reportValidity();
           window.setTimeout(function () {
             campo.setCustomValidity("");

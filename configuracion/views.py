@@ -27,6 +27,7 @@ from factec.django.models import ConfiguracionEmisor, Secuencial, TipoComprobant
 from factec.excepciones import ErrorFacturacion
 
 from facturero.marco import marco
+from multitienda import secuenciales
 from personalize_options.decoradores import (
     exigir_escritura,
     requiere_escritura,
@@ -77,7 +78,7 @@ CAMPOS_QUE_SE_COPIAN = (
 
 def _tienda_del_usuario(request: HttpRequest) -> Optional[Any]:
     """La tienda del administrador conectado, o ``None`` para el superadmin/global."""
-    if not getattr(request.user, "is_authenticated", False) or getattr(request.user, "is_superuser", False):
+    if not getattr(request.user, "is_authenticated", False):
         return None
     try:
         from multitienda.servicios import tienda_de_usuario
@@ -164,7 +165,9 @@ def activar(request: HttpRequest, pk: int) -> HttpResponse:
         en_produccion = int(configuracion.ambiente) == int(Ambiente.PRODUCCION)
         conf.limpiar_cache()
     else:
-        configuracion = get_object_or_404(ConfiguracionEmisor, pk=pk)
+        configuracion = get_object_or_404(
+            ConfiguracionEmisor, pk=pk, tienda_asociada__isnull=True
+        )
         configuracion.activo = True
         configuracion.save()
         en_produccion = int(configuracion.ambiente) == int(Ambiente.PRODUCCION)
@@ -359,17 +362,11 @@ def _guardar_sri(request: HttpRequest, configuracion: Any) -> HttpResponse:
 
 
 def _guardar_secuenciales(request: HttpRequest, configuracion: Any) -> HttpResponse:
-    formset = _formset_de_secuenciales(configuracion, request.POST)
+    tienda = _tienda_del_usuario(request)
+    formset = _formset_de_secuenciales(configuracion, request.POST, tienda)
     if formset.is_valid():
         for formulario in formset:
-            datos = formulario.cleaned_data
-            Secuencial.objects.update_or_create(
-                tipo_comprobante=datos["tipo_comprobante"],
-                estab=datos["estab"],
-                pto_emi=datos["pto_emi"],
-                ambiente=datos["ambiente"],
-                defaults={"ultimo": datos["ultimo"]},
-            )
+            secuenciales.guardar(tienda, formulario.cleaned_data)
         messages.success(request, "Secuenciales guardados.")
         return redirect(_url(3, configuracion))
     messages.error(request, "Revise los secuenciales.")
@@ -415,7 +412,7 @@ def _pintar(
             paso, configuracion, tienda
         )
     if formset is None and paso == 2:
-        formset = _formset_de_secuenciales(configuracion)
+        formset = _formset_de_secuenciales(configuracion, tienda=tienda)
 
     # El certificado se abre una sola vez por pantalla y se reutiliza: es lo más
     # caro de pintar (hay que descifrar el .p12 y leerlo).
@@ -519,7 +516,9 @@ def _formulario_del_paso(
     return formulario, aviso_sri, datos_sri
 
 
-def _formset_de_secuenciales(configuracion: Any, datos: Any = None) -> Any:
+def _formset_de_secuenciales(
+    configuracion: Any, datos: Any = None, tienda: Any = None
+) -> Any:
     """Una fila por tipo de comprobante, con el último número usado.
 
     Las que todavía no están en la base salen con el cero: al guardar se crean.
@@ -529,9 +528,7 @@ def _formset_de_secuenciales(configuracion: Any, datos: Any = None) -> Any:
         "pto_emi": configuracion.pto_emi,
         "ambiente": configuracion.ambiente,
     }
-    guardados = {
-        fila.tipo_comprobante: fila for fila in Secuencial.objects.filter(**filtro)
-    }
+    guardados = secuenciales.filas_de(tienda, filtro)
     iniciales = [
         {
             **filtro,
@@ -637,7 +634,9 @@ def _la_configuracion(request: HttpRequest) -> Optional[Any]:
                 return elegida
         return _activa_de_tienda(tienda) or configuraciones.order_by("-pk").first()
     if cual.isdigit():
-        elegida = ConfiguracionEmisor.objects.filter(pk=int(cual)).first()
+        elegida = ConfiguracionEmisor.objects.filter(
+            pk=int(cual), tienda_asociada__isnull=True
+        ).first()
         if elegida is not None:
             return elegida
     return conf.configuracion_activa() or ConfiguracionEmisor.objects.filter(

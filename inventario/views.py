@@ -135,9 +135,12 @@ def movimiento_nuevo(request: HttpRequest, pk: int) -> HttpResponse:
 def movimiento_anular(request: HttpRequest, pk: int) -> HttpResponse:
     """Anula un movimiento: la cantidad vuelve a su sitio."""
     tienda = tienda_de_trabajo(request)
-    movimiento = get_object_or_404(Movimiento.objects.select_related("producto"), pk=pk)
-    if not producto_de_tienda(movimiento.producto, tienda):
-        raise Http404("Ese movimiento es de otra tienda.")
+    movimiento = get_object_or_404(
+        Movimiento.objects.select_related("producto").filter(
+            producto__in=filtrar_productos(Producto.objects.all(), tienda)
+        ),
+        pk=pk,
+    )
     producto = movimiento.producto
     if movimiento.tipo == TipoMovimiento.FACTURA.value:
         messages.error(

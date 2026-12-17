@@ -82,22 +82,19 @@ def _contexto(request: HttpRequest, **extra: Any) -> dict[str, Any]:
     return contexto
 
 
-def _compra_contable(factura: FacturaCompra) -> Any:
+def _compra_contable(factura: FacturaCompra, tienda: Any = None) -> Any:
     if not apps.is_installed("conta_ec.django"):
         return None
     try:
         from conta_ec.django.models import Compra
     except Exception:  # noqa: BLE001
         return None
-    return (
-        Compra.objects.select_related("asiento", "cuenta")
-        .filter(
-            proveedor_id=factura.proveedor_id,
-            tipo_comprobante=factura.tipo_comprobante,
-            numero=factura.numero,
-        )
-        .first()
+    consulta = Compra.objects.select_related("asiento", "cuenta").filter(
+        proveedor_id=factura.proveedor_id,
+        tipo_comprobante=factura.tipo_comprobante,
+        numero=factura.numero,
     )
+    return filtrar(consulta, "compra", tienda).first()
 
 
 def _movimientos_de_inventario(factura: FacturaCompra) -> list[Any]:
@@ -253,7 +250,7 @@ def factura_compra(request: HttpRequest, pk: Optional[int] = None) -> HttpRespon
             for campo in fila.fields.values():
                 campo.disabled = True
 
-    contable = _compra_contable(factura) if factura.pk else None
+    contable = _compra_contable(factura, tienda) if factura.pk else None
     movimientos = _movimientos_de_inventario(factura) if factura.pk else []
     contexto = _contexto(
         request,
@@ -286,7 +283,7 @@ def factura_compra_eliminar(request: HttpRequest, pk: int) -> HttpResponse:
         )
         return redirect("compras:factura_compra", pk=factura.pk)
     numero = factura.numero_con_guiones
-    compra_contable = _compra_contable(factura)
+    compra_contable = _compra_contable(factura, tienda)
     factura_id = factura.pk
     anular_factura_compra(factura, usuario=request.user)
     olvidar("factura_compra", factura_id)

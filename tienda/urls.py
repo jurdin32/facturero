@@ -27,6 +27,7 @@ urlpatterns = [
     path("seguimiento/", views.seguimiento, name="seguimiento"),
     path("mensajes/", views.mensajes, name="mensajes"),
     path("mensajes/pendientes/", views.mensajes_pendientes, name="mensajes_pendientes"),
+    path("mensajes/adjunto/<int:pk>/", views.adjunto_chat, name="adjunto_chat"),
     path("mensajes/<int:pk>/nuevos/", views.mensajes_nuevos, name="mensajes_nuevos"),
     path("mensajes/<int:pk>/", views.mensajes, name="mensaje"),
     path("buscar/", views.buscar, name="buscar"),

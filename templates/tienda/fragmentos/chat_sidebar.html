@@ -37,7 +37,7 @@
               <span class="chat-contacto-nombre">{{ c.nombre }}</span>
               <span class="chat-contacto-hora">{{ c.actualizada|date:"H:i" }}</span>
             </span>
-            <span class="chat-contacto-preview">{% if c.ultimo_mensaje %}{% if c.ultimo_mensaje.es_vendedor %}Usted: {% else %}Cliente: {% endif %}{{ c.ultimo_mensaje.texto|truncatechars:42 }}{% else %}Sin mensajes aún{% endif %}</span>
+            <span class="chat-contacto-preview">{% if c.ultimo_mensaje %}{% if c.ultimo_mensaje.es_vendedor %}Usted: {% else %}Cliente: {% endif %}{{ c.ultimo_mensaje.resumen|truncatechars:42 }}{% else %}Sin mensajes aún{% endif %}</span>
           </span>
           {% if c.no_leidos_para_vendedor %}
             <span class="chat-contador" aria-label="{{ c.no_leidos_para_vendedor }} sin leer">{{ c.no_leidos_para_vendedor }}</span>
@@ -55,7 +55,7 @@
               <span class="chat-contacto-nombre">{{ c.tienda.nombre }}</span>
               <span class="chat-contacto-hora">{{ c.actualizada|date:"H:i" }}</span>
             </span>
-            <span class="chat-contacto-preview">{% if c.ultimo_mensaje %}{% if c.ultimo_mensaje.es_vendedor %}{{ c.tienda.nombre }}: {% else %}Usted: {% endif %}{{ c.ultimo_mensaje.texto|truncatechars:42 }}{% else %}Sin mensajes aún{% endif %}</span>
+            <span class="chat-contacto-preview">{% if c.ultimo_mensaje %}{% if c.ultimo_mensaje.es_vendedor %}{{ c.tienda.nombre }}: {% else %}Usted: {% endif %}{{ c.ultimo_mensaje.resumen|truncatechars:42 }}{% else %}Sin mensajes aún{% endif %}</span>
           </span>
           {% if c.no_leidos_para_cliente %}
             <span class="chat-contador" aria-label="{{ c.no_leidos_para_cliente }} sin leer">{{ c.no_leidos_para_cliente }}</span>

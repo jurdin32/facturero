@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="{% static 'css/metro/metro.css' %}?v={{ sello_estatico }}">
   <link rel="stylesheet" href="{% static 'icons/core/style.css' %}?v={{ sello_estatico }}">
   <link rel="stylesheet" href="{% static 'css/interfaz.css' %}?v={{ sello_estatico }}">
+  <link rel="stylesheet" href="{% static 'css/claves.css' %}?v={{ sello_estatico }}">
   {% include "fragmentos/estilo_marca.html" %}
   {% imagen_marca "icono" "logo" as favicon %}
   {% if favicon %}<link rel="icon" href="{{ favicon }}">{% endif %}
@@ -71,6 +72,7 @@
   <a href="{% url 'tienda:portada' %}">Ir a la tienda</a>
 </p>
 
+<script src="{% static 'js/claves.js' %}?v={{ sello_estatico }}"></script>
 <script src="{% static 'js/entrar.js' %}?v={{ sello_estatico }}"></script>
 </body>
 </html>

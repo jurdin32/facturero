@@ -84,9 +84,54 @@
         </div>
 
         <div class="campo">
+          <label for="{{ formulario.observaciones_entrega.id_for_label }}">{{ formulario.observaciones_entrega.label }}</label>
+          {{ formulario.observaciones_entrega }}
+          <p class="ayuda">Opcional. Indicaciones para llegar o entregar el pedido.</p>
+          {% if formulario.observaciones_entrega.errors %}<p class="error">{{ formulario.observaciones_entrega.errors.0 }}</p>{% endif %}
+        </div>
+
+        <div class="campo">
           <label for="{{ formulario.nota.id_for_label }}">{{ formulario.nota.label }}</label>
           {{ formulario.nota }}
           {% if formulario.nota.errors %}<p class="error">{{ formulario.nota.errors.0 }}</p>{% endif %}
+        </div>
+
+        <h2 class="facturacion-titulo">Datos de facturación</h2>
+        <p class="ayuda">
+          La factura puede salir con los mismos datos de compra o con otros.
+        </p>
+        <div class="campo campo-casilla">
+          {{ formulario.mismos_datos_facturacion }}
+          <label for="{{ formulario.mismos_datos_facturacion.id_for_label }}">{{ formulario.mismos_datos_facturacion.label }}</label>
+          {% if formulario.mismos_datos_facturacion.errors %}<p class="error">{{ formulario.mismos_datos_facturacion.errors.0 }}</p>{% endif %}
+        </div>
+        <div data-campos-facturacion>
+          <div class="campo">
+            <label for="{{ formulario.facturacion_nombre.id_for_label }}">{{ formulario.facturacion_nombre.label }}</label>
+            {{ formulario.facturacion_nombre }}
+            {% if formulario.facturacion_nombre.errors %}<p class="error">{{ formulario.facturacion_nombre.errors.0 }}</p>{% endif %}
+          </div>
+          <div class="campo">
+            <label for="{{ formulario.facturacion_identificacion.id_for_label }}">{{ formulario.facturacion_identificacion.label }}</label>
+            {{ formulario.facturacion_identificacion }}
+            {% if formulario.facturacion_identificacion.errors %}<p class="error">{{ formulario.facturacion_identificacion.errors.0 }}</p>{% endif %}
+            <p class="ayuda">Opcional. Sin ella se factura a consumidor final.</p>
+          </div>
+          <div class="campo">
+            <label for="{{ formulario.facturacion_email.id_for_label }}">{{ formulario.facturacion_email.label }}</label>
+            {{ formulario.facturacion_email }}
+            {% if formulario.facturacion_email.errors %}<p class="error">{{ formulario.facturacion_email.errors.0 }}</p>{% endif %}
+          </div>
+          <div class="campo">
+            <label for="{{ formulario.facturacion_direccion.id_for_label }}">{{ formulario.facturacion_direccion.label }}</label>
+            {{ formulario.facturacion_direccion }}
+            {% if formulario.facturacion_direccion.errors %}<p class="error">{{ formulario.facturacion_direccion.errors.0 }}</p>{% endif %}
+          </div>
+          <div class="campo">
+            <label for="{{ formulario.facturacion_telefono.id_for_label }}">{{ formulario.facturacion_telefono.label }}</label>
+            {{ formulario.facturacion_telefono }}
+            {% if formulario.facturacion_telefono.errors %}<p class="error">{{ formulario.facturacion_telefono.errors.0 }}</p>{% endif %}
+          </div>
         </div>
 
         <button class="boton" type="submit">Confirmar el pedido</button>

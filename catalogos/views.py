@@ -42,6 +42,7 @@ from multitienda.tenencia import (
     asignar,
     filtrar,
     filtrar_clientes,
+    filtrar_documento,
     filtrar_productos,
     producto_de_tienda,
     tienda_de_trabajo,
@@ -189,7 +190,12 @@ def producto(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
     from inventario.models import Existencia, Movimiento, TipoMovimiento
 
     tienda_trabajo = _tienda_trabajo(request)
-    objeto = get_object_or_404(Producto, pk=pk) if pk else Producto()
+    if pk:
+        objeto = get_object_or_404(
+            filtrar_productos(Producto.objects.all(), tienda_trabajo), pk=pk
+        )
+    else:
+        objeto = Producto()
     existencia = Existencia.objects.filter(producto=objeto).first() if objeto.pk else None
     tienda = ProductoTienda.de(objeto)
     if objeto.pk and tienda_trabajo is not None and not producto_de_tienda(objeto, tienda_trabajo):
@@ -335,7 +341,9 @@ def producto(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
 def producto_eliminar(request: HttpRequest, pk: int) -> HttpResponse:
     """Elimina un producto del catálogo, solo si pertenece a la tienda del admin."""
     tienda_trabajo = _tienda_trabajo(request)
-    objeto = get_object_or_404(Producto, pk=pk)
+    objeto = get_object_or_404(
+        filtrar_productos(Producto.objects.all(), tienda_trabajo), pk=pk
+    )
     if tienda_trabajo is not None and not producto_de_tienda(objeto, tienda_trabajo):
         raise Http404("Ese producto no pertenece a su tienda.")
     descripcion = objeto.descripcion
@@ -1002,7 +1010,7 @@ def cliente_nuevo(request: HttpRequest) -> HttpResponse:
 # ------------------------------------------------------- transporte (guías)
 
 
-def _guias_por(campo_guia: str, campo_lista: str) -> Any:
+def _guias_por(campo_guia: str, campo_lista: str, tienda: Any = None) -> Any:
     """Cuenta las guías que usan un valor de este catálogo.
 
     La guía guarda del transportista su RUC y del vehículo su placa (así viaja al
@@ -1010,9 +1018,13 @@ def _guias_por(campo_guia: str, campo_lista: str) -> Any:
     formulario de la guía para dejarlos elegidos. El ``order_by()`` vacío evita que
     el orden por omisión del comprobante entre en la cuenta.
     """
+    consulta = filtrar_documento(
+        GuiaRemision.objects.filter(**{campo_guia: OuterRef(campo_lista)}),
+        GuiaRemision.TIPO_COMPROBANTE,
+        tienda,
+    )
     return (
-        GuiaRemision.objects.filter(**{campo_guia: OuterRef(campo_lista)})
-        .order_by()
+        consulta.order_by()
         .values(campo_guia)
         .annotate(cuantas=Count("pk"))
         .values("cuantas")
@@ -1027,8 +1039,10 @@ def conductores(request: HttpRequest) -> HttpResponse:
     base_conductores = filtrar(Conductor.objects.all(), "conductor", tienda_trabajo)
     lista = Conductor.objects.filter(pk__in=base_conductores.values("pk")).annotate(
         cuantas_guias=Coalesce(
-            Subquery(_guias_por("ruc_transportista", "identificacion"),
-                     output_field=IntegerField()),
+            Subquery(
+                _guias_por("ruc_transportista", "identificacion", tienda_trabajo),
+                output_field=IntegerField(),
+            ),
             0,
         )
     ).order_by("razon_social")
@@ -1092,7 +1106,10 @@ def vehiculos(request: HttpRequest) -> HttpResponse:
     base_vehiculos = filtrar(Vehiculo.objects.all(), "vehiculo", tienda_trabajo)
     lista = Vehiculo.objects.filter(pk__in=base_vehiculos.values("pk")).annotate(
         cuantas_guias=Coalesce(
-            Subquery(_guias_por("placa", "placa"), output_field=IntegerField()),
+            Subquery(
+                _guias_por("placa", "placa", tienda_trabajo),
+                output_field=IntegerField(),
+            ),
             0,
         )
     ).order_by("placa")

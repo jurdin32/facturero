@@ -11,6 +11,9 @@ class Multitienda(AppConfig):
     verbose_name = "Tiendas y control monetario"
 
     def ready(self) -> None:
+        from .contabilidad import instalar
+
+        instalar()
         from personalize_options.ajustes import AjusteDeSerie, registrar
 
         registrar(

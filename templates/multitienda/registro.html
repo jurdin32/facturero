@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Registro de tienda</title>
   <link rel="stylesheet" href="{% static 'css/interfaz.css' %}?v={{ sello_estatico }}">
+  <link rel="stylesheet" href="{% static 'css/claves.css' %}?v={{ sello_estatico }}">
   {% include "fragmentos/estilo_marca.html" %}
   {% imagen_marca "icono" "logo" as favicon %}{% if favicon %}<link rel="icon" href="{{ favicon }}">{% endif %}
 </head>
@@ -141,5 +142,6 @@
   <span>Facturación electrónica del SRI</span>
   <span>Emitido con factec</span>
 </p>
+<script src="{% static 'js/claves.js' %}?v={{ sello_estatico }}"></script>
 </body>
 </html>

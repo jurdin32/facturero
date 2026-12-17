@@ -580,8 +580,14 @@ class LineaDeComprobante(LineaDocumentoForm):
             attrs={"placeholder": "Qué se factura", "autocomplete": "off"}
         )
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, tienda: Any = None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
+        if "producto" in self.fields:
+            from multitienda.tenencia import filtrar_productos
+
+            self.fields["producto"].queryset = filtrar_productos(
+                self.fields["producto"].queryset, tienda
+            )
         for nombre in ("cantidad", "precio_unitario", "descuento"):
             _numero(self.fields[nombre])
         _columnas(self)
@@ -621,7 +627,7 @@ class MotivoDeNotaDebito(forms.ModelForm):
         model = NotaDebitoMotivo
         fields = ["razon", "valor"]
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, tienda: Any = None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.fields["razon"].widget.attrs.update(caja(placeholder="Intereses por mora…"))
         _numero(self.fields["valor"])
@@ -639,7 +645,7 @@ class BienTransportado(forms.ModelForm):
         labels = {"codigo_principal": "Código", "descripcion": "Qué se lleva"}
         widgets = {"datos_adicionales": forms.HiddenInput()}
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, tienda: Any = None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.fields["codigo_principal"].widget.attrs.update(caja(clase="campo-codigo"))
         self.fields["descripcion"].widget.attrs.update(caja(placeholder="Caja de 12…"))
@@ -660,7 +666,7 @@ class ImpuestoDeSustento(forms.ModelForm):
             "valor": "Valor del IVA",
         }
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, tienda: Any = None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         for nombre in ("codigo", "codigo_porcentaje"):
             self.fields[nombre].widget.attrs.update(desplegable())
@@ -687,7 +693,7 @@ class RetencionDeSustento(forms.ModelForm):
             "valor_retenido": "Valor retenido",
         }
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, tienda: Any = None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.fields["codigo"].widget.attrs.update(desplegable())
         self.fields["codigo_retencion"].widget = SelectDeRetencion(

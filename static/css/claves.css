@@ -1,0 +1,75 @@
+/* El botón del ojito dentro de los campos de clave. */
+.clave-envoltura {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.clave-envoltura > input,
+.clave-envoltura > .input {
+  width: 100%;
+}
+
+.clave-envoltura > input {
+  padding-right: 44px;
+}
+
+.clave-envoltura > .input > input {
+  padding-right: 44px;
+}
+
+.ver-clave-campo {
+  position: absolute;
+  top: 50%;
+  right: 7px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tinta-3, #667085);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: color .15s ease, background .15s ease;
+}
+
+.ver-clave-campo:hover {
+  color: var(--marca, #1570ef);
+  background: var(--marca-tinte, rgba(21, 112, 239, .08));
+}
+
+.ver-clave-campo:focus-visible {
+  outline: none;
+  color: var(--marca, #1570ef);
+  box-shadow: 0 0 0 3px var(--marca-halo, rgba(21, 112, 239, .2));
+}
+
+.ver-clave-campo svg {
+  display: block;
+  width: 19px;
+  height: 19px;
+  pointer-events: none;
+}
+
+/* En las pantallas de entrar y desbloquear hay una flecha de enviar a la
+ * derecha: el ojito va un poco antes para que no se pisen. */
+.entrar-campo-clave .ver-clave-campo,
+.bloqueo-form .ver-clave-campo {
+  right: 46px;
+}
+
+.entrar-campo-clave .clave-envoltura > input,
+.bloqueo-form .clave-envoltura > input {
+  padding-right: 88px;
+}
+
+/* El navegador que pinta su propio ojito (Edge) no necesita dos. */
+input[type="password"]::-ms-reveal {
+  display: none;
+}

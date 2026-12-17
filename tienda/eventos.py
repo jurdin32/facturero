@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from channels.db import database_sync_to_async
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -69,18 +70,27 @@ def guardar_mensaje(
     texto: str,
     *,
     es_vendedor: bool,
+    archivos: Any = (),
 ) -> Mensaje:
-    """Guarda el mensaje en el hilo y actualiza la fecha de la conversación."""
-    mensaje = Mensaje.objects.create(
-        conversacion=conversacion,
-        autor=usuario,
-        nombre=nombre_de(usuario)[:160],
-        texto=texto[:2000],
-        es_vendedor=es_vendedor,
-        leido_por_vendedor=es_vendedor,
-        leido_por_cliente=not es_vendedor,
-    )
-    Conversacion.objects.filter(pk=conversacion.pk).update(actualizada=timezone.now())
+    """Guarda el mensaje, sus adjuntos y actualiza la fecha de la conversación."""
+    from .adjuntos import guardar_adjuntos, validar_adjuntos
+
+    archivos = validar_adjuntos(archivos)
+    texto = (texto or "").strip()
+    if not texto and not archivos:
+        raise ValidationError("Escriba un mensaje o adjunte un archivo.")
+    with transaction.atomic():
+        mensaje = Mensaje.objects.create(
+            conversacion=conversacion,
+            autor=usuario,
+            nombre=nombre_de(usuario)[:160],
+            texto=texto[:2000],
+            es_vendedor=es_vendedor,
+            leido_por_vendedor=es_vendedor,
+            leido_por_cliente=not es_vendedor,
+        )
+        guardar_adjuntos(mensaje, archivos)
+        Conversacion.objects.filter(pk=conversacion.pk).update(actualizada=timezone.now())
     return mensaje
 
 
@@ -147,7 +157,7 @@ def _eventos_de_mensaje(mensaje: Mensaje) -> List[Tuple[str, Dict[str, Any]]]:
             "mensaje_id": mensaje.pk,
             "conversacion": conversacion.pk,
             "titulo": conversacion.tienda.nombre,
-            "texto": mensaje.texto[:140],
+            "texto": mensaje.resumen[:140],
             "url": reverse("tienda:mensaje", kwargs={"pk": conversacion.pk}),
         }
     else:
@@ -159,7 +169,7 @@ def _eventos_de_mensaje(mensaje: Mensaje) -> List[Tuple[str, Dict[str, Any]]]:
             "mensaje_id": mensaje.pk,
             "conversacion": conversacion.pk,
             "titulo": conversacion.nombre,
-            "texto": mensaje.texto[:140],
+            "texto": mensaje.resumen[:140],
             "url": reverse("gestion_tienda:mensaje", kwargs={"pk": conversacion.pk}),
         }
     eventos.append((grupo, {"type": "chat.notificacion", **aviso}))

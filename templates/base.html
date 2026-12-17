@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="{% static 'icons/core/style.css' %}?v={{ sello_estatico }}">
   <link rel="stylesheet" href="{% static 'vendor/sweetalert2/sweetalert2.min.css' %}?v={{ sello_estatico }}">
   <link rel="stylesheet" href="{% static 'css/interfaz.css' %}?v={{ sello_estatico }}">
+  <link rel="stylesheet" href="{% static 'css/claves.css' %}?v={{ sello_estatico }}">
   {% block estilos %}{% endblock %}
   {% include "fragmentos/estilo_marca.html" %}
   {% imagen_marca "icono" "logo" as favicon %}
@@ -199,6 +200,41 @@
     setInterval: window.setInterval,
     clearInterval: window.clearInterval
   };
+
+  // Todos los desplegables de Metro llevan un campo para filtrar sus opciones.
+  // Al abrirlos, el foco va a ese campo para escribir y encontrar la opción sin
+  // recorrer la lista; Enter elige la primera coincidencia visible.
+  window.metroSelectSetup = {
+    filter: true,
+    filterPlaceholder: "Buscar…",
+    filterThreshold: 0,
+    onDrop: function (lista, elemento) {
+      var caja = elemento && elemento.closest ? elemento.closest(".select") : null;
+      var campo = caja ? caja.querySelector(".drop-container input") : null;
+      if (!campo) return;
+      window.setTimeout(function () { campo.focus(); }, 0);
+      if (campo.dataset.busquedaLista) return;
+      campo.dataset.busquedaLista = "1";
+      campo.addEventListener("keydown", function (evento) {
+        if (evento.key !== "Enter") return;
+        var listaOpciones = caja.querySelector(".option-list");
+        if (!listaOpciones) return;
+        var visibles = Array.prototype.filter.call(
+          listaOpciones.querySelectorAll("li"),
+          function (opcion) {
+            return (
+              opcion.style.display !== "none" &&
+              !opcion.classList.contains("group-title") &&
+              !opcion.classList.contains("disabled")
+            );
+          }
+        );
+        if (!visibles.length) return;
+        evento.preventDefault();
+        visibles[0].click();
+      });
+    }
+  };
 </script>
 <script src="{% static 'js/metro/metro.js' %}?v={{ sello_estatico }}"></script>
 <script>
@@ -212,6 +248,7 @@
 <script src="{% static 'vendor/sweetalert2/sweetalert2.all.min.js' %}?v={{ sello_estatico }}"></script>
 <script src="{% static 'js/notificaciones.js' %}?v={{ sello_estatico }}"></script>
 <script src="{% static 'js/interfaz.js' %}?v={{ sello_estatico }}"></script>
+<script src="{% static 'js/claves.js' %}?v={{ sello_estatico }}"></script>
 <script src="{% static 'js/imprimir.js' %}?v={{ sello_estatico }}"></script>
 <script src="{% static 'js/facturacion.js' %}?v={{ sello_estatico }}"></script>
 <script src="{% static 'js/consulta_ruc.js' %}?v={{ sello_estatico }}"></script>

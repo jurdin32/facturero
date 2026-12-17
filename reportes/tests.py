@@ -405,3 +405,125 @@ class PruebasDeLaExperienciaDeReportes(TestCase):
             self.assertIn("--marca: #ff5500", pagina)
         finally:
             self.ajustes.poner("interfaz_color_marca", anterior)
+
+
+class PruebasDelAnalisisDeVentas(TestCase):
+    """El panel de análisis: métricas, agrupación, búsqueda y usuarios."""
+
+    def setUp(self) -> None:
+        from datetime import date
+        from decimal import Decimal
+        from django.contrib.contenttypes.models import ContentType
+        from factec.django.documentos import Cliente, Factura
+        from factec.django.models import ComprobanteEmitido, EstadoComprobante
+        from facturacion.models import RegistroComprobante
+
+        self.ana = User.objects.create_user(
+            "ana-vende", first_name="Ana", last_name="Vende", password="clave-de-pruebas"
+        )
+        self.luis = User.objects.create_user(
+            "luis-vende", first_name="Luis", last_name="Vende", password="clave-de-pruebas"
+        )
+        self.client.force_login(self.ana)
+        self.cliente = Cliente.objects.create(
+            razon_social="CLIENTE DE PRUEBA", identificacion="1712345678001",
+            tipo_identificacion="04",
+        )
+        self._contador = 0
+
+        def factura(fecha: str, usuario: User, lineas: list[tuple[str, str, str, str]]) -> Factura:
+            self._contador += 1
+            numero = f"{self._contador:09d}"
+            documento = Factura.objects.create(
+                receptor=self.cliente,
+                fecha_emision=date.fromisoformat(fecha),
+                secuencial=numero,
+                forma_pago="01",
+            )
+            for descripcion, codigo, cantidad, precio in lineas:
+                documento.detalles.create(
+                    descripcion=descripcion,
+                    codigo_principal=codigo,
+                    cantidad=Decimal(cantidad),
+                    precio_unitario=Decimal(precio),
+                    codigo_porcentaje_iva="4",
+                )
+            comprobante = ComprobanteEmitido.objects.create(
+                content_type=ContentType.objects.get_for_model(Factura),
+                object_id=documento.pk,
+                clave_acceso=str(self._contador) * 49,
+                tipo_comprobante="01",
+                secuencial=numero,
+                fecha_emision=documento.fecha_emision,
+                importe_total=documento.total,
+                estado=EstadoComprobante.AUTORIZADO.value,
+            )
+            documento.comprobante = comprobante
+            documento.save(update_fields=["comprobante"])
+            RegistroComprobante.objects.create(
+                tipo="01",
+                objeto_id=documento.pk,
+                usuario=usuario,
+                usuario_nombre=usuario.get_full_name() or usuario.get_username(),
+            )
+            return documento
+
+        factura("2026-11-02", self.ana, [("Camisa azul", "CAM-01", "5", "10.00")])
+        factura("2026-11-03", self.luis, [("Pantalón negro", "PAN-01", "2", "100.00")])
+        factura("2026-12-01", self.ana, [("Camisa azul", "CAM-01", "1", "10.00")])
+        self.rango = "periodo=personalizado&desde=2026-11-01&hasta=2026-12-31"
+
+    def test_el_panel_muestra_metricas_y_lo_que_mas_rota(self) -> None:
+        respuesta = self.client.get(
+            f"/panel_usuario/reportes/analisis-ventas/?{self.rango}"
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        datos = respuesta.context
+        self.assertEqual(len(datos["productos_filas"]), 2)
+        self.assertEqual(datos["productos_filas"][0]["descripcion"], "Camisa azul")
+        self.assertEqual(datos["productos_filas"][0]["unidades"], "6")
+        self.assertTrue(datos["productos_filas"][0]["es_mas_rota"])
+        self.assertContains(respuesta, "Análisis de ventas")
+        self.assertContains(respuesta, "más rota")
+        self.assertContains(respuesta, "$ 299,00")
+
+    def test_agrupa_por_dia_semana_mes_y_anio(self) -> None:
+        url = "/panel_usuario/reportes/analisis-ventas/?"
+        for agrupacion, cuantos in (("dia", 3), ("semana", 2), ("mes", 2), ("anio", 1)):
+            with self.subTest(agrupacion=agrupacion):
+                respuesta = self.client.get(f"{url}{self.rango}&agrupacion={agrupacion}")
+                self.assertEqual(respuesta.status_code, 200)
+                self.assertEqual(len(respuesta.context["periodos_filas"]), cuantos)
+        pagina = self.client.get(f"{url}{self.rango}&agrupacion=mes").content.decode()
+        self.assertIn("Noviembre 2026", pagina)
+        self.assertIn("Diciembre 2026", pagina)
+
+    def test_busca_productos_y_ordena_por_ingresos(self) -> None:
+        url = f"/panel_usuario/reportes/analisis-ventas/?{self.rango}"
+        respuesta = self.client.get(f"{url}&q=pantal")
+        self.assertEqual(len(respuesta.context["productos_filas"]), 1)
+        self.assertEqual(respuesta.context["productos_filas"][0]["descripcion"], "Pantalón negro")
+        self.assertContains(respuesta, "Quitar búsqueda")
+
+        por_ingresos = self.client.get(f"{url}&orden=ingresos")
+        self.assertEqual(
+            por_ingresos.context["productos_filas"][0]["descripcion"], "Pantalón negro"
+        )
+
+    def test_filtra_por_usuario_y_conserva_el_ranking_global(self) -> None:
+        url = f"/panel_usuario/reportes/analisis-ventas/?{self.rango}"
+        respuesta = self.client.get(f"{url}&usuario={self.ana.pk}")
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(len(respuesta.context["productos_filas"]), 1)
+        self.assertEqual(respuesta.context["productos_filas"][0]["descripcion"], "Camisa azul")
+        self.assertEqual(respuesta.context["periodos_totales"]["total"], "69,00")
+        self.assertEqual(len(respuesta.context["usuarios_filas"]), 2)
+        self.assertTrue(
+            next(f for f in respuesta.context["usuarios_filas"] if f["id"] == self.ana.pk)["actual"]
+        )
+        self.assertContains(respuesta, "Ver todas (global)")
+
+    def test_el_indice_enlaza_el_analisis_de_ventas(self) -> None:
+        pagina = self.client.get("/panel_usuario/reportes/").content.decode()
+        self.assertIn("Análisis de ventas", pagina)
+        self.assertIn("/panel_usuario/reportes/analisis-ventas/", pagina)

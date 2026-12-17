@@ -33,6 +33,7 @@ __all__ = [
     "InvitacionTienda",
     "SLUGS_RESERVADOS",
     "normalizar_ruc",
+    "SecuencialDeTienda",
     "validar_ruc",
 ]
 
@@ -597,3 +598,43 @@ class RecursoDeTienda(models.Model):
 
     def __str__(self) -> str:
         return f"{self.tipo} #{self.objeto_id} · {self.tienda}"
+
+
+class SecuencialDeTienda(models.Model):
+    """Contador de secuenciales del SRI propio de cada tienda.
+
+    El paquete factec guarda un contador por tipo, serie y ambiente sin saber de
+    tiendas; dos tiendas con la misma serie se pisarían la numeración. Este
+    contador separa los números por tienda y deja el contador global para el
+    modo sin tiendas.
+    """
+
+    tienda = models.ForeignKey(
+        Tienda,
+        verbose_name="tienda",
+        on_delete=models.CASCADE,
+        related_name="secuenciales_sri",
+    )
+    tipo_comprobante = models.CharField("tipo de comprobante", max_length=2)
+    estab = models.CharField("establecimiento", max_length=3)
+    pto_emi = models.CharField("punto de emisión", max_length=3)
+    ambiente = models.PositiveSmallIntegerField("ambiente", default=1)
+    ultimo = models.PositiveIntegerField("último usado", default=0)
+    actualizado = models.DateTimeField("actualizado", auto_now=True)
+
+    class Meta:
+        verbose_name = "secuencial de tienda"
+        verbose_name_plural = "secuenciales de tienda"
+        ordering = ["tienda", "tipo_comprobante", "estab", "pto_emi", "ambiente"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tienda", "tipo_comprobante", "estab", "pto_emi", "ambiente"],
+                name="multitienda_secuencial_tienda_unico",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return (
+            f"{self.tienda} · {self.tipo_comprobante} {self.estab}-{self.pto_emi} "
+            f"({self.ambiente}): {self.ultimo}"
+        )

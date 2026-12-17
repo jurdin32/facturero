@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="{% static 'css/metro/metro.css' %}?v={{ sello_estatico }}">
   <link rel="stylesheet" href="{% static 'icons/core/style.css' %}?v={{ sello_estatico }}">
   <link rel="stylesheet" href="{% static 'css/interfaz.css' %}?v={{ sello_estatico }}">
+  <link rel="stylesheet" href="{% static 'css/claves.css' %}?v={{ sello_estatico }}">
   {% include "fragmentos/estilo_marca.html" %}
   {% imagen_marca "icono" "logo" as favicon %}
   {% if favicon %}<link rel="icon" href="{{ favicon }}">{% endif %}
@@ -15,6 +16,7 @@
 <body class="cuerpo-bloqueo{% if fondo %} bloqueo-con-fondo{% endif %}"
       {% if fondo %}style="background-image: linear-gradient(var(--velo-fondo), var(--velo-fondo)), url('{{ fondo }}')"{% endif %}>
   {% include "fragmentos/bloqueo.html" %}
+  <script src="{% static 'js/claves.js' %}?v={{ sello_estatico }}"></script>
   <script src="{% static 'js/bloqueo.js' %}?v={{ sello_estatico }}"></script>
 </body>
 </html>

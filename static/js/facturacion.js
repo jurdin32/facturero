@@ -624,18 +624,18 @@
       tabla.className = "table small libro buscador-libro";
 
       var cabecera = document.createElement("tr");
-      if (varios) {
-        var thElegir = document.createElement("th");
-        thElegir.className = "col-elegir";
-        thElegir.appendChild(casillaTodos());
-        cabecera.appendChild(thElegir);
-      }
       ajustes.columnas.forEach(function (columna) {
         var th = document.createElement("th");
         th.textContent = columna.titulo;
         th.className = claseDe(columna, false);
         cabecera.appendChild(th);
       });
+      if (varios) {
+        var thElegir = document.createElement("th");
+        thElegir.className = "col-elegir";
+        thElegir.appendChild(casillaTodos());
+        cabecera.appendChild(thElegir);
+      }
       var thead = document.createElement("thead");
       thead.appendChild(cabecera);
       tabla.appendChild(thead);
@@ -644,6 +644,14 @@
       datos.forEach(function (dato) {
         var fila = document.createElement("tr");
         fila.dato = dato;
+
+        ajustes.celda(dato).forEach(function (valor, indice) {
+          var columna = ajustes.columnas[indice] || {};
+          var td = document.createElement("td");
+          td.className = claseDe(columna, true);
+          td.textContent = valor === null || valor === undefined || valor === "" ? "—" : valor;
+          fila.appendChild(td);
+        });
 
         if (varios) {
           var tdElegir = document.createElement("td");
@@ -661,14 +669,6 @@
           tdElegir.appendChild(casilla);
           fila.appendChild(tdElegir);
         }
-
-        ajustes.celda(dato).forEach(function (valor, indice) {
-          var columna = ajustes.columnas[indice] || {};
-          var td = document.createElement("td");
-          td.className = claseDe(columna, true);
-          td.textContent = valor === null || valor === undefined || valor === "" ? "—" : valor;
-          fila.appendChild(td);
-        });
 
         tbody.appendChild(fila);
       });

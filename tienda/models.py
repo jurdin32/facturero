@@ -36,12 +36,14 @@ from django.core.validators import (
 from django.db import models
 from django.db.models import Avg
 from django.utils import timezone
+from django.urls import reverse
 from django.utils.text import slugify
 from factec.catalogos import DESCRIPCION_MOTIVO_TRASLADO, PORCENTAJE_IVA
 from factec.django.documentos import Cliente, Producto
 from factec.django.models import EstadoComprobante
 from factec.modelos import cuantizar
 
+from .adjuntos import EXTENSIONES_ADJUNTO, ruta_adjunto
 from .iconos import ICONOS_CATEGORIA
 from .imagenes import normalizar_imagen
 from .texto import a_html
@@ -60,6 +62,7 @@ __all__ = [
     "RespuestaPregunta",
     "Conversacion",
     "Mensaje",
+    "MensajeAdjunto",
     "EXTENSIONES_IMAGEN",
     "EXTENSIONES_VIDEO",
     "TAMANO_MAXIMO_IMAGEN",
@@ -685,7 +688,34 @@ class Pedido(models.Model):
     telefono = models.CharField("teléfono", max_length=20, blank=True)
     direccion = models.CharField("dirección de entrega", max_length=300, blank=True)
     ciudad = models.CharField("ciudad de entrega", max_length=120, blank=True)
+    observaciones_entrega = models.CharField(
+        "observaciones para la entrega",
+        max_length=300,
+        blank=True,
+        help_text="Indicaciones para encontrar el domicilio o entregar el pedido.",
+    )
     nota = models.TextField("nota", blank=True, help_text="Lo que dejó dicho el cliente.")
+    mismos_datos_facturacion = models.BooleanField(
+        "facturar con los datos del comprador",
+        default=True,
+        help_text=(
+            "La factura sale con los datos de quien compró; si no, con los datos "
+            "de facturación que se indiquen."
+        ),
+    )
+    facturacion_nombre = models.CharField(
+        "nombre o razón social de facturación", max_length=300, blank=True
+    )
+    facturacion_identificacion = models.CharField(
+        "identificación para la factura", max_length=20, blank=True
+    )
+    facturacion_email = models.EmailField("correo de facturación", blank=True)
+    facturacion_direccion = models.CharField(
+        "dirección de facturación", max_length=300, blank=True
+    )
+    facturacion_telefono = models.CharField(
+        "teléfono de facturación", max_length=20, blank=True
+    )
     cliente = models.ForeignKey(
         Cliente,
         verbose_name="cliente",
@@ -767,6 +797,25 @@ class Pedido(models.Model):
             (self.ciudad or "").strip(),
         ]
         return ", ".join(parte for parte in partes if parte)
+
+    @property
+    def datos_de_facturacion(self) -> dict:
+        """Con qué datos sale la factura: los del comprador o unos propios."""
+        if self.mismos_datos_facturacion:
+            return {
+                "nombre": self.nombre,
+                "identificacion": self.identificacion,
+                "direccion": self.direccion_completa,
+                "email": self.email,
+                "telefono": self.telefono,
+            }
+        return {
+            "nombre": self.facturacion_nombre or self.nombre,
+            "identificacion": self.facturacion_identificacion,
+            "direccion": self.facturacion_direccion,
+            "email": self.facturacion_email,
+            "telefono": self.facturacion_telefono,
+        }
 
     def calcular_totales(self) -> None:
         """Suma las líneas y deja el total escrito en el pedido."""
@@ -1028,7 +1077,7 @@ class Mensaje(models.Model):
         related_name="mensajes_de_tienda",
     )
     nombre = models.CharField("nombre", max_length=160)
-    texto = models.TextField("mensaje", max_length=2000)
+    texto = models.TextField("mensaje", max_length=2000, blank=True)
     es_vendedor = models.BooleanField(
         "es del vendedor",
         default=False,
@@ -1049,11 +1098,78 @@ class Mensaje(models.Model):
 
     def __str__(self) -> str:
         papel = "Vendedor" if self.es_vendedor else "Cliente"
-        return f"{papel} · {self.nombre}: {self.texto[:50]}"
+        return f"{papel} · {self.nombre}: {self.resumen[:50]}"
 
     @property
     def es_cliente(self) -> bool:
         return not self.es_vendedor
+
+    @property
+    def resumen(self) -> str:
+        """Lo que se enseña en la lista o en un aviso si el mensaje no trae texto."""
+        texto = (self.texto or "").strip()
+        if texto:
+            return texto
+        adjuntos = list(self.adjuntos.all())
+        if not adjuntos:
+            return ""
+        if len(adjuntos) == 1:
+            return f"Archivo adjunto: {adjuntos[0].nombre}"
+        return f"{len(adjuntos)} archivos adjuntos"
+
+
+class MensajeAdjunto(models.Model):
+    """Un archivo que viaja dentro de un mensaje del chat."""
+
+    mensaje = models.ForeignKey(
+        Mensaje,
+        verbose_name="mensaje",
+        on_delete=models.CASCADE,
+        related_name="adjuntos",
+    )
+    archivo = models.FileField(
+        "archivo",
+        upload_to=ruta_adjunto,
+        validators=[
+            FileExtensionValidator(
+                EXTENSIONES_ADJUNTO,
+                "El archivo tiene que ser una imagen o un documento permitido.",
+            )
+        ],
+    )
+    nombre = models.CharField("nombre", max_length=255)
+    tipo = models.CharField("tipo", max_length=100, blank=True)
+    tamano = models.PositiveBigIntegerField("tamaño", default=0)
+    creado = models.DateTimeField("creado", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "adjunto del mensaje"
+        verbose_name_plural = "adjuntos del mensaje"
+        ordering = ["pk"]
+
+    def __str__(self) -> str:
+        return self.nombre
+
+    @property
+    def es_imagen(self) -> bool:
+        return bool((self.tipo or "").startswith("image/"))
+
+    @property
+    def tamano_legible(self) -> str:
+        tamano = self.tamano or 0
+        if tamano < 1024:
+            return f"{tamano} B"
+        if tamano < 1024 * 1024:
+            return f"{tamano / 1024:.0f} KB".replace(".", ",")
+        return f"{tamano / (1024 * 1024):.1f} MB".replace(".", ",")
+
+    @property
+    def url(self) -> str:
+        return reverse("tienda:adjunto_chat", kwargs={"pk": self.pk})
+
+    @property
+    def url_descarga(self) -> str:
+        return f"{self.url}?descargar=1"
 
 
 class Resena(models.Model):
@@ -1137,6 +1253,27 @@ class PerfilComprador(models.Model):
     )
     identificacion = models.CharField("cédula o RUC", max_length=20, blank=True)
     telefono = models.CharField("teléfono", max_length=20, blank=True)
+    mismos_datos_facturacion = models.BooleanField(
+        "facturar con los datos de la cuenta",
+        default=True,
+        help_text=(
+            "La factura sale con los datos de la cuenta; si no, con los datos de "
+            "facturación que se indiquen."
+        ),
+    )
+    facturacion_nombre = models.CharField(
+        "nombre o razón social de facturación", max_length=300, blank=True
+    )
+    facturacion_identificacion = models.CharField(
+        "identificación para la factura", max_length=20, blank=True
+    )
+    facturacion_email = models.EmailField("correo de facturación", blank=True)
+    facturacion_direccion = models.CharField(
+        "dirección de facturación", max_length=300, blank=True
+    )
+    facturacion_telefono = models.CharField(
+        "teléfono de facturación", max_length=20, blank=True
+    )
     actualizado = models.DateTimeField("actualizado", auto_now=True)
 
     class Meta:
@@ -1163,6 +1300,12 @@ class DireccionEntrega(models.Model):
     )
     direccion = models.CharField("dirección de entrega", max_length=300)
     ciudad = models.CharField("ciudad", max_length=120, blank=True)
+    observaciones = models.CharField(
+        "observaciones",
+        max_length=300,
+        blank=True,
+        help_text="Referencias para encontrar el domicilio o indicaciones para el repartidor.",
+    )
     predeterminada = models.BooleanField("dirección principal", default=False)
     creada = models.DateTimeField("creada", auto_now_add=True)
     actualizada = models.DateTimeField("actualizada", auto_now=True)

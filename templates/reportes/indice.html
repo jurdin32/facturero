@@ -66,6 +66,20 @@
   <p class="ayuda">El período elegido se conserva al abrir cualquier reporte y en sus salidas a PDF y Excel.</p>
 </form>
 
+<section class="bloque reporte-analisis-destacado">
+  <div>
+    <p class="seccion-eyebrow">Análisis</p>
+    <h2 class="bloque-titulo">Análisis de ventas</h2>
+    <p class="ayuda">
+      Métricas del período, ventas por día, semana, mes o año, productos que más rotan
+      y comparación por usuario o global. Con búsqueda por producto y fechas.
+    </p>
+  </div>
+  <a class="button primary" href="{% url 'reportes:analisis_ventas' %}?{{ filtro.consulta }}">
+    <span class="mif-charts"></span> Abrir análisis de ventas
+  </a>
+</section>
+
 {% if grupos_nav %}
   <nav class="reportes-nav" aria-label="Categorías de reportes">
     <a class="reporte-nav-chip{% if not grupo_elegido %} activo{% endif %}" href="{% url 'reportes:indice' %}?{{ filtro.consulta }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">
