@@ -4,12 +4,9 @@
 # la versión que está probada:
 #
 #   pip install -r requirements.txt
-#   pip install "factec @ git+https://github.com/jurdin32/factec.git@v1.13.1" \
+#   pip install "factec @ git+https://github.com/jurdin32/factec.git@v1.13.2" \
 #               "personalize_options @ git+https://github.com/jurdin32/personalize_options.git@v1.2.3" \
-#               "conta_ec @ git+https://github.com/jurdin32/conta_ec.git@1a7eba0"
-#
-# conta_ec va por main (1a7eba0) porque la etiqueta v1.0.2 no trae la migración
-# 0006_datos_por_tienda que necesita multitienda.0020.
+#               "conta_ec @ git+https://github.com/jurdin32/conta_ec.git@v1.0.3"
 #
 # Para trabajar sobre ellos, en modo editable desde su clon:
 #
@@ -28,12 +25,12 @@ psycopg[binary]==3.3.8
 
 # ----------------------------------------------------- los paquetes de la casa
 # factec: firma, envío y consulta al SRI, y los modelos de los comprobantes.
-factec==1.13.1
+factec==1.13.2
 # personalize_options: roles y permisos por opción, con las tablas del paquete.
 personalize_options==1.2.3
 # conta_ec: contabilidad (plan de cuentas, asientos, estados y anexos del SRI),
 # con sus propias tablas y sus ajustes.
-conta_ec==1.0.2
+conta_ec==1.0.3
 
 # ------------------------------------------------- los reportes y los archivos
 # Los PDF (reportes, acta de cierre y vales) se arman con HTML y CSS y los
