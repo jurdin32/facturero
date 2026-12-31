@@ -33,6 +33,11 @@ urlpatterns = [
         views.tienda_eliminar,
         name="tienda_eliminar",
     ),
+    path(
+        "control/tiendas/<int:pk>/correos/",
+        views.correos_tienda_legado,
+        name="correos_tienda_legado",
+    ),
     path("control/invitaciones/nueva/", views.invitacion_nueva, name="invitacion_nueva"),
     path(
         "control/invitaciones/<int:pk>/revocar/",

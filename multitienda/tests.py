@@ -1673,6 +1673,16 @@ class PruebasDeCorreosDeTienda(TestCase):
         self.assertContains(respuesta, "Compuventas")
         self.assertNotContains(respuesta, 'name="correo"')
 
+    def test_la_direccion_vieja_de_correos_de_tienda_redirige_al_selector(self):
+        respuesta = self.client.get(
+            f"/panel_usuario/control/tiendas/{self.tienda.pk}/correos/"
+        )
+        self.assertRedirects(
+            respuesta,
+            f"{reverse('multitienda:correos')}?tienda={self.tienda.pk}",
+            status_code=301,
+        )
+
     def test_la_tarjeta_de_la_tienda_trae_el_boton_de_bienvenida(self):
         listado = self.client.get(reverse("multitienda:tiendas"))
         self.assertContains(listado, reverse("multitienda:correos"))

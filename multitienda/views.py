@@ -186,6 +186,15 @@ def legado_control(request: HttpRequest, resto: str = "") -> HttpResponse:
     return HttpResponsePermanentRedirect(destino)
 
 
+def correos_tienda_legado(request: HttpRequest, pk: int) -> HttpResponse:
+    """La dirección vieja de correos de una tienda lleva al selector actual."""
+    destino = f"{reverse('multitienda:correos')}?tienda={pk}"
+    consulta = request.META.get("QUERY_STRING") or ""
+    if consulta:
+        destino = f"{destino}&{consulta}"
+    return HttpResponsePermanentRedirect(destino)
+
+
 @login_required
 def legado_mi_tienda(request: HttpRequest, resto: str = "") -> HttpResponse:
     """Las direcciones viejas de la tienda llevan a las de su nombre."""
