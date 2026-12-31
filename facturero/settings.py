@@ -32,7 +32,7 @@ SECRET_KEY = 'django-insecure-bl#nky+tb!xofqm2-_+b@e$yb=w6$$56e__*ttf=md0i@%qe-i
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ['*', 'localhost', '127.0.0.1']
+ALLOWED_HOSTS = ['*', 'localhost', '127.0.0.1','https://crawlers-correct-causation.ngrok-free.dev',]
 
 
 # Application definition
@@ -195,6 +195,11 @@ LOGIN_URL = 'entrar'
 LOGIN_REDIRECT_URL = 'facturacion:tablero'
 LOGOUT_REDIRECT_URL = 'entrar'
 CSRF_FAILURE_VIEW = 'facturero.csrf.csrf_failure'
+
+# Detrás de un túnel o proxy HTTPS (ngrok, dev tunnel) la petición llega por HTTP
+# con X-Forwarded-Proto: https. Sin esto Django cree que el origen es http y
+# rechaza el CSRF de los formularios que vienen por HTTPS.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 
 # Email
