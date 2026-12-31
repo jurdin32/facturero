@@ -25,7 +25,10 @@
         <tbody>
           {% for inv in invitaciones %}
             <tr>
-              <td class="cifra">{{ inv.ruc }}</td>
+              <td class="cifra">
+                {{ inv.ruc }}
+                {% if inv.email %}<span class="listado-meta">{{ inv.email }}</span>{% endif %}
+              </td>
               <td>
                 <span class="chip small {% if inv.estado == 'pendiente' %}success soft{% elif inv.estado == 'usado' %}info soft{% else %}warning soft{% endif %}">
                   <span class="label">{{ inv.get_estado_display }}</span>

@@ -24,6 +24,7 @@
   </p>
   <div class="formulario-rejilla">
     {% include "multitienda/_campo.html" with campo=formulario.ruc %}
+    {% include "multitienda/_campo.html" with campo=formulario.email %}
   </div>
   <div class="acciones-fila acciones-separadas">
     <button type="submit" name="accion" value="verificar" class="button primary">
@@ -122,6 +123,7 @@
       <form method="post" class="acciones-fila acciones-separadas">
         {% csrf_token %}
         <input type="hidden" name="ruc" value="{{ contribuyente.ruc }}">
+        <input type="hidden" name="email" value="{{ formulario.email.value|default:'' }}">
         <button type="submit" name="accion" value="generar" class="button success">
           <span class="mif-link"></span> Generar enlace de registro
         </button>

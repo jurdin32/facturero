@@ -46,6 +46,7 @@ from .eventos import (
     marcar_leidos,
 )
 from . import envios as envios_servicios
+from . import notificaciones
 from .mensajerias import ConsultaTransportadoraError, empresas_para_json
 from .forms import (
     FormularioCategoria,
@@ -1014,6 +1015,7 @@ def confirmar(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpRe
             else:
                 if usuario is not None:
                     guardar_datos_de_comprador(usuario, formulario.cleaned_data)
+                notificaciones.notificar_pedido_creado(pedido, request=request)
                 return redirect(_url(request, "gracias", referencia=pedido.referencia))
     else:
         iniciales: Dict[str, Any] = (
@@ -1227,6 +1229,7 @@ def registrar(request: HttpRequest, tienda_slug: Optional[str] = None) -> HttpRe
     )
     if request.method == "POST" and formulario.is_valid():
         usuario = formulario.save()
+        notificaciones.notificar_cuenta_comprador(usuario, tienda=tienda, request=request)
         login(request, usuario)
         messages.success(
             request,
@@ -1307,6 +1310,7 @@ def preguntar(request: HttpRequest, slug: str, tienda_slug: Optional[str] = None
         pregunta.nombre = _nombre_de(request.user)[:120]
         pregunta.email = request.user.email or ""
         pregunta.save()
+        notificaciones.notificar_pregunta_creada(pregunta, request=request)
         messages.success(
             request, "Su pregunta quedó enviada: la respuesta se publica aquí mismo."
         )
@@ -1341,12 +1345,15 @@ def responder_pregunta(
     if not texto:
         messages.error(request, "Escriba su respuesta.")
     else:
-        RespuestaPregunta.objects.create(
+        respuesta = RespuestaPregunta.objects.create(
             pregunta=pregunta,
             usuario=request.user,
             nombre=_nombre_de(request.user)[:120],
             texto=texto[:2000],
             es_vendedor=False,
+        )
+        notificaciones.notificar_respuesta_comprador(
+            pregunta, respuesta, request=request
         )
         messages.success(request, "Su respuesta quedó publicada en la ficha.")
     return redirect(volver)
@@ -1396,6 +1403,7 @@ def resenar(request: HttpRequest, slug: str, tienda_slug: Optional[str] = None) 
                 "Ya calificó este producto. Podrá comentarlo de nuevo cuando lo compre otra vez.",
             )
         else:
+            notificaciones.notificar_resena_creada(resena, request=request)
             messages.success(
                 request, "Gracias por la opinión: se publicará cuando la revisemos."
             )
@@ -1735,6 +1743,7 @@ def anular(request: HttpRequest, pk: int) -> HttpResponse:
             registrar_anulacion_de_pedido(el_pedido, request.user)
         except Exception:  # noqa: BLE001
             pass
+        notificaciones.notificar_pedido_anulado(el_pedido, request=request)
         messages.success(request, "El pedido quedó anulado.")
     return redirect("gestion_tienda:pedido", pk=pk)
 
@@ -2464,7 +2473,11 @@ def responder_pregunta_vendedor(request: HttpRequest, pk: int) -> HttpResponse:
     if not texto:
         messages.error(request, "Escriba la respuesta.")
     else:
-        pregunta.responder(texto, request.user)
+        respuesta = pregunta.responder(texto, request.user)
+        if respuesta is not None:
+            notificaciones.notificar_respuesta_vendedor(
+                pregunta, respuesta, request=request
+            )
         messages.success(request, "La respuesta quedó publicada en la ficha.")
     return redirect("gestion_tienda:preguntas")
 
@@ -2528,6 +2541,7 @@ def moderar_resena(request: HttpRequest, pk: int) -> HttpResponse:
     )
     resena.aprobada = request.POST.get("accion") == "aprobar"
     resena.save(update_fields=["aprobada"])
+    notificaciones.notificar_resena_moderada(resena, request=request)
     messages.success(
         request,
         "La reseña quedó publicada." if resena.aprobada else "La reseña quedó retirada.",
