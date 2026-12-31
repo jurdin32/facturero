@@ -29,11 +29,6 @@ urlpatterns = [
     path("control/tiendas/<int:pk>/", views.tienda_detalle, name="tienda_detalle"),
     path("control/tiendas/<int:pk>/editar/", views.tienda_form, name="tienda_editar"),
     path(
-        "control/tiendas/<int:pk>/correos/",
-        views.tienda_correos,
-        name="tienda_correos",
-    ),
-    path(
         "control/tiendas/<int:pk>/eliminar/",
         views.tienda_eliminar,
         name="tienda_eliminar",
@@ -62,7 +57,6 @@ urlpatterns = [
     ),
     path("<slug:slug>/movimientos/", views.movimientos_tienda, name="movimientos_tienda"),
     path("<slug:slug>/configuracion/", views.mi_tienda_config, name="mi_tienda_config"),
-    path("<slug:slug>/correos/", views.correos_tienda, name="correos_tienda"),
     # Las direcciones viejas, para que un marcador no se pierda.
     path("multitienda/mi-tienda/", views.legado_mi_tienda, name="legado_mi_tienda"),
     path(

@@ -9,12 +9,14 @@ usa ``SITIO_URL``.
 from __future__ import annotations
 
 import logging
+import os
+from email.mime.image import MIMEImage
 from typing import Any, Dict, Iterable, List, Optional
 
 from django.conf import settings
+from django.contrib.staticfiles import finders
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
-from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone
 
@@ -42,8 +44,8 @@ def contexto_base(**extra: Any) -> Dict[str, Any]:
         "anio": timezone.localdate().year,
         "sitio_url": url_absoluta("/"),
         "marca": "Factiz",
-        "logo_url": url_absoluta(static("img/logo-correo.png")),
-        "logo_oscuro_url": url_absoluta(static("img/logo-correo-oscuro.png")),
+        "logo_url": "cid:logo-factiz",
+        "logo_oscuro_url": "cid:logo-factiz-oscuro",
         "tienda": None,
         "tienda_logo_url": "",
     }
@@ -78,7 +80,21 @@ def enviar_correo_html(
         destinos,
     )
     mensaje.attach_alternative(html, "text/html")
+    _adjuntar_logo(mensaje, "logo-factiz", "logo-correo.png")
+    _adjuntar_logo(mensaje, "logo-factiz-oscuro", "logo-correo-oscuro.png")
     return mensaje.send(fail_silently=False)
+
+
+def _adjuntar_logo(mensaje: Any, cid: str, nombre: str) -> None:
+    """Adjunta un logo incrustado para que se vea aunque el cliente bloquee imágenes."""
+    ruta = finders.find(f"img/{nombre}")
+    if not ruta or not os.path.isfile(ruta):
+        return
+    with open(ruta, "rb") as archivo:
+        imagen = MIMEImage(archivo.read())
+    imagen.add_header("Content-ID", f"<{cid}>")
+    imagen.add_header("Content-Disposition", "inline", filename=nombre)
+    mensaje.attach(imagen)
 
 
 def enviar_correo_seguro(func: Any, *args: Any, **kwargs: Any) -> int:
@@ -167,6 +183,7 @@ def enviar_bienvenida_tienda(tienda: Any, request: Any = None) -> int:
     contexto = contexto_base(
         tienda=tienda,
         tienda_logo_url=logo_de_tienda_url(tienda, request),
+        usuario=tienda.administrador,
         url_panel=_url_panel_tienda(tienda, request),
         url_vitrina=_url_vitrina(tienda, request),
         url_entrar=url_absoluta(reverse("entrar"), request),

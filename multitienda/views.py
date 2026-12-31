@@ -37,7 +37,6 @@ from facturero.correos import (
     destinatario_de_tienda,
     destinatarios_para_correo,
     enviar_bienvenida_a_tiendas,
-    enviar_bienvenida_compradores_tienda,
     enviar_bienvenida_tienda,
     enviar_correo_seguro,
     enviar_invitacion_tienda,
@@ -50,7 +49,6 @@ from facturero.marco import marco
 from .forms import (
     FormularioConfiguracionTienda,
     FormularioCorreo,
-    FormularioCorreoTienda,
     FormularioInvitacion,
     FormularioMovimiento,
     FormularioPorcentaje,
@@ -90,7 +88,6 @@ from .servicios import (
 __all__ = [
     "control",
     "correos",
-    "correos_tienda",
     "guardar_porcentaje_global",
     "invitacion_nueva",
     "invitacion_revocar",
@@ -104,7 +101,6 @@ __all__ = [
     "movimientos",
     "movimientos_tienda",
     "tienda_bienvenida",
-    "tienda_correos",
     "tienda_detalle",
     "tienda_eliminar",
     "tienda_form",
@@ -592,64 +588,6 @@ def tienda_bienvenida(request: HttpRequest) -> HttpResponse:
     return redirect("multitienda:tiendas")
 
 
-@login_required
-def correos(request: HttpRequest) -> HttpResponse:
-    """Correos personalizados del administrador con la plantilla base de Factiz."""
-    _exigir_control(request)
-    if request.method == "POST":
-        formulario = FormularioCorreo(request.POST, request.FILES)
-        if formulario.is_valid():
-            datos = formulario.cleaned_data
-            tienda_elegida = datos.get("tienda")
-            destinos = destinatarios_para_correo(
-                datos["destinatarios"],
-                tienda=tienda_elegida,
-                correo=datos.get("correo") or "",
-            )
-            if not destinos:
-                messages.error(
-                    request,
-                    "No hay destinatarios con correo para la selección elegida.",
-                )
-            else:
-                imagen_url = _guardar_imagen_correo(datos.get("imagen"), request)
-                html = contenido_a_html(datos.get("mensaje") or "")
-                enviados, errores = enviar_personalizado(
-                    datos["asunto"],
-                    destinos,
-                    html,
-                    imagen_url=imagen_url,
-                    tienda=tienda_elegida,
-                    request=request,
-                )
-                if enviados:
-                    messages.success(
-                        request,
-                        f"Correo enviado a {enviados} "
-                        f"{'destinatario' if enviados == 1 else 'destinatarios'}.",
-                    )
-                if errores:
-                    messages.error(
-                        request,
-                        f"No se pudo enviar el correo a {len(errores)} "
-                        f"{'destinatario' if len(errores) == 1 else 'destinatarios'}.",
-                    )
-                return redirect("multitienda:correos")
-        else:
-            messages.error(request, "Revise lo que está marcado en rojo.")
-    else:
-        formulario = FormularioCorreo()
-    return render(
-        request,
-        "multitienda/correos.html",
-        {
-            **marco(request),
-            "formulario": formulario,
-            "titulo_seccion": "Correos",
-        },
-    )
-
-
 def _guardar_imagen_correo(archivo: Any, request: HttpRequest) -> str:
     if not archivo:
         return ""
@@ -663,12 +601,14 @@ def _guardar_imagen_correo(archivo: Any, request: HttpRequest) -> str:
     return url_absoluta(default_storage.url(ruta), request)
 
 
-def _gestionar_correos_de_tienda(
-    request: HttpRequest, tienda: Tienda, volver_url: str, *, es_control: bool = False
-) -> HttpResponse:
+@login_required
+def correos(request: HttpRequest) -> HttpResponse:
+    """Correos del administrador a la tienda que elija."""
+    _exigir_control(request)
     if request.method == "POST":
         accion = (request.POST.get("accion") or "").strip()
-        if accion == "bienvenida_tienda":
+        if accion == "bienvenida":
+            tienda = get_object_or_404(Tienda, pk=request.POST.get("tienda") or 0)
             contacto = destinatario_de_tienda(tienda)
             enviados = enviar_correo_seguro(
                 enviar_bienvenida_tienda, tienda, request
@@ -681,119 +621,58 @@ def _gestionar_correos_de_tienda(
             else:
                 messages.error(
                     request,
-                    "No se pudo enviar la bienvenida: la tienda no tiene un correo "
-                    "de contacto o falló el envío.",
+                    f"No se pudo enviar la bienvenida a «{tienda.nombre}»: no tiene "
+                    "correo de contacto o falló el envío.",
                 )
-            return redirect(volver_url)
-        if accion == "bienvenida":
-            enviados, errores = enviar_bienvenida_compradores_tienda(
-                tienda, request=request
-            )
-            if enviados:
-                messages.success(
-                    request,
-                    f"Bienvenida enviada a {enviados} "
-                    f"{'comprador' if enviados == 1 else 'compradores'} de "
-                    f"{tienda.nombre}.",
-                )
-            if errores:
-                messages.error(
-                    request,
-                    f"No se pudo enviar la bienvenida a {len(errores)} "
-                    f"{'comprador' if len(errores) == 1 else 'compradores'}.",
-                )
-            if not enviados and not errores:
-                messages.info(
-                    request,
-                    "Todavía no hay compradores con correo en esta tienda.",
-                )
-            return redirect(volver_url)
-        formulario = FormularioCorreoTienda(request.POST, request.FILES)
+            return redirect("multitienda:tiendas")
+        formulario = FormularioCorreo(request.POST, request.FILES)
         if formulario.is_valid():
             datos = formulario.cleaned_data
-            destinos = destinatarios_para_correo(
-                datos["destinatarios"],
-                tienda=tienda,
-                correo=datos.get("correo") or "",
-            )
-            if not destinos:
+            tienda = datos["tienda"]
+            contacto = destinatario_de_tienda(tienda)
+            if not contacto:
                 messages.error(
                     request,
-                    "No hay destinatarios con correo para la selección elegida.",
+                    f"«{tienda.nombre}» no tiene correo de administrador o contacto. "
+                    "Edite la tienda y asigne su administrador.",
                 )
             else:
                 imagen_url = _guardar_imagen_correo(datos.get("imagen"), request)
                 html = contenido_a_html(datos.get("mensaje") or "")
                 enviados, errores = enviar_personalizado(
                     datos["asunto"],
-                    destinos,
+                    [contacto],
                     html,
                     imagen_url=imagen_url,
                     tienda=tienda,
                     request=request,
                 )
                 if enviados:
-                    messages.success(
-                        request,
-                        f"Correo enviado a {enviados} "
-                        f"{'destinatario' if enviados == 1 else 'destinatarios'}.",
-                    )
+                    messages.success(request, f"Correo enviado a {contacto}.")
                 if errores:
                     messages.error(
                         request,
-                        f"No se pudo enviar el correo a {len(errores)} "
-                        f"{'destinatario' if len(errores) == 1 else 'destinatarios'}.",
+                        f"No se pudo enviar el correo a {len(errores)} destinatario.",
                     )
-                return redirect(volver_url)
+                return redirect(
+                    f"{reverse('multitienda:correos')}?tienda={tienda.pk}"
+                )
         else:
             messages.error(request, "Revise lo que está marcado en rojo.")
     else:
-        formulario = FormularioCorreoTienda(
-            initial={"destinatarios": "tienda"} if es_control else None
-        )
-    compradores = destinatarios_para_correo("compradores_tienda", tienda=tienda)
+        inicial: Dict[str, Any] = {}
+        tienda_id = (request.GET.get("tienda") or "").strip()
+        if tienda_id.isdigit():
+            inicial["tienda"] = int(tienda_id)
+        formulario = FormularioCorreo(initial=inicial)
     return render(
         request,
-        "multitienda/correos_tienda.html",
+        "multitienda/correos.html",
         {
             **marco(request),
-            "tienda": tienda,
             "formulario": formulario,
-            "volver_url": volver_url,
-            "es_control": es_control,
-            "contacto_tienda": destinatario_de_tienda(tienda),
-            "compradores_cantidad": len(compradores),
-            "titulo_seccion": f"Correos · {tienda.nombre}",
+            "titulo_seccion": "Correos",
         },
-    )
-
-
-@login_required
-def correos_tienda(request: HttpRequest, slug: Optional[str] = None) -> HttpResponse:
-    """Correos de la tienda: bienvenida a sus compradores y mensajes propios."""
-    redireccion = _volver_al_control(request)
-    if redireccion is not None:
-        return redireccion
-    tienda = _tienda_con_permiso(
-        request, slug, "mi_tienda", escritura=request.method == "POST"
-    )
-    return _gestionar_correos_de_tienda(
-        request,
-        tienda,
-        reverse("multitienda:correos_tienda", args=[tienda.slug]),
-    )
-
-
-@login_required
-def tienda_correos(request: HttpRequest, pk: int) -> HttpResponse:
-    """Correos personalizados a una tienda concreta desde Control monetario."""
-    _exigir_control(request)
-    tienda = get_object_or_404(Tienda, pk=pk)
-    return _gestionar_correos_de_tienda(
-        request,
-        tienda,
-        reverse("multitienda:tienda_correos", args=[tienda.pk]),
-        es_control=True,
     )
 
 

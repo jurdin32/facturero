@@ -10,7 +10,7 @@
   <div class="titulo-acciones">
     <a class="button small" href="{% url 'multitienda:tienda_editar' tienda.pk %}"><span class="mif-pencil"></span> Editar</a>
     <a class="button small outline" href="{{ tienda.url_publica }}" target="_blank" rel="noopener"><span class="mif-external"></span> Ver vitrina</a>
-    <a class="button small outline" href="{% url 'multitienda:tienda_correos' tienda.pk %}"><span class="mif-email"></span> Enviar correo</a>
+    <a class="button small outline" href="{% url 'multitienda:correos' %}?tienda={{ tienda.pk }}"><span class="mif-email"></span> Enviar correo</a>
     <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="estado">{% if tienda.activa %}
       <button type="submit" class="button small boton-peligro"><span class="mif-power"></span> Desactivar</button>
     {% else %}

@@ -1,11 +1,30 @@
-Factiz · Bienvenido
+Factiz · Bienvenido a Factiz, {{ tienda.nombre }}
 
-¡Bienvenido a Factiz, {{ tienda.nombre }}!
+Hola{% if usuario.first_name %}, {{ usuario.first_name }}{% endif %}:
 
-Ahora tu tienda forma parte de Factiz: facturación electrónica, contabilidad, caja,
-inventario y tienda en línea en un solo lugar.
+Le escribimos para darle la bienvenida a Factiz. Su tienda {{ tienda.nombre }} ya
+pertenece a la plataforma y desde hoy tiene aquí un espacio para su negocio.
 
-Tu panel: {{ url_panel }}
-Tu vitrina: {{ url_vitrina }}
+Cada negocio lleva su propio ritmo, y por eso procuramos que todo lo del día a día
+quede en un mismo lugar: los comprobantes electrónicos autorizados por el SRI, la
+contabilidad, la caja, el inventario y su tienda en línea.
+
+Para empezar, le sugerimos tres cosas:
+1. Configurar su emisor y su firma electrónica.
+2. Cargar sus productos, clientes y proveedores.
+3. Publicar su catálogo en línea y empezar a recibir pedidos.
+
+No hace falta hacerlo todo el primer día. Cuando su catálogo esté listo, publique su
+tienda y comparta el enlace con sus clientes: los pedidos llegarán al mismo panel
+donde factura.
+
+Y si algo no le cuadra o necesita una mano, responda a este correo. Del otro lado hay
+personas del equipo con gusto dispuestas a ayudarle.
+
+Un cordial saludo,
+Equipo de Factiz
+
+Su panel: {{ url_panel }}
+Su tienda pública: {{ url_vitrina }}
 
 © {{ anio }} Factiz

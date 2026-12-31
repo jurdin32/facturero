@@ -4,9 +4,9 @@
 <div class="titulo-fila">
   <div>
     <p class="migas"><a href="{% url 'multitienda:control' %}">Control monetario</a> · Correos</p>
-    <h1 class="titulo">Enviar correos personalizados</h1>
+    <h1 class="titulo">Enviar correo a una tienda</h1>
     <p class="subtitulo">
-      Redacte un correo con la plantilla base de Factiz. Puede usar Markdown o HTML y adjuntar una imagen.
+      Elija la tienda. El correo se enviará al administrador/contacto de esa tienda con la plantilla base de Factiz y su logo.
     </p>
   </div>
   <div class="titulo-acciones">
@@ -17,16 +17,14 @@
 <form method="post" enctype="multipart/form-data" class="bloque">
   {% csrf_token %}
   <div class="formulario-rejilla">
-    {% include "multitienda/_campo.html" with campo=formulario.destinatarios %}
     {% include "multitienda/_campo.html" with campo=formulario.tienda %}
-    {% include "multitienda/_campo.html" with campo=formulario.correo %}
     {% include "multitienda/_campo.html" with campo=formulario.asunto %}
     {% include "multitienda/_campo.html" with campo=formulario.imagen %}
   </div>
   {% include "multitienda/_campo.html" with campo=formulario.mensaje %}
   <div class="acciones-fila acciones-separadas">
     <button type="submit" class="button primary"><span class="mif-email"></span> Enviar correo</button>
-    <span class="ayuda">El remitente será Factiz y cada destinatario recibe su propio correo.</span>
+    <span class="ayuda">No hace falta escribir el correo: se toma el contacto de la tienda elegida.</span>
   </div>
 </form>
 {% endblock %}

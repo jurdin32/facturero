@@ -1,60 +1,58 @@
 {% extends "correos/base.html" %}
-{% block titulo_correo %}Bienvenido a Factiz{% endblock %}
-{% block preheader %}Le damos la bienvenida a Factiz, {{ tienda.nombre }}.{% endblock %}
+{% block titulo_correo %}Bienvenido a Factiz, {{ tienda.nombre }}{% endblock %}
+{% block preheader %}Su tienda {{ tienda.nombre }} ya hace parte de Factiz.{% endblock %}
 {% block eyebrow %}Bienvenida{% endblock %}
-{% block titulo %}¡Bienvenido a Factiz, {{ tienda.nombre }}!{% endblock %}
+{% block titulo %}Bienvenido a Factiz, {{ tienda.nombre }}{% endblock %}
 {% block contenido %}
   {% include "correos/_tienda.html" %}
+  <p style="margin:0 0 18px;color:#10233d;font-size:16px;">
+    Hola{% if usuario.first_name %}, {{ usuario.first_name }}{% endif %}:
+  </p>
   <p style="margin:0 0 16px;">
-    Ahora tu tienda forma parte de Factiz. Todo lo que necesita tu negocio —facturación electrónica,
-    contabilidad, caja, inventario y tienda en línea— está en un solo lugar, listo para trabajar por usted.
+    Le escribimos para darle la bienvenida a Factiz. Su tienda
+    <strong style="color:#10233d;">{{ tienda.nombre }}</strong> ya pertenece a la plataforma
+    y desde hoy tiene aquí un espacio para su negocio.
+  </p>
+  <p style="margin:0 0 22px;">
+    Cada negocio lleva su propio ritmo, y por eso procuramos que todo lo del día a día
+    quede en un mismo lugar: los comprobantes electrónicos autorizados por el SRI, la
+    contabilidad, la caja, el inventario y su tienda en línea.
   </p>
 
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:0 0 22px;background-color:#f7f9fc;border-left:3px solid #1570ef;border-collapse:collapse;">
     <tr>
-      <td width="50%" valign="top" style="padding:0 8px 12px 0;">
-        <div style="padding:16px;background:#f8fafc;border:1px solid #eaecf0;border-radius:12px;">
-          <p style="margin:0 0 6px;font-size:14px;font-weight:700;color:#101828;">Facturación electrónica</p>
-          <p style="margin:0;font-size:13px;line-height:1.5;color:#667085;">Facturas, notas y comprobantes del SRI firmados y autorizados.</p>
-        </div>
-      </td>
-      <td width="50%" valign="top" style="padding:0 0 12px 8px;">
-        <div style="padding:16px;background:#f8fafc;border:1px solid #eaecf0;border-radius:12px;">
-          <p style="margin:0 0 6px;font-size:14px;font-weight:700;color:#101828;">Contabilidad</p>
-          <p style="margin:0;font-size:13px;line-height:1.5;color:#667085;">Asientos, estados financieros, ATS y RDEP sin salir del sistema.</p>
-        </div>
-      </td>
-    </tr>
-    <tr>
-      <td width="50%" valign="top" style="padding:0 8px 0 0;">
-        <div style="padding:16px;background:#f8fafc;border:1px solid #eaecf0;border-radius:12px;">
-          <p style="margin:0 0 6px;font-size:14px;font-weight:700;color:#101828;">Caja e inventario</p>
-          <p style="margin:0;font-size:13px;line-height:1.5;color:#667085;">Apertura, movimientos, cierres y existencias al día.</p>
-        </div>
-      </td>
-      <td width="50%" valign="top" style="padding:0 0 0 8px;">
-        <div style="padding:16px;background:#f8fafc;border:1px solid #eaecf0;border-radius:12px;">
-          <p style="margin:0 0 6px;font-size:14px;font-weight:700;color:#101828;">Tienda en línea</p>
-          <p style="margin:0;font-size:13px;line-height:1.5;color:#667085;">Su catálogo, pedidos y clientes en <strong>{{ url_vitrina }}</strong>.</p>
-        </div>
+      <td style="padding:18px 22px;">
+        <p style="margin:0 0 12px;color:#10233d;font-family:Georgia,'Times New Roman',serif;font-size:17px;line-height:1.4;">Para empezar, le sugerimos tres cosas</p>
+        <p style="margin:0 0 8px;font-size:14px;line-height:1.65;"><strong style="color:#1570ef;">1.</strong> Configurar su emisor y su firma electrónica.</p>
+        <p style="margin:0 0 8px;font-size:14px;line-height:1.65;"><strong style="color:#1570ef;">2.</strong> Cargar sus productos, clientes y proveedores.</p>
+        <p style="margin:0;font-size:14px;line-height:1.65;"><strong style="color:#1570ef;">3.</strong> Publicar su catálogo en línea y empezar a recibir pedidos.</p>
       </td>
     </tr>
   </table>
 
-  <p style="margin:0 0 10px;">
-    Si ya tienes tus datos listos, puedes configurar tu emisor, cargar tus productos y empezar a vender.
-    Estamos para acompañarte en cada paso.
+  <p style="margin:0 0 16px;">
+    No hace falta hacerlo todo el primer día. Cuando su catálogo esté listo, publique su
+    tienda y comparta el enlace con sus clientes: los pedidos llegarán al mismo panel
+    donde factura.
+  </p>
+  <p style="margin:0;">
+    Y si algo no le cuadra o necesita una mano, responda a este correo. Del otro lado hay
+    personas del equipo con gusto dispuestas a ayudarle.
   </p>
 {% endblock %}
 {% block llamada %}
-  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px;">
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;">
     <tr>
-      <td align="center" bgcolor="#1570ef" style="border-radius:10px;">
-        <a href="{{ url_panel }}" style="display:inline-block;padding:14px 26px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">Ir a mi panel de Factiz</a>
+      <td align="center" bgcolor="#1570ef" style="border-radius:8px;">
+        <a href="{{ url_panel }}" style="display:inline-block;padding:14px 28px;color:#ffffff;font-size:15px;font-weight:600;line-height:1.2;text-decoration:none;border-radius:8px;">Entrar a mi panel</a>
       </td>
     </tr>
   </table>
-  <p style="margin:0;font-size:12px;line-height:1.6;color:#667085;">
-    Su vitrina pública: <a href="{{ url_vitrina }}" style="color:#1570ef;">{{ url_vitrina }}</a>
+  <p style="margin:0 0 22px;color:#344054;font-size:15px;line-height:1.7;">
+    Un cordial saludo,<br>
+    <strong style="color:#10233d;">Equipo de Factiz</strong>
+  </p>
+  <p style="margin:0;font-size:12px;line-height:1.65;color:#8a94a6;">
+    Su tienda pública: <a href="{{ url_vitrina }}" style="color:#1570ef;text-decoration:none;word-break:break-all;">{{ url_vitrina }}</a>
   </p>
 {% endblock %}

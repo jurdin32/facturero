@@ -1609,35 +1609,44 @@ class PruebasDeEnlacesDeRegistro(TestCase):
         self.assertIn("Facturación electrónica", bienvenida.alternatives[0][0])
 
     def test_el_dueno_envia_correo_personalizado_con_plantilla(self):
+        from django.contrib.auth import get_user_model
         from django.core import mail
 
+        tienda = Tienda.objects.create(nombre="Compuventas", slug="compuventas-correo")
+        admin = get_user_model().objects.create_user(
+            "admin-correos-plantilla",
+            email="admin@compuventas.ec",
+            password="Clave-Segura-2026!",
+        )
+        tienda.administrador = admin
+        tienda.save(update_fields=["administrador"])
         respuesta = self.client.post(
             reverse("multitienda:correos"),
             {
-                "destinatarios": "correo",
-                "correo": "cliente@example.com",
+                "tienda": tienda.pk,
                 "asunto": "Nueva colección",
                 "mensaje": "Hola **cliente**\n\n[Ver catálogo](https://factiz.com.ec/) <script>alert(1)</script>",
             },
         )
-        self.assertRedirects(respuesta, reverse("multitienda:correos"))
+        self.assertRedirects(
+            respuesta, f"{reverse('multitienda:correos')}?tienda={tienda.pk}"
+        )
         self.assertEqual(len(mail.outbox), 1)
         correo = mail.outbox[0]
-        self.assertEqual(correo.to, ["cliente@example.com"])
+        self.assertEqual(correo.to, ["admin@compuventas.ec"])
         self.assertEqual(correo.subject, "Nueva colección")
         html = correo.alternatives[0][0]
         self.assertIn("Nueva colección", html)
         self.assertIn("<strong>cliente</strong>", html)
         self.assertIn("https://factiz.com.ec/", html)
         self.assertNotIn("<script>", html)
-        self.assertIn("logo-correo.png", html)
+        self.assertIn("cid:logo-factiz", html)
+        self.assertIn("Compuventas", html)
 
 
 class PruebasDeCorreosDeTienda(TestCase):
     def setUp(self):
         from django.contrib.auth import get_user_model
-
-        from .models import MiembroTienda
 
         self.admin = get_user_model().objects.create_user(
             "admin-correos",
@@ -1649,140 +1658,86 @@ class PruebasDeCorreosDeTienda(TestCase):
         )
         self.tienda.administrador = self.admin
         self.tienda.save(update_fields=["administrador"])
-        MiembroTienda.objects.create(
-            tienda=self.tienda,
-            usuario=self.admin,
-            rol=MiembroTienda.Rol.ADMINISTRADOR,
-            activo=True,
+        self.dueno = get_user_model().objects.create_superuser(
+            "dueno-correos",
+            "dueno-correos@example.com",
+            "clave-de-pruebas",
         )
-        self.client.force_login(self.admin)
+        self.client.force_login(self.dueno)
 
-    def _pedido(self, email="ana@example.com"):
-        from tienda.models import Pedido
-
-        return Pedido.objects.create(
-            tienda=self.tienda, nombre="Ana Pérez", email=email
-        )
-
-    def test_la_pagina_de_correos_de_la_tienda_carga(self):
-        respuesta = self.client.get(
-            reverse("multitienda:correos_tienda", args=[self.tienda.slug])
-        )
+    def test_la_pagina_de_correos_del_admin_elige_la_tienda_sin_pedir_correo(self):
+        respuesta = self.client.get(reverse("multitienda:correos"))
         self.assertEqual(respuesta.status_code, 200)
-        self.assertContains(respuesta, "Bienvenida a mis compradores")
-        self.assertContains(respuesta, "Correo personalizado")
+        self.assertContains(respuesta, "Enviar correo a una tienda")
+        self.assertContains(respuesta, 'name="tienda"')
+        self.assertContains(respuesta, "Compuventas")
+        self.assertNotContains(respuesta, 'name="correo"')
 
-    def test_la_tienda_envia_bienvenida_a_sus_compradores(self):
+    def test_la_tarjeta_de_la_tienda_trae_el_boton_de_bienvenida(self):
+        listado = self.client.get(reverse("multitienda:tiendas"))
+        self.assertContains(listado, reverse("multitienda:correos"))
+        self.assertContains(listado, "Enviar bienvenida")
+
+    def test_el_admin_envia_bienvenida_a_la_tienda_elegida(self):
         from django.core import mail
 
-        self._pedido()
         respuesta = self.client.post(
-            reverse("multitienda:correos_tienda", args=[self.tienda.slug]),
-            {"accion": "bienvenida"},
+            reverse("multitienda:correos"),
+            {"accion": "bienvenida", "tienda": self.tienda.pk},
         )
-        self.assertRedirects(
-            respuesta,
-            reverse("multitienda:correos_tienda", args=[self.tienda.slug]),
-        )
+        self.assertRedirects(respuesta, reverse("multitienda:tiendas"))
         self.assertEqual(len(mail.outbox), 1)
-        correo = mail.outbox[0]
-        self.assertEqual(correo.to, ["ana@example.com"])
-        self.assertIn("Bienvenido a Compuventas", correo.subject)
-        html = correo.alternatives[0][0]
-        self.assertIn("Factiz", html)
-        self.assertIn("logo-correo.png", html)
+        self.assertEqual(mail.outbox[0].to, ["admin@compuventas.ec"])
+        self.assertIn("Bienvenido a Factiz", mail.outbox[0].subject)
+        html = mail.outbox[0].alternatives[0][0]
+        self.assertIn("cid:logo-factiz", html)
         self.assertIn("Compuventas", html)
-        self.assertIn("¡Bienvenido a Compuventas!", html)
 
-    def test_la_tienda_envia_correo_personalizado_con_su_identidad(self):
+    def test_el_admin_envia_correo_personalizado_a_la_tienda_elegida(self):
         from django.core import mail
 
-        self._pedido()
         respuesta = self.client.post(
-            reverse("multitienda:correos_tienda", args=[self.tienda.slug]),
+            reverse("multitienda:correos"),
             {
-                "destinatarios": "compradores_tienda",
+                "tienda": self.tienda.pk,
                 "asunto": "Ofertas de la semana",
                 "mensaje": "Hola, tenemos **ofertas** para usted.",
             },
         )
         self.assertRedirects(
-            respuesta,
-            reverse("multitienda:correos_tienda", args=[self.tienda.slug]),
+            respuesta, f"{reverse('multitienda:correos')}?tienda={self.tienda.pk}"
         )
         self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["admin@compuventas.ec"])
         html = mail.outbox[0].alternatives[0][0]
         self.assertIn("Ofertas de la semana", html)
         self.assertIn("<strong>ofertas</strong>", html)
         self.assertIn("Compuventas", html)
-        self.assertIn("logo-correo.png", html)
+        self.assertIn("cid:logo-factiz", html)
 
-    def test_el_superadmin_envia_correo_a_una_tienda_especifica(self):
-        from django.contrib.auth import get_user_model
-        from django.core import mail
-
-        self._pedido()
-        dueno = get_user_model().objects.create_superuser(
-            "dueno-correo-tienda",
-            "dueno-correo-tienda@example.com",
-            "clave-de-pruebas",
+    def test_el_admin_sin_tienda_no_ve_correos(self):
+        self.client.force_login(self.admin)
+        self.assertEqual(
+            self.client.get(reverse("multitienda:correos")).status_code, 403
         )
-        self.client.force_login(dueno)
-        listado = self.client.get(reverse("multitienda:tiendas"))
-        self.assertContains(
-            listado,
-            reverse("multitienda:tienda_correos", args=[self.tienda.pk]),
+        self.assertEqual(
+            self.client.post(
+                reverse("multitienda:correos"),
+                {"accion": "bienvenida", "tienda": self.tienda.pk},
+            ).status_code,
+            403,
         )
-        url = reverse("multitienda:tienda_correos", args=[self.tienda.pk])
-        respuesta = self.client.post(
-            url,
-            {
-                "destinatarios": "compradores_tienda",
-                "asunto": "Novedades de Compuventas",
-                "mensaje": "Hola, hay **novedades**.",
-            },
-        )
-        self.assertRedirects(respuesta, url)
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, ["ana@example.com"])
-        self.assertIn("Novedades de Compuventas", mail.outbox[0].subject)
-        self.assertIn("Compuventas", mail.outbox[0].alternatives[0][0])
-
-    def test_el_boton_de_la_tarjeta_envia_bienvenida_a_la_tienda(self):
-        from django.contrib.auth import get_user_model
-        from django.core import mail
-
-        dueno = get_user_model().objects.create_superuser(
-            "dueno-bienvenida-tienda",
-            "dueno-bienvenida-tienda@example.com",
-            "clave-de-pruebas",
-        )
-        self.client.force_login(dueno)
-        url = reverse("multitienda:tienda_correos", args=[self.tienda.pk])
-        respuesta = self.client.post(url, {"accion": "bienvenida_tienda"})
-        self.assertRedirects(respuesta, url)
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, ["admin@compuventas.ec"])
-        self.assertIn("Bienvenido a Factiz", mail.outbox[0].subject)
-        html = mail.outbox[0].alternatives[0][0]
-        self.assertIn("logo-correo.png", html)
-        self.assertIn("Compuventas", html)
 
     def test_el_correo_personalizado_puede_llevar_imagen(self):
         import io
         import shutil
         import tempfile
 
-        from django.contrib.auth import get_user_model
         from django.core import mail
         from django.core.files.uploadedfile import SimpleUploadedFile
         from django.test import override_settings
         from PIL import Image
 
-        dueno = get_user_model().objects.create_superuser(
-            "dueno-imagen", "dueno-imagen@example.com", "clave-de-pruebas"
-        )
-        self.client.force_login(dueno)
         carpeta = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, carpeta, True)
         salida = io.BytesIO()
@@ -1794,14 +1749,15 @@ class PruebasDeCorreosDeTienda(TestCase):
             respuesta = self.client.post(
                 reverse("multitienda:correos"),
                 {
-                    "destinatarios": "correo",
-                    "correo": "cliente@example.com",
+                    "tienda": self.tienda.pk,
                     "asunto": "Con imagen",
                     "mensaje": "Hola",
                     "imagen": archivo,
                 },
             )
-        self.assertRedirects(respuesta, reverse("multitienda:correos"))
+        self.assertRedirects(
+            respuesta, f"{reverse('multitienda:correos')}?tienda={self.tienda.pk}"
+        )
         self.assertEqual(len(mail.outbox), 1)
         html = mail.outbox[0].alternatives[0][0]
         self.assertIn("/media/correos/", html)
