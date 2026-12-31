@@ -952,6 +952,27 @@ class PruebasDeEnlacesDeRegistro(TestCase):
         self.assertContains(pagina, 'data-color-selector')
         self.assertContains(pagina, 'value="#1570ef"')
 
+    def test_el_enlace_recorta_los_datos_largos_del_sri(self):
+        from .models import InvitacionTienda
+
+        resultado = _resultado_sri(self.ruc)
+        resultado.datos.actividad_economica = "ACTIVIDAD " * 100
+        resultado.datos.dir_matriz = "DIRECCION " * 100
+        resultado.datos.nombre_comercial = "NOMBRE " * 100
+        with patch(
+            "multitienda.views.verificar_ruc_en_sri",
+            return_value=(resultado, ""),
+        ):
+            respuesta = self.client.post(
+                reverse("multitienda:invitacion_nueva"),
+                {"ruc": self.ruc, "accion": "generar"},
+            )
+        self.assertRedirects(respuesta, reverse("multitienda:tiendas"))
+        invitacion = InvitacionTienda.objects.get(ruc=self.ruc)
+        self.assertEqual(len(invitacion.actividad_economica), 300)
+        self.assertEqual(len(invitacion.dir_matriz), 300)
+        self.assertEqual(len(invitacion.nombre_comercial), 300)
+
     def test_el_enlace_registra_la_tienda_y_su_primer_usuario_administrador(self):
         from .models import InvitacionTienda
 

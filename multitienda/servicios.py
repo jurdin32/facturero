@@ -720,7 +720,7 @@ def _campos_sri(resultado: Any) -> dict[str, Any]:
     if resultado is None or not getattr(resultado, "encontrado", False):
         return {}
     datos = resultado.datos
-    return {
+    campos = {
         "razon_social": (getattr(datos, "razon_social", "") or "").strip(),
         "nombre_comercial": (getattr(datos, "nombre_comercial", "") or "").strip(),
         "dir_matriz": (getattr(datos, "dir_matriz", "") or "").strip(),
@@ -737,6 +737,13 @@ def _campos_sri(resultado: Any) -> dict[str, Any]:
         ),
         "verificado_en": timezone.now(),
     }
+    # El catastro del SRI puede traer textos más largos que las columnas del enlace.
+    for campo, valor in list(campos.items()):
+        if isinstance(valor, str):
+            largo = InvitacionTienda._meta.get_field(campo).max_length
+            if largo is not None and len(valor) > largo:
+                campos[campo] = valor[:largo]
+    return campos
 
 
 def generar_invitacion(
