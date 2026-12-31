@@ -1748,6 +1748,26 @@ class PruebasDeCorreosDeTienda(TestCase):
         self.assertIn("Novedades de Compuventas", mail.outbox[0].subject)
         self.assertIn("Compuventas", mail.outbox[0].alternatives[0][0])
 
+    def test_el_boton_de_la_tarjeta_envia_bienvenida_a_la_tienda(self):
+        from django.contrib.auth import get_user_model
+        from django.core import mail
+
+        dueno = get_user_model().objects.create_superuser(
+            "dueno-bienvenida-tienda",
+            "dueno-bienvenida-tienda@example.com",
+            "clave-de-pruebas",
+        )
+        self.client.force_login(dueno)
+        url = reverse("multitienda:tienda_correos", args=[self.tienda.pk])
+        respuesta = self.client.post(url, {"accion": "bienvenida_tienda"})
+        self.assertRedirects(respuesta, url)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["admin@compuventas.ec"])
+        self.assertIn("Bienvenido a Factiz", mail.outbox[0].subject)
+        html = mail.outbox[0].alternatives[0][0]
+        self.assertIn("logo-correo.png", html)
+        self.assertIn("Compuventas", html)
+
     def test_el_correo_personalizado_puede_llevar_imagen(self):
         import io
         import shutil

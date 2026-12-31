@@ -34,9 +34,11 @@ from personalize_options.permisos import de_la_peticion
 
 from facturero.correos import (
     contenido_a_html,
+    destinatario_de_tienda,
     destinatarios_para_correo,
     enviar_bienvenida_a_tiendas,
     enviar_bienvenida_compradores_tienda,
+    enviar_bienvenida_tienda,
     enviar_correo_seguro,
     enviar_invitacion_tienda,
     enviar_personalizado,
@@ -662,10 +664,27 @@ def _guardar_imagen_correo(archivo: Any, request: HttpRequest) -> str:
 
 
 def _gestionar_correos_de_tienda(
-    request: HttpRequest, tienda: Tienda, volver_url: str
+    request: HttpRequest, tienda: Tienda, volver_url: str, *, es_control: bool = False
 ) -> HttpResponse:
     if request.method == "POST":
         accion = (request.POST.get("accion") or "").strip()
+        if accion == "bienvenida_tienda":
+            contacto = destinatario_de_tienda(tienda)
+            enviados = enviar_correo_seguro(
+                enviar_bienvenida_tienda, tienda, request
+            )
+            if enviados:
+                messages.success(
+                    request,
+                    f"Bienvenida enviada a {contacto or 'el contacto de la tienda'}.",
+                )
+            else:
+                messages.error(
+                    request,
+                    "No se pudo enviar la bienvenida: la tienda no tiene un correo "
+                    "de contacto o falló el envío.",
+                )
+            return redirect(volver_url)
         if accion == "bienvenida":
             enviados, errores = enviar_bienvenida_compradores_tienda(
                 tienda, request=request
@@ -729,7 +748,10 @@ def _gestionar_correos_de_tienda(
         else:
             messages.error(request, "Revise lo que está marcado en rojo.")
     else:
-        formulario = FormularioCorreoTienda()
+        formulario = FormularioCorreoTienda(
+            initial={"destinatarios": "tienda"} if es_control else None
+        )
+    compradores = destinatarios_para_correo("compradores_tienda", tienda=tienda)
     return render(
         request,
         "multitienda/correos_tienda.html",
@@ -738,6 +760,9 @@ def _gestionar_correos_de_tienda(
             "tienda": tienda,
             "formulario": formulario,
             "volver_url": volver_url,
+            "es_control": es_control,
+            "contacto_tienda": destinatario_de_tienda(tienda),
+            "compradores_cantidad": len(compradores),
             "titulo_seccion": f"Correos · {tienda.nombre}",
         },
     )
@@ -765,7 +790,10 @@ def tienda_correos(request: HttpRequest, pk: int) -> HttpResponse:
     _exigir_control(request)
     tienda = get_object_or_404(Tienda, pk=pk)
     return _gestionar_correos_de_tienda(
-        request, tienda, reverse("multitienda:tienda_correos", args=[tienda.pk])
+        request,
+        tienda,
+        reverse("multitienda:tienda_correos", args=[tienda.pk]),
+        es_control=True,
     )
 
 

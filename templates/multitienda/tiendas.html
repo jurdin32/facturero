@@ -93,7 +93,14 @@
           <a class="button primary small" href="{% url 'multitienda:tienda_detalle' t.pk %}"><span class="mif-eye"></span> Ver</a>
           <a class="button outline small" href="{% url 'multitienda:tienda_editar' t.pk %}"><span class="mif-pencil"></span> Editar</a>
           <a class="button outline small" href="{{ t.url_publica }}" target="_blank" rel="noopener"><span class="mif-external"></span> Vitrina</a>
-          <a class="button outline small" href="{% url 'multitienda:tienda_correos' t.pk %}"><span class="mif-email"></span> Enviar correo</a>
+          <form method="post" action="{% url 'multitienda:tienda_correos' t.pk %}"
+                data-confirmar="Se enviará la bienvenida de Factiz a {{ t.administrador.email|default:'el contacto de la tienda' }}."
+                data-titulo="Enviar bienvenida" data-aceptar="Enviar">
+            {% csrf_token %}
+            <input type="hidden" name="accion" value="bienvenida_tienda">
+            <button type="submit" class="button primary small"><span class="mif-send"></span> Enviar bienvenida</button>
+          </form>
+          <a class="button outline small" href="{% url 'multitienda:tienda_correos' t.pk %}"><span class="mif-email"></span> Correos</a>
           <form method="post" action="{% url 'multitienda:tienda_eliminar' t.pk %}"
                 data-confirmar="Se elimina la tienda «{{ t.nombre }}» junto con sus productos publicados, categorías y miembros. Los usuarios no se borran. Si tiene movimientos monetarios, no se podrá eliminar."
                 data-titulo="Eliminar la tienda" data-aceptar="Eliminarla">

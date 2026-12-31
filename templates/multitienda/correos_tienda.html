@@ -14,11 +14,36 @@
   </div>
 </div>
 
+{% if es_control %}
 <section class="bloque">
   <div class="bloque-cabecera">
     <div>
-      <h2 class="bloque-titulo">Bienvenida a mis compradores</h2>
-      <p class="ayuda">Se envía un correo bonito con el logo de {{ tienda.nombre }} a todos los compradores con correo registrado.</p>
+      <h2 class="bloque-titulo">Bienvenida a la tienda</h2>
+      <p class="ayuda">
+        Envía el correo de bienvenida de Factiz a la tienda
+        {% if contacto_tienda %}<strong>{{ contacto_tienda }}</strong>{% else %}(sin correo de contacto){% endif %},
+        con el logo de Factiz y el logo de {{ tienda.nombre }}.
+      </p>
+    </div>
+  </div>
+  <form method="post"
+        data-confirmar="Se enviará el correo de bienvenida a {{ contacto_tienda|default:'la tienda' }}."
+        data-titulo="Enviar bienvenida" data-aceptar="Enviar">
+    {% csrf_token %}
+    <input type="hidden" name="accion" value="bienvenida_tienda">
+    <button type="submit" class="button primary"><span class="mif-email"></span> Enviar bienvenida a la tienda</button>
+  </form>
+</section>
+{% endif %}
+
+<section class="bloque">
+  <div class="bloque-cabecera">
+    <div>
+      <h2 class="bloque-titulo">Bienvenida a {% if es_control %}los compradores de la tienda{% else %}mis compradores{% endif %}</h2>
+      <p class="ayuda">
+        Se envía un correo bonito con el logo de {{ tienda.nombre }} a todos los compradores con correo registrado.
+        {% if compradores_cantidad %}Hay {{ compradores_cantidad }} comprador{{ compradores_cantidad|pluralize:"es" }} con correo.{% else %}Esta tienda todavía no tiene compradores con correo registrado.{% endif %}
+      </p>
     </div>
   </div>
   <form method="post"
@@ -26,7 +51,7 @@
         data-titulo="Enviar bienvenida" data-aceptar="Enviar">
     {% csrf_token %}
     <input type="hidden" name="accion" value="bienvenida">
-    <button type="submit" class="button primary"><span class="mif-email"></span> Enviar bienvenida</button>
+    <button type="submit" class="button primary"{% if not compradores_cantidad %} disabled{% endif %}><span class="mif-email"></span> Enviar bienvenida a compradores</button>
   </form>
 </section>
 
