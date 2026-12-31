@@ -4,6 +4,7 @@
 {% block eyebrow %}{{ eyebrow|default:"Factiz" }}{% endblock %}
 {% block titulo %}{{ titulo }}{% endblock %}
 {% block contenido %}
+  {% include "correos/_tienda.html" %}
   <p style="margin:0 0 16px;font-size:15px;line-height:1.7;">{{ intro }}</p>
 
   {% if detalles %}

@@ -14,6 +14,7 @@ from typing import Any, Dict, Iterable, List, Optional
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
+from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone
 
@@ -31,11 +32,20 @@ def url_absoluta(url: str, request: Any = None) -> str:
     return f"{base}{url}"
 
 
+def logo_de_tienda_url(tienda: Any, request: Any = None) -> str:
+    logo = (getattr(tienda, "logo_url", "") or "").strip() if tienda is not None else ""
+    return url_absoluta(logo, request) if logo else ""
+
+
 def contexto_base(**extra: Any) -> Dict[str, Any]:
     datos: Dict[str, Any] = {
         "anio": timezone.localdate().year,
         "sitio_url": url_absoluta("/"),
         "marca": "Factiz",
+        "logo_url": url_absoluta(static("img/logo-correo.png")),
+        "logo_oscuro_url": url_absoluta(static("img/logo-correo-oscuro.png")),
+        "tienda": None,
+        "tienda_logo_url": "",
     }
     datos.update(extra)
     return datos
@@ -120,6 +130,7 @@ def enviar_tienda_creada(
         return 0
     contexto = contexto_base(
         tienda=tienda,
+        tienda_logo_url=logo_de_tienda_url(tienda, request),
         usuario=usuario,
         url_panel=_url_panel_tienda(tienda, request),
         url_vitrina=_url_vitrina(tienda, request),
@@ -155,6 +166,7 @@ def enviar_bienvenida_tienda(tienda: Any, request: Any = None) -> int:
         return 0
     contexto = contexto_base(
         tienda=tienda,
+        tienda_logo_url=logo_de_tienda_url(tienda, request),
         url_panel=_url_panel_tienda(tienda, request),
         url_vitrina=_url_vitrina(tienda, request),
         url_entrar=url_absoluta(reverse("entrar"), request),
@@ -166,6 +178,38 @@ def enviar_bienvenida_tienda(tienda: Any, request: Any = None) -> int:
         "bienvenida_tienda",
         contexto,
     )
+
+
+def enviar_bienvenida_compradores_tienda(
+    tienda: Any, request: Any = None
+) -> tuple[int, List[str]]:
+    """Envía la bienvenida de la tienda a todos sus compradores."""
+    destinos = destinatarios_para_correo("compradores_tienda", tienda=tienda)
+    if not destinos:
+        return 0, []
+    contexto = contexto_base(
+        tienda=tienda,
+        tienda_logo_url=logo_de_tienda_url(tienda, request),
+        url_vitrina=_url_vitrina(tienda, request),
+        url_cuenta=url_absoluta(
+            reverse("tienda:cuenta"), request
+        ),
+    )
+    enviados = 0
+    errores: List[str] = []
+    for destino in destinos:
+        try:
+            enviados += enviar_correo_html(
+                f"¡Bienvenido a {tienda.nombre}!",
+                [destino],
+                "bienvenida_comprador",
+                "bienvenida_comprador",
+                contexto,
+            )
+        except Exception as error:  # noqa: BLE001
+            logger.exception("No se pudo enviar la bienvenida a %s", destino)
+            errores.append(f"{destino}: {error}")
+    return enviados, errores
 
 
 def enviar_bienvenida_a_tiendas(request: Any = None) -> Dict[str, Any]:
@@ -359,6 +403,8 @@ def enviar_personalizado(
     destinatarios: Iterable[str],
     contenido_html: str,
     imagen_url: str = "",
+    tienda: Any = None,
+    request: Any = None,
 ) -> tuple[int, List[str]]:
     """Envía un correo personalizado a cada destinatario por separado."""
     enviados = 0
@@ -368,6 +414,8 @@ def enviar_personalizado(
             asunto=asunto,
             contenido=contenido_html,
             imagen_url=imagen_url,
+            tienda=tienda,
+            tienda_logo_url=logo_de_tienda_url(tienda, request),
         )
         try:
             enviados += enviar_correo_html(

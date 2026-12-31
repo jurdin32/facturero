@@ -12,6 +12,7 @@ from facturero.correos import (
     destinatario_de_tienda,
     enviar_correo_html,
     enviar_correo_seguro,
+    logo_de_tienda_url,
     url_absoluta,
 )
 
@@ -67,6 +68,7 @@ def _aviso(
     url: str = "",
     boton: str = "",
     nota: str = "",
+    tienda: Any = None,
     request: Any = None,
 ) -> int:
     contexto = contexto_base(
@@ -79,6 +81,8 @@ def _aviso(
         url=url_absoluta(url, request) if url else "",
         boton=boton,
         nota=nota,
+        tienda=tienda,
+        tienda_logo_url=logo_de_tienda_url(tienda, request),
     )
     return enviar_correo_seguro(
         enviar_correo_html, asunto, list(destinatarios), "aviso", "aviso", contexto
@@ -141,7 +145,7 @@ def notificar_pedido_creado(pedido: Any, request: Any = None) -> None:
             url=_url_de_tienda(tienda, "gracias", pedido.referencia),
             boton="Ver mi pedido",
             nota="Le avisaremos por correo cuando el estado del envío cambie.",
-            request=request,
+            tienda=tienda, request=request,
         )
     if tienda is not None:
         vendedor = destinatario_de_tienda(tienda)
@@ -166,7 +170,7 @@ def notificar_pedido_creado(pedido: Any, request: Any = None) -> None:
                 lineas=lineas,
                 url=reverse("gestion_tienda:pedido", args=[pedido.pk]),
                 boton="Ver el pedido",
-                request=request,
+                tienda=tienda, request=request,
             )
 
 
@@ -191,7 +195,7 @@ def notificar_pedido_anulado(pedido: Any, request: Any = None) -> None:
         ),
         url=_url_de_tienda(tienda, "gracias", pedido.referencia),
         boton="Ver el pedido",
-        request=request,
+        tienda=tienda, request=request,
     )
 
 
@@ -221,7 +225,7 @@ def notificar_pedido_facturado(
         ),
         url=_url_de_tienda(tienda, "gracias", pedido.referencia),
         boton="Ver mi pedido",
-        request=request,
+        tienda=tienda, request=request,
     )
 
 
@@ -252,7 +256,7 @@ def notificar_estado_envio(envio: Any, nota: str = "", request: Any = None) -> N
         mensaje=nota,
         url=url,
         boton="Ver el seguimiento",
-        request=request,
+        tienda=tienda, request=request,
     )
 
 
@@ -275,7 +279,7 @@ def notificar_pregunta_creada(pregunta: Any, request: Any = None) -> None:
             url=url_producto,
             boton="Ver la pregunta",
             nota="Le avisaremos por correo cuando el vendedor responda.",
-            request=request,
+            tienda=tienda, request=request,
         )
     if tienda is not None:
         vendedor = destinatario_de_tienda(tienda)
@@ -296,7 +300,7 @@ def notificar_pregunta_creada(pregunta: Any, request: Any = None) -> None:
                 ),
                 url=reverse("gestion_tienda:preguntas"),
                 boton="Responder la pregunta",
-                request=request,
+                tienda=tienda, request=request,
             )
 
 
@@ -321,7 +325,7 @@ def notificar_respuesta_vendedor(
         ),
         url=_url_de_tienda(tienda, "producto", producto.slug),
         boton="Ver la respuesta",
-        request=request,
+        tienda=tienda, request=request,
     )
 
 
@@ -351,7 +355,7 @@ def notificar_respuesta_comprador(
         ),
         url=reverse("gestion_tienda:preguntas"),
         boton="Ver la conversación",
-        request=request,
+        tienda=tienda, request=request,
     )
 
 
@@ -376,7 +380,7 @@ def notificar_resena_creada(resena: Any, request: Any = None) -> None:
             ),
             url=_url_de_tienda(tienda, "producto", producto.slug),
             boton="Ver el producto",
-            request=request,
+            tienda=tienda, request=request,
         )
     if tienda is not None:
         vendedor = destinatario_de_tienda(tienda)
@@ -398,7 +402,7 @@ def notificar_resena_creada(resena: Any, request: Any = None) -> None:
                 ),
                 url=reverse("gestion_tienda:resenas"),
                 boton="Moderar la reseña",
-                request=request,
+                tienda=tienda, request=request,
             )
 
 
@@ -427,7 +431,7 @@ def notificar_resena_moderada(resena: Any, request: Any = None) -> None:
         ),
         url=_url_de_tienda(tienda, "producto", producto.slug),
         boton="Ver el producto",
-        request=request,
+        tienda=tienda, request=request,
     )
 
 
@@ -453,7 +457,7 @@ def notificar_mensaje_chat(mensaje: Any, request: Any = None) -> None:
             mensaje=texto,
             url=reverse("tienda:mensaje", args=[conversacion.pk]),
             boton="Responder",
-            request=request,
+            tienda=tienda, request=request,
         )
         return
     vendedor = destinatario_de_tienda(tienda)
@@ -468,7 +472,7 @@ def notificar_mensaje_chat(mensaje: Any, request: Any = None) -> None:
         mensaje=texto,
         url=reverse("gestion_tienda:mensaje", args=[conversacion.pk]),
         boton="Ver la conversación",
-        request=request,
+        tienda=tienda, request=request,
     )
 
 
@@ -499,5 +503,5 @@ def notificar_cuenta_comprador(
         detalles=_detalles(("Usuario", usuario.get_username()), ("Correo", correo)),
         url=url,
         boton="Ir a mi cuenta",
-        request=request,
+        tienda=tienda, request=request,
     )

@@ -4,6 +4,7 @@
 {% block eyebrow %}Bienvenida{% endblock %}
 {% block titulo %}¡Bienvenido a Factiz, {{ tienda.nombre }}!{% endblock %}
 {% block contenido %}
+  {% include "correos/_tienda.html" %}
   <p style="margin:0 0 16px;">
     Ahora tu tienda forma parte de Factiz. Todo lo que necesita tu negocio —facturación electrónica,
     contabilidad, caja, inventario y tienda en línea— está en un solo lugar, listo para trabajar por usted.

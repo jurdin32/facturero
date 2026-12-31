@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block titulo %}Correos · {{ tienda.nombre }}{% endblock %}
+{% block contenido %}
+<div class="titulo-fila">
+  <div>
+    <p class="migas"><a href="{% url 'multitienda:mi_tienda' tienda.slug %}">{{ tienda.nombre }}</a> · Correos</p>
+    <h1 class="titulo">Correos de {{ tienda.nombre }}</h1>
+    <p class="subtitulo">
+      Envíe una bienvenida a sus compradores o un correo personalizado con la plantilla y el logo de su tienda.
+    </p>
+  </div>
+  <div class="titulo-acciones">
+    <a class="button small" href="{% url 'multitienda:mi_tienda' tienda.slug %}"><span class="mif-arrow-left"></span> Volver</a>
+  </div>
+</div>
+
+<section class="bloque">
+  <div class="bloque-cabecera">
+    <div>
+      <h2 class="bloque-titulo">Bienvenida a mis compradores</h2>
+      <p class="ayuda">Se envía un correo bonito con el logo de {{ tienda.nombre }} a todos los compradores con correo registrado.</p>
+    </div>
+  </div>
+  <form method="post"
+        data-confirmar="Se enviará la bienvenida de {{ tienda.nombre }} a todos sus compradores con correo registrado."
+        data-titulo="Enviar bienvenida" data-aceptar="Enviar">
+    {% csrf_token %}
+    <input type="hidden" name="accion" value="bienvenida">
+    <button type="submit" class="button primary"><span class="mif-email"></span> Enviar bienvenida</button>
+  </form>
+</section>
+
+<section class="bloque">
+  <div class="bloque-cabecera">
+    <div>
+      <h2 class="bloque-titulo">Correo personalizado</h2>
+      <p class="ayuda">Redacte su mensaje con Markdown o HTML y, si quiere, adjunte una imagen. Se usará la plantilla de Factiz con el logo de su tienda.</p>
+    </div>
+  </div>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <div class="formulario-rejilla">
+      {% include "multitienda/_campo.html" with campo=formulario.destinatarios %}
+      {% include "multitienda/_campo.html" with campo=formulario.correo %}
+      {% include "multitienda/_campo.html" with campo=formulario.asunto %}
+      {% include "multitienda/_campo.html" with campo=formulario.imagen %}
+    </div>
+    {% include "multitienda/_campo.html" with campo=formulario.mensaje %}
+    <div class="acciones-fila acciones-separadas">
+      <button type="submit" class="button primary"><span class="mif-email"></span> Enviar correo</button>
+      <span class="ayuda">Cada destinatario recibe su propio correo con el diseño de la tienda.</span>
+    </div>
+  </form>
+</section>
+{% endblock %}

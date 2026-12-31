@@ -867,3 +867,53 @@ class FormularioCorreo(forms.Form):
         if not (datos.get("mensaje") or "").strip() and not datos.get("imagen"):
             self.add_error("mensaje", "Escriba el mensaje o adjunte una imagen.")
         return datos
+
+
+class FormularioCorreoTienda(forms.Form):
+    """Correo personalizado del administrador de una tienda a su público."""
+
+    DESTINOS = (
+        ("compradores_tienda", "Compradores de mi tienda"),
+        ("tienda", "Usuarios y vendedores de mi tienda"),
+        ("correo", "Un correo específico"),
+    )
+
+    destinatarios = forms.ChoiceField(
+        label="Destinatarios",
+        choices=DESTINOS,
+        widget=forms.Select(attrs=desplegable(icono="person")),
+    )
+    correo = forms.EmailField(
+        label="Correo específico",
+        required=False,
+        widget=forms.EmailInput(attrs=caja(icono="envelope", placeholder="persona@ejemplo.com")),
+    )
+    asunto = forms.CharField(
+        label="Asunto",
+        max_length=200,
+        widget=forms.TextInput(attrs=caja(icono="info", placeholder="Asunto del correo")),
+    )
+    mensaje = forms.CharField(
+        label="Mensaje",
+        widget=forms.Textarea(
+            attrs={"rows": 12, "placeholder": "Escriba aquí su mensaje…"}
+        ),
+        help_text=(
+            "Puede escribir con Markdown o HTML: párrafos, listas, negritas, tablas, "
+            "enlaces e imágenes con URL (por ejemplo ![foto](https://…)). "
+            "La plantilla base de Factiz pone el diseño y el logo de su tienda."
+        ),
+    )
+    imagen = forms.ImageField(
+        label="Imagen (opcional)",
+        required=False,
+        help_text="Se mostrará arriba del mensaje y se adjuntará desde el servidor.",
+    )
+
+    def clean(self) -> Dict[str, Any]:
+        datos = super().clean()
+        if datos.get("destinatarios") == "correo" and not datos.get("correo"):
+            self.add_error("correo", "Escriba el correo al que desea enviar.")
+        if not (datos.get("mensaje") or "").strip() and not datos.get("imagen"):
+            self.add_error("mensaje", "Escriba el mensaje o adjunte una imagen.")
+        return datos

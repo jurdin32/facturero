@@ -1,0 +1,49 @@
+{% extends "correos/base.html" %}
+{% block titulo_correo %}Bienvenido a {{ tienda.nombre }}{% endblock %}
+{% block preheader %}Le damos la bienvenida a {{ tienda.nombre }}, su tienda en Factiz.{% endblock %}
+{% block eyebrow %}Le damos la bienvenida{% endblock %}
+{% block titulo %}¡Bienvenido a {{ tienda.nombre }}!{% endblock %}
+{% block contenido %}
+  {% include "correos/_tienda.html" %}
+  <p style="margin:0 0 16px;font-size:16px;">Hola:</p>
+  <p style="margin:0 0 16px;color:#344054;">
+    Gracias por acercarse a <strong style="color:#101828;">{{ tienda.nombre }}</strong>.
+    Le damos la bienvenida a una forma más simple y completa de comprar y vender:
+    catálogo en línea, pedidos claros y atención directa con la tienda.
+  </p>
+  {% if tienda.descripcion %}
+    <p style="margin:0 0 16px;color:#344054;">{{ tienda.descripcion }}</p>
+  {% endif %}
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:18px 0 22px;">
+    <tr>
+      <td width="50%" valign="top" style="padding:0 7px 10px 0;">
+        <div style="padding:15px 16px;background-color:#f8fafc;border:1px solid #e7ecf3;border-radius:12px;">
+          <p style="margin:0 0 5px;color:#101828;font-size:14px;font-weight:750;">Explora con calma</p>
+          <p style="margin:0;color:#667085;font-size:13px;line-height:1.5;">Vea los productos publicados, sus fotos y precios actualizados.</p>
+        </div>
+      </td>
+      <td width="50%" valign="top" style="padding:0 0 10px 7px;">
+        <div style="padding:15px 16px;background-color:#f8fafc;border:1px solid #e7ecf3;border-radius:12px;">
+          <p style="margin:0 0 5px;color:#101828;font-size:14px;font-weight:750;">Compra acompañado</p>
+          <p style="margin:0;color:#667085;font-size:13px;line-height:1.5;">Pregunte por un producto o escriba directamente a la tienda.</p>
+        </div>
+      </td>
+    </tr>
+  </table>
+  <p style="margin:0;color:#667085;font-size:13px;line-height:1.6;">
+    Cada compra en {{ tienda.nombre }} se sigue con su pedido, su envío y su correo de
+    confirmación. Si necesita ayuda, la tienda estará a un mensaje de distancia.
+  </p>
+{% endblock %}
+{% block llamada %}
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px;">
+    <tr>
+      <td align="center" bgcolor="#1570ef" style="border-radius:10px;">
+        <a href="{{ url_vitrina }}" style="display:inline-block;padding:14px 26px;color:#ffffff;font-size:15px;font-weight:700;line-height:1.2;text-decoration:none;border-radius:10px;">Visitar {{ tienda.nombre }}</a>
+      </td>
+    </tr>
+  </table>
+  <p style="margin:0;color:#667085;font-size:12px;line-height:1.6;">
+    También puede entrar a su cuenta en <a href="{{ url_cuenta }}" style="color:#1570ef;text-decoration:none;">{{ url_cuenta }}</a>
+  </p>
+{% endblock %}

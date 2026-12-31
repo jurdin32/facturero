@@ -36,6 +36,7 @@ from facturero.correos import (
     contenido_a_html,
     destinatarios_para_correo,
     enviar_bienvenida_a_tiendas,
+    enviar_bienvenida_compradores_tienda,
     enviar_correo_seguro,
     enviar_invitacion_tienda,
     enviar_personalizado,
@@ -47,6 +48,7 @@ from facturero.marco import marco
 from .forms import (
     FormularioConfiguracionTienda,
     FormularioCorreo,
+    FormularioCorreoTienda,
     FormularioInvitacion,
     FormularioMovimiento,
     FormularioPorcentaje,
@@ -86,6 +88,7 @@ from .servicios import (
 __all__ = [
     "control",
     "correos",
+    "correos_tienda",
     "guardar_porcentaje_global",
     "invitacion_nueva",
     "invitacion_revocar",
@@ -594,9 +597,10 @@ def correos(request: HttpRequest) -> HttpResponse:
         formulario = FormularioCorreo(request.POST, request.FILES)
         if formulario.is_valid():
             datos = formulario.cleaned_data
+            tienda_elegida = datos.get("tienda")
             destinos = destinatarios_para_correo(
                 datos["destinatarios"],
-                tienda=datos.get("tienda"),
+                tienda=tienda_elegida,
                 correo=datos.get("correo") or "",
             )
             if not destinos:
@@ -605,25 +609,15 @@ def correos(request: HttpRequest) -> HttpResponse:
                     "No hay destinatarios con correo para la selección elegida.",
                 )
             else:
-                imagen_url = ""
-                archivo = datos.get("imagen")
-                if archivo:
-                    import os
-                    import uuid
-
-                    from django.core.files.storage import default_storage
-
-                    extension = os.path.splitext(archivo.name)[1].lower() or ".jpg"
-                    ruta = default_storage.save(
-                        f"correos/{uuid.uuid4().hex}{extension}", archivo
-                    )
-                    imagen_url = url_absoluta(default_storage.url(ruta), request)
+                imagen_url = _guardar_imagen_correo(datos.get("imagen"), request)
                 html = contenido_a_html(datos.get("mensaje") or "")
                 enviados, errores = enviar_personalizado(
                     datos["asunto"],
                     destinos,
                     html,
                     imagen_url=imagen_url,
+                    tienda=tienda_elegida,
+                    request=request,
                 )
                 if enviados:
                     messages.success(
@@ -649,6 +643,106 @@ def correos(request: HttpRequest) -> HttpResponse:
             **marco(request),
             "formulario": formulario,
             "titulo_seccion": "Correos",
+        },
+    )
+
+
+def _guardar_imagen_correo(archivo: Any, request: HttpRequest) -> str:
+    if not archivo:
+        return ""
+    import os
+    import uuid
+
+    from django.core.files.storage import default_storage
+
+    extension = os.path.splitext(archivo.name)[1].lower() or ".jpg"
+    ruta = default_storage.save(f"correos/{uuid.uuid4().hex}{extension}", archivo)
+    return url_absoluta(default_storage.url(ruta), request)
+
+
+@login_required
+def correos_tienda(request: HttpRequest, slug: Optional[str] = None) -> HttpResponse:
+    """Correos de la tienda: bienvenida a sus compradores y mensajes propios."""
+    redireccion = _volver_al_control(request)
+    if redireccion is not None:
+        return redireccion
+    tienda = _tienda_con_permiso(
+        request, slug, "mi_tienda", escritura=request.method == "POST"
+    )
+    if request.method == "POST":
+        accion = (request.POST.get("accion") or "").strip()
+        if accion == "bienvenida":
+            enviados, errores = enviar_bienvenida_compradores_tienda(
+                tienda, request=request
+            )
+            if enviados:
+                messages.success(
+                    request,
+                    f"Bienvenida enviada a {enviados} "
+                    f"{'comprador' if enviados == 1 else 'compradores'} de "
+                    f"{tienda.nombre}.",
+                )
+            if errores:
+                messages.error(
+                    request,
+                    f"No se pudo enviar la bienvenida a {len(errores)} "
+                    f"{'comprador' if len(errores) == 1 else 'compradores'}.",
+                )
+            if not enviados and not errores:
+                messages.info(
+                    request,
+                    "Todavía no hay compradores con correo en esta tienda.",
+                )
+            return redirect("multitienda:correos_tienda", slug=tienda.slug)
+        formulario = FormularioCorreoTienda(request.POST, request.FILES)
+        if formulario.is_valid():
+            datos = formulario.cleaned_data
+            destinos = destinatarios_para_correo(
+                datos["destinatarios"],
+                tienda=tienda,
+                correo=datos.get("correo") or "",
+            )
+            if not destinos:
+                messages.error(
+                    request,
+                    "No hay destinatarios con correo para la selección elegida.",
+                )
+            else:
+                imagen_url = _guardar_imagen_correo(datos.get("imagen"), request)
+                html = contenido_a_html(datos.get("mensaje") or "")
+                enviados, errores = enviar_personalizado(
+                    datos["asunto"],
+                    destinos,
+                    html,
+                    imagen_url=imagen_url,
+                    tienda=tienda,
+                    request=request,
+                )
+                if enviados:
+                    messages.success(
+                        request,
+                        f"Correo enviado a {enviados} "
+                        f"{'destinatario' if enviados == 1 else 'destinatarios'}.",
+                    )
+                if errores:
+                    messages.error(
+                        request,
+                        f"No se pudo enviar el correo a {len(errores)} "
+                        f"{'destinatario' if len(errores) == 1 else 'destinatarios'}.",
+                    )
+                return redirect("multitienda:correos_tienda", slug=tienda.slug)
+        else:
+            messages.error(request, "Revise lo que está marcado en rojo.")
+    else:
+        formulario = FormularioCorreoTienda()
+    return render(
+        request,
+        "multitienda/correos_tienda.html",
+        {
+            **marco(request),
+            "tienda": tienda,
+            "formulario": formulario,
+            "titulo_seccion": f"Correos · {tienda.nombre}",
         },
     )
 

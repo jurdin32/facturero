@@ -4,6 +4,7 @@
 {% block eyebrow %}Cuenta creada{% endblock %}
 {% block titulo %}¡Tu tienda ya está en línea!{% endblock %}
 {% block contenido %}
+  {% include "correos/_tienda.html" %}
   <p style="margin:0 0 14px;font-size:16px;">
     Hola{% if usuario.first_name %}, {{ usuario.first_name }}{% endif %}:
   </p>

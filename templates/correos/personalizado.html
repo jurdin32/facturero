@@ -4,6 +4,7 @@
 {% block eyebrow %}Comunicado Factiz{% endblock %}
 {% block titulo %}{{ asunto }}{% endblock %}
 {% block contenido %}
+  {% include "correos/_tienda.html" %}
   {% if imagen_url %}
     <div style="margin:0 0 22px;text-align:center;">
       <img src="{{ imagen_url }}" alt="" style="max-width:100%;height:auto;border-radius:14px;border:1px solid #eaecf0;">

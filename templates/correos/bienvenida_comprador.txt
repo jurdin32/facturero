@@ -1,0 +1,13 @@
+{{ tienda.nombre }} · Bienvenido
+
+Hola:
+
+Gracias por acercarse a {{ tienda.nombre }}. Le damos la bienvenida a una forma
+más simple y completa de comprar y vender.
+
+{% if tienda.descripcion %}{{ tienda.descripcion }}
+
+{% endif %}Visite la tienda: {{ url_vitrina }}
+Su cuenta: {{ url_cuenta }}
+
+© {{ anio }} Factiz

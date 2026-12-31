@@ -1630,17 +1630,108 @@ class PruebasDeEnlacesDeRegistro(TestCase):
         self.assertIn("<strong>cliente</strong>", html)
         self.assertIn("https://factiz.com.ec/", html)
         self.assertNotIn("<script>", html)
+        self.assertIn("logo-correo.png", html)
+
+
+class PruebasDeCorreosDeTienda(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        from .models import MiembroTienda
+
+        self.admin = get_user_model().objects.create_user(
+            "admin-correos",
+            email="admin@compuventas.ec",
+            password="Clave-Segura-2026!",
+        )
+        self.tienda = Tienda.objects.create(
+            nombre="Compuventas", slug="compuventas", activa=True
+        )
+        self.tienda.administrador = self.admin
+        self.tienda.save(update_fields=["administrador"])
+        MiembroTienda.objects.create(
+            tienda=self.tienda,
+            usuario=self.admin,
+            rol=MiembroTienda.Rol.ADMINISTRADOR,
+            activo=True,
+        )
+        self.client.force_login(self.admin)
+
+    def _pedido(self, email="ana@example.com"):
+        from tienda.models import Pedido
+
+        return Pedido.objects.create(
+            tienda=self.tienda, nombre="Ana Pérez", email=email
+        )
+
+    def test_la_pagina_de_correos_de_la_tienda_carga(self):
+        respuesta = self.client.get(
+            reverse("multitienda:correos_tienda", args=[self.tienda.slug])
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Bienvenida a mis compradores")
+        self.assertContains(respuesta, "Correo personalizado")
+
+    def test_la_tienda_envia_bienvenida_a_sus_compradores(self):
+        from django.core import mail
+
+        self._pedido()
+        respuesta = self.client.post(
+            reverse("multitienda:correos_tienda", args=[self.tienda.slug]),
+            {"accion": "bienvenida"},
+        )
+        self.assertRedirects(
+            respuesta,
+            reverse("multitienda:correos_tienda", args=[self.tienda.slug]),
+        )
+        self.assertEqual(len(mail.outbox), 1)
+        correo = mail.outbox[0]
+        self.assertEqual(correo.to, ["ana@example.com"])
+        self.assertIn("Bienvenido a Compuventas", correo.subject)
+        html = correo.alternatives[0][0]
+        self.assertIn("Factiz", html)
+        self.assertIn("logo-correo.png", html)
+        self.assertIn("Compuventas", html)
+        self.assertIn("¡Bienvenido a Compuventas!", html)
+
+    def test_la_tienda_envia_correo_personalizado_con_su_identidad(self):
+        from django.core import mail
+
+        self._pedido()
+        respuesta = self.client.post(
+            reverse("multitienda:correos_tienda", args=[self.tienda.slug]),
+            {
+                "destinatarios": "compradores_tienda",
+                "asunto": "Ofertas de la semana",
+                "mensaje": "Hola, tenemos **ofertas** para usted.",
+            },
+        )
+        self.assertRedirects(
+            respuesta,
+            reverse("multitienda:correos_tienda", args=[self.tienda.slug]),
+        )
+        self.assertEqual(len(mail.outbox), 1)
+        html = mail.outbox[0].alternatives[0][0]
+        self.assertIn("Ofertas de la semana", html)
+        self.assertIn("<strong>ofertas</strong>", html)
+        self.assertIn("Compuventas", html)
+        self.assertIn("logo-correo.png", html)
 
     def test_el_correo_personalizado_puede_llevar_imagen(self):
         import io
         import shutil
         import tempfile
 
+        from django.contrib.auth import get_user_model
         from django.core import mail
         from django.core.files.uploadedfile import SimpleUploadedFile
         from django.test import override_settings
         from PIL import Image
 
+        dueno = get_user_model().objects.create_superuser(
+            "dueno-imagen", "dueno-imagen@example.com", "clave-de-pruebas"
+        )
+        self.client.force_login(dueno)
         carpeta = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, carpeta, True)
         salida = io.BytesIO()

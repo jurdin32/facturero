@@ -26,6 +26,9 @@
     {% if puede_ver_movimientos %}
       <a class="button small outline" href="{% url 'multitienda:movimientos_tienda' tienda.slug %}"><span class="mif-money"></span> Movimientos</a>
     {% endif %}
+    {% if puede_configurar %}
+      <a class="button small outline" href="{% url 'multitienda:correos_tienda' tienda.slug %}"><span class="mif-email"></span> Correos</a>
+    {% endif %}
   </div>
 </div>
 
