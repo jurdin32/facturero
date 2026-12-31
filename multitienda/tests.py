@@ -1717,6 +1717,37 @@ class PruebasDeCorreosDeTienda(TestCase):
         self.assertIn("Compuventas", html)
         self.assertIn("logo-correo.png", html)
 
+    def test_el_superadmin_envia_correo_a_una_tienda_especifica(self):
+        from django.contrib.auth import get_user_model
+        from django.core import mail
+
+        self._pedido()
+        dueno = get_user_model().objects.create_superuser(
+            "dueno-correo-tienda",
+            "dueno-correo-tienda@example.com",
+            "clave-de-pruebas",
+        )
+        self.client.force_login(dueno)
+        listado = self.client.get(reverse("multitienda:tiendas"))
+        self.assertContains(
+            listado,
+            reverse("multitienda:tienda_correos", args=[self.tienda.pk]),
+        )
+        url = reverse("multitienda:tienda_correos", args=[self.tienda.pk])
+        respuesta = self.client.post(
+            url,
+            {
+                "destinatarios": "compradores_tienda",
+                "asunto": "Novedades de Compuventas",
+                "mensaje": "Hola, hay **novedades**.",
+            },
+        )
+        self.assertRedirects(respuesta, url)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["ana@example.com"])
+        self.assertIn("Novedades de Compuventas", mail.outbox[0].subject)
+        self.assertIn("Compuventas", mail.outbox[0].alternatives[0][0])
+
     def test_el_correo_personalizado_puede_llevar_imagen(self):
         import io
         import shutil

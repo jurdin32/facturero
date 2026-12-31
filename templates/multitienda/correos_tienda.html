@@ -3,14 +3,14 @@
 {% block contenido %}
 <div class="titulo-fila">
   <div>
-    <p class="migas"><a href="{% url 'multitienda:mi_tienda' tienda.slug %}">{{ tienda.nombre }}</a> · Correos</p>
+    <p class="migas"><a href="{{ volver_url }}">Volver</a> · {{ tienda.nombre }} · Correos</p>
     <h1 class="titulo">Correos de {{ tienda.nombre }}</h1>
     <p class="subtitulo">
       Envíe una bienvenida a sus compradores o un correo personalizado con la plantilla y el logo de su tienda.
     </p>
   </div>
   <div class="titulo-acciones">
-    <a class="button small" href="{% url 'multitienda:mi_tienda' tienda.slug %}"><span class="mif-arrow-left"></span> Volver</a>
+    <a class="button small" href="{{ volver_url }}"><span class="mif-arrow-left"></span> Volver</a>
   </div>
 </div>
 

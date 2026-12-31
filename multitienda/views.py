@@ -102,6 +102,7 @@ __all__ = [
     "movimientos",
     "movimientos_tienda",
     "tienda_bienvenida",
+    "tienda_correos",
     "tienda_detalle",
     "tienda_eliminar",
     "tienda_form",
@@ -660,15 +661,9 @@ def _guardar_imagen_correo(archivo: Any, request: HttpRequest) -> str:
     return url_absoluta(default_storage.url(ruta), request)
 
 
-@login_required
-def correos_tienda(request: HttpRequest, slug: Optional[str] = None) -> HttpResponse:
-    """Correos de la tienda: bienvenida a sus compradores y mensajes propios."""
-    redireccion = _volver_al_control(request)
-    if redireccion is not None:
-        return redireccion
-    tienda = _tienda_con_permiso(
-        request, slug, "mi_tienda", escritura=request.method == "POST"
-    )
+def _gestionar_correos_de_tienda(
+    request: HttpRequest, tienda: Tienda, volver_url: str
+) -> HttpResponse:
     if request.method == "POST":
         accion = (request.POST.get("accion") or "").strip()
         if accion == "bienvenida":
@@ -693,7 +688,7 @@ def correos_tienda(request: HttpRequest, slug: Optional[str] = None) -> HttpResp
                     request,
                     "Todavía no hay compradores con correo en esta tienda.",
                 )
-            return redirect("multitienda:correos_tienda", slug=tienda.slug)
+            return redirect(volver_url)
         formulario = FormularioCorreoTienda(request.POST, request.FILES)
         if formulario.is_valid():
             datos = formulario.cleaned_data
@@ -730,7 +725,7 @@ def correos_tienda(request: HttpRequest, slug: Optional[str] = None) -> HttpResp
                         f"No se pudo enviar el correo a {len(errores)} "
                         f"{'destinatario' if len(errores) == 1 else 'destinatarios'}.",
                     )
-                return redirect("multitienda:correos_tienda", slug=tienda.slug)
+                return redirect(volver_url)
         else:
             messages.error(request, "Revise lo que está marcado en rojo.")
     else:
@@ -742,8 +737,35 @@ def correos_tienda(request: HttpRequest, slug: Optional[str] = None) -> HttpResp
             **marco(request),
             "tienda": tienda,
             "formulario": formulario,
+            "volver_url": volver_url,
             "titulo_seccion": f"Correos · {tienda.nombre}",
         },
+    )
+
+
+@login_required
+def correos_tienda(request: HttpRequest, slug: Optional[str] = None) -> HttpResponse:
+    """Correos de la tienda: bienvenida a sus compradores y mensajes propios."""
+    redireccion = _volver_al_control(request)
+    if redireccion is not None:
+        return redireccion
+    tienda = _tienda_con_permiso(
+        request, slug, "mi_tienda", escritura=request.method == "POST"
+    )
+    return _gestionar_correos_de_tienda(
+        request,
+        tienda,
+        reverse("multitienda:correos_tienda", args=[tienda.slug]),
+    )
+
+
+@login_required
+def tienda_correos(request: HttpRequest, pk: int) -> HttpResponse:
+    """Correos personalizados a una tienda concreta desde Control monetario."""
+    _exigir_control(request)
+    tienda = get_object_or_404(Tienda, pk=pk)
+    return _gestionar_correos_de_tienda(
+        request, tienda, reverse("multitienda:tienda_correos", args=[tienda.pk])
     )
 
 
