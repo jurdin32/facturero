@@ -6367,6 +6367,7 @@ body.densidad-compacta .table td { padding-top: 6px; padding-bottom: 6px; }
   border-top: 1px solid var(--linea);
 }
 .tienda-ficha-acciones .button { margin: 0; flex: 1 1 auto; justify-content: center; }
+.tienda-ficha-acciones form { display: flex; flex: 1 1 auto; margin: 0; }
 .tienda-ficha-acciones .button.primary { flex: 1.3 1 auto; }
 @media (max-width: 640px) {
   .tiendas-rejilla { grid-template-columns: minmax(0, 1fr); }

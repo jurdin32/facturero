@@ -22,6 +22,11 @@ urlpatterns = [
     path("control/tiendas/nueva/", views.tienda_form, name="tienda_nueva"),
     path("control/tiendas/<int:pk>/", views.tienda_detalle, name="tienda_detalle"),
     path("control/tiendas/<int:pk>/editar/", views.tienda_form, name="tienda_editar"),
+    path(
+        "control/tiendas/<int:pk>/eliminar/",
+        views.tienda_eliminar,
+        name="tienda_eliminar",
+    ),
     path("control/invitaciones/nueva/", views.invitacion_nueva, name="invitacion_nueva"),
     path(
         "control/invitaciones/<int:pk>/revocar/",

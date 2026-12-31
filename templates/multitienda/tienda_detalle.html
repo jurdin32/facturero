@@ -15,6 +15,12 @@
     {% else %}
       <button type="submit" class="button small"><span class="mif-power"></span> Activar</button>
     {% endif %}</form>
+    <form method="post" action="{% url 'multitienda:tienda_eliminar' tienda.pk %}"
+          data-confirmar="Se elimina la tienda «{{ tienda.nombre }}» junto con sus productos publicados, categorías y miembros. Los usuarios no se borran. Si tiene movimientos monetarios, no se podrá eliminar."
+          data-titulo="Eliminar la tienda" data-aceptar="Eliminarla">
+      {% csrf_token %}
+      <button type="submit" class="button small outline alert"><span class="mif-bin"></span> Eliminar</button>
+    </form>
   </div>
 </div>
 

@@ -20,7 +20,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import ProtectedError, Q
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponsePermanentRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -86,6 +86,7 @@ __all__ = [
     "movimientos",
     "movimientos_tienda",
     "tienda_detalle",
+    "tienda_eliminar",
     "tienda_form",
     "registro_tienda",
     "tiendas",
@@ -515,6 +516,26 @@ def tienda_detalle(request: HttpRequest, pk: int) -> HttpResponse:
             "titulo_seccion": tienda.nombre,
         },
     )
+
+
+@login_required
+@require_POST
+def tienda_eliminar(request: HttpRequest, pk: int) -> HttpResponse:
+    """Elimina una tienda si no tiene movimientos monetarios que la respalden."""
+    _exigir_control(request)
+    tienda = get_object_or_404(Tienda, pk=pk)
+    nombre = tienda.nombre
+    try:
+        tienda.delete()
+    except ProtectedError:
+        messages.error(
+            request,
+            f"«{nombre}» no se puede eliminar porque tiene movimientos monetarios "
+            "registrados. Desactívela en su lugar.",
+        )
+        return redirect("multitienda:tienda_detalle", pk=pk)
+    messages.success(request, f"Tienda «{nombre}» eliminada.")
+    return redirect("multitienda:tiendas")
 
 
 # --------------------------------------------------------- el administrador de tienda

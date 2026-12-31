@@ -87,6 +87,12 @@
           <a class="button primary small" href="{% url 'multitienda:tienda_detalle' t.pk %}"><span class="mif-eye"></span> Ver</a>
           <a class="button outline small" href="{% url 'multitienda:tienda_editar' t.pk %}"><span class="mif-pencil"></span> Editar</a>
           <a class="button outline small" href="{{ t.url_publica }}" target="_blank" rel="noopener"><span class="mif-external"></span> Vitrina</a>
+          <form method="post" action="{% url 'multitienda:tienda_eliminar' t.pk %}"
+                data-confirmar="Se elimina la tienda «{{ t.nombre }}» junto con sus productos publicados, categorías y miembros. Los usuarios no se borran. Si tiene movimientos monetarios, no se podrá eliminar."
+                data-titulo="Eliminar la tienda" data-aceptar="Eliminarla">
+            {% csrf_token %}
+            <button type="submit" class="button outline alert small"><span class="mif-bin"></span> Eliminar</button>
+          </form>
         </footer>
       </article>
     {% endfor %}

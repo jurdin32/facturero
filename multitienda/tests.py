@@ -795,6 +795,35 @@ class PruebasDelControlMonetario(TestCase):
         self.assertEqual(movimiento.monto, Decimal("50.00"))
         self.assertEqual(movimiento.ganancia, Decimal("0.00"))
 
+    def test_el_dueno_elimina_una_tienda_sin_movimientos(self):
+        temporal = Tienda.objects.create(nombre="Temporal", slug="temporal")
+        respuesta = self.client.post(
+            reverse("multitienda:tienda_eliminar", args=[temporal.pk])
+        )
+        self.assertRedirects(respuesta, reverse("multitienda:tiendas"))
+        self.assertFalse(Tienda.objects.filter(pk=temporal.pk).exists())
+
+    def test_no_se_elimina_una_tienda_con_movimientos(self):
+        registrar_venta(
+            tienda=self.tienda,
+            monto=Decimal("10.00"),
+            referencia_tipo="prueba",
+            referencia_id=77,
+        )
+        respuesta = self.client.post(
+            reverse("multitienda:tienda_eliminar", args=[self.tienda.pk])
+        )
+        self.assertRedirects(
+            respuesta, reverse("multitienda:tienda_detalle", args=[self.tienda.pk])
+        )
+        self.assertTrue(Tienda.objects.filter(pk=self.tienda.pk).exists())
+
+    def test_eliminar_una_tienda_exige_post(self):
+        respuesta = self.client.get(
+            reverse("multitienda:tienda_eliminar", args=[self.tienda.pk])
+        )
+        self.assertEqual(respuesta.status_code, 405)
+
 
 class PruebasDeLaReputacion(TestCase):
     def setUp(self):
