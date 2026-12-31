@@ -4493,6 +4493,25 @@ body { background: var(--fondo); color: var(--tinta); }
 .barra-superior a { color: rgba(255, 255, 255, .9); }
 .barra-superior a:hover { color: #fff; text-decoration: underline; }
 .barra-superior-mensaje { margin: 0 auto; color: #fff; font-size: .77rem; }
+.barra-superior .barra-superior-acceso {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  flex: 0 0 auto;
+  padding: .2rem .65rem;
+  border: 1px solid rgba(255, 255, 255, .45);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .14);
+  color: #fff;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.barra-superior .barra-superior-acceso:hover {
+  background: #fff;
+  color: var(--marca);
+  text-decoration: none;
+}
+.barra-superior-acceso svg { width: 13px; height: 13px; }
 
 .cabecera { box-shadow: 0 1px 0 var(--linea); }
 .cabecera-fila { padding: .85rem 0; gap: 1.15rem; }
@@ -6557,6 +6576,7 @@ body { background: var(--fondo); color: var(--tinta); }
 .menu-movil-opcion:hover { background: var(--marca-tinte); color: var(--marca-osc); }
 .menu-movil-crear { background: var(--marca); color: var(--marca-texto); }
 .menu-movil-crear:hover { background: var(--marca-osc); color: var(--marca-texto); }
+.menu-movil-admin { color: var(--marca-osc); }
 .menu-movil-panel form { margin: 0; }
 .menu-movil-separador { height: 1px; margin: .3rem .25rem; background: var(--linea); }
 .menu-movil-panel .contador { margin-left: 0; }

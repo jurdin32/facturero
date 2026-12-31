@@ -3605,6 +3605,11 @@ class PruebasDeLaCuentaDeComprador(TestCase):
         self.assertIn("/cuenta/registro/", pagina)
         self.assertIn("Crear cuenta", pagina)
 
+    def test_la_portada_ofrece_el_acceso_de_administradores(self):
+        pagina = self.client.get("/").content.decode()
+        self.assertIn('href="/panel_usuario/entrar/"', pagina)
+        self.assertIn("Acceso administradores", pagina)
+
     def test_la_pantalla_de_entrada_carga(self):
         respuesta = self.client.get("/cuenta/entrar/")
         self.assertEqual(respuesta.status_code, 200)

@@ -14,63 +14,111 @@
 </head>
 <body class="cuerpo-entrar">
 
-{% imagen_marca "fondo-entrar" "fondo" as fondo %}
-<div class="entrar-fondo{% if fondo %} entrar-fondo-propio{% endif %}" aria-hidden="true"
-     {% if fondo %}style="background-image: linear-gradient(var(--velo-fondo), var(--velo-fondo)), url('{{ fondo }}')"{% endif %}></div>
-
 <main class="entrar">
-  {% imagen_marca "entrar" "logo-blanco" "logo" "marca" as imagen %}
-  <div class="entrar-avatar" aria-hidden="true">
-    {% if imagen %}
-      <img class="entrar-marca" src="{{ imagen }}" alt="">
-    {% else %}
-      <span class="mif-person"></span>
-    {% endif %}
-  </div>
+  <section class="entrar-lado-marca" aria-label="Lo que hace la aplicación">
+    {% imagen_marca "fondo-entrar" "fondo" as fondo %}
+    <div class="entrar-fondo{% if fondo %} entrar-fondo-propio{% endif %}" aria-hidden="true"
+         {% if fondo %}style="background-image: linear-gradient(var(--velo-fondo), var(--velo-fondo)), url('{{ fondo }}')"{% endif %}></div>
 
-  {% if form.errors %}
-    <p class="entrar-error" role="alert">El usuario o la clave no son correctos.</p>
-  {% endif %}
+    <div class="entrar-lado-interior">
+      {% imagen_marca "entrar" "logo-blanco" "logo" "marca" as imagen %}
+      <div class="entrar-avatar" aria-hidden="true">
+        {% if imagen %}
+          <img class="entrar-marca" src="{{ imagen }}" alt="">
+        {% else %}
+          <span class="mif-receipt"></span>
+        {% endif %}
+      </div>
 
-  <form method="post" class="entrar-form" id="formulario-entrada">{% csrf_token %}
-    <div class="entrar-campo">
-      <label class="oculto-visual" for="id_username">Usuario</label>
-      <input type="text" name="username" id="id_username" placeholder="Usuario…"
-             autofocus autocapitalize="off" autocomplete="username" required
-             {% if form.username.value %}value="{{ form.username.value }}"{% endif %}>
+      <h1 class="entrar-titulo">Todo su negocio, en un solo lugar</h1>
+      <p class="entrar-descripcion">
+        Emita comprobantes electrónicos, lleve la contabilidad, controle la caja y el
+        inventario, venda por su tienda en línea y revise sus resultados.
+      </p>
+
+      <ul class="entrar-lista">
+        <li>
+          <span class="entrar-lista-icono mif-receipt" aria-hidden="true"></span>
+          <span><strong>Facturación electrónica.</strong> Facturas, notas de crédito y débito, retenciones, guías de remisión y liquidaciones de compra.</span>
+        </li>
+        <li>
+          <span class="entrar-lista-icono mif-charts" aria-hidden="true"></span>
+          <span><strong>Contabilidad.</strong> Plan de cuentas, asientos, estados financieros y anexos del SRI (ATS y RDEP).</span>
+        </li>
+        <li>
+          <span class="entrar-lista-icono mif-money" aria-hidden="true"></span>
+          <span><strong>Caja del turno.</strong> Apertura, ingresos y egresos, cierre con desglose y acta en PDF.</span>
+        </li>
+        <li>
+          <span class="entrar-lista-icono mif-cube" aria-hidden="true"></span>
+          <span><strong>Catálogo e inventario.</strong> Clientes, productos, existencias y kardex.</span>
+        </li>
+        <li>
+          <span class="entrar-lista-icono mif-shop" aria-hidden="true"></span>
+          <span><strong>Tienda en línea.</strong> Catálogo, carrito, pedidos, preguntas y reseñas.</span>
+        </li>
+        <li>
+          <span class="entrar-lista-icono mif-person-card" aria-hidden="true"></span>
+          <span><strong>Usuarios, roles y reportes.</strong> Permisos por opción, reportes en pantalla, PDF y Excel, y control de sus tiendas.</span>
+        </li>
+      </ul>
     </div>
+  </section>
 
-    <div class="entrar-campo entrar-campo-clave">
-      <label class="oculto-visual" for="id_password">Clave</label>
-      <input type="password" name="password" id="id_password" placeholder="Clave…"
-             autocomplete="current-password" required>
-      <button type="submit" class="entrar-flecha" aria-label="Entrar">
-        <span class="mif-arrow-right" aria-hidden="true"></span>
+  <section class="entrar-lado-formulario">
+    <div class="entrar-formulario">
+      <p class="entrar-saludo">Bienvenido</p>
+      <h2 class="entrar-titulo-formulario">Iniciar sesión</h2>
+      <p class="entrar-invitacion">Escriba su usuario y su clave para entrar al panel.</p>
+
+      {% if form.errors %}
+        <p class="entrar-error" role="alert">
+          <span class="mif-warning" aria-hidden="true"></span>
+          El usuario o la clave no son correctos.
+        </p>
+      {% endif %}
+
+      <form method="post" class="entrar-form" id="formulario-entrada">{% csrf_token %}
+        <div class="entrar-campo">
+          <label class="etiqueta" for="id_username">Usuario</label>
+          <input type="text" name="username" id="id_username" placeholder="Su usuario"
+                 autofocus autocapitalize="off" autocomplete="username" required
+                 {% if form.username.value %}value="{{ form.username.value }}"{% endif %}>
+        </div>
+
+        <div class="entrar-campo entrar-campo-clave">
+          <label class="etiqueta" for="id_password">Clave</label>
+          <div class="entrar-campo-control">
+            <input type="password" name="password" id="id_password" placeholder="Su clave"
+                   autocomplete="current-password" required>
+            <button type="submit" class="entrar-flecha" aria-label="Entrar">
+              <span class="mif-arrow-right" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      </form>
+
+      <button type="button" class="entrar-opciones" id="opciones-entrada" aria-expanded="false" aria-controls="panel-entrada">
+        Opciones de inicio de sesión
       </button>
+
+      <div class="entrar-panel" id="panel-entrada" hidden>
+        <button type="button" class="entrar-opcion" id="ver-clave">
+          <span class="mif-eye" aria-hidden="true"></span> Ver la clave
+        </button>
+        <button type="button" class="entrar-opcion" id="limpiar-campos">
+          <span class="mif-close" aria-hidden="true"></span> Empezar de nuevo
+        </button>
+      </div>
+
+      <p class="entrar-pie">
+        <a href="{% url 'tienda:portada' %}">Ir a la tienda</a>
+      </p>
     </div>
-
-    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-  </form>
-
-  <button type="button" class="entrar-opciones" id="opciones-entrada" aria-expanded="false" aria-controls="panel-entrada">
-    Opciones de inicio de sesión
-  </button>
-
-  <div class="entrar-panel" id="panel-entrada" hidden>
-    <button type="button" class="entrar-opcion" id="ver-clave">
-      <span class="mif-eye" aria-hidden="true"></span> Ver la clave
-    </button>
-    <button type="button" class="entrar-opcion" id="limpiar-campos">
-      <span class="mif-close" aria-hidden="true"></span> Empezar de nuevo
-    </button>
-  </div>
+  </section>
 </main>
-
-<p class="entrar-pie">
-  <span>Facturación electrónica del SRI</span>
-  <span>Emitido con factec</span>
-  <a href="{% url 'tienda:portada' %}">Ir a la tienda</a>
-</p>
 
 <script src="{% static 'js/claves.js' %}?v={{ sello_estatico }}"></script>
 <script src="{% static 'js/entrar.js' %}?v={{ sello_estatico }}"></script>

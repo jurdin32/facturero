@@ -203,6 +203,16 @@ class PruebasDeLaPantallaDeEntrar(TestCase):
         self.assertIn('name="password"', pagina)
         self.assertIn("entrar-flecha", pagina)
 
+    def test_la_pantalla_esta_dividida_en_marca_y_formulario(self) -> None:
+        pagina = self.client.get("/panel_usuario/entrar/").content.decode()
+
+        self.assertIn("entrar-lado-marca", pagina)
+        self.assertIn("entrar-lado-formulario", pagina)
+        self.assertIn("Todo su negocio", pagina)
+        self.assertIn("Contabilidad", pagina)
+        self.assertIn("Caja del turno", pagina)
+        self.assertIn("Iniciar sesión", pagina)
+
 
 class PruebasDeLaApariencia(TestCase):
     def setUp(self) -> None:
