@@ -1,0 +1,11 @@
+Factiz · Bienvenido
+
+¡Bienvenido a Factiz, {{ tienda.nombre }}!
+
+Ahora tu tienda forma parte de Factiz: facturación electrónica, contabilidad, caja,
+inventario y tienda en línea en un solo lugar.
+
+Tu panel: {{ url_panel }}
+Tu vitrina: {{ url_vitrina }}
+
+© {{ anio }} Factiz

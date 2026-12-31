@@ -86,8 +86,15 @@ class FormularioPorcentaje(forms.Form):
 
 
 class FormularioInvitacion(forms.Form):
-    """El RUC con el que el superadministrador genera el enlace de registro."""
+    """El RUC y el correo con los que el superadministrador genera el enlace."""
 
+    email = forms.EmailField(
+        label="Correo del vendedor",
+        widget=forms.EmailInput(
+            attrs=caja(icono="envelope", placeholder="vendedor@ejemplo.com")
+        ),
+        help_text="A este correo se enviará el enlace único de registro de la tienda.",
+    )
     ruc = forms.CharField(
         label="RUC del vendedor",
         max_length=20,
@@ -794,3 +801,69 @@ class FormularioMovimiento(forms.ModelForm):
                 usuario=getattr(self, "usuario", None),
             )
         return super().save(commit=False)
+
+
+class FormularioCorreo(forms.Form):
+    """Correo personalizado del administrador con la plantilla base de Factiz."""
+
+    DESTINOS = (
+        ("todas_tiendas", "Todas las tiendas (vendedores)"),
+        ("todos_compradores", "Todos los compradores"),
+        ("tienda", "Vendedores de una tienda"),
+        ("compradores_tienda", "Compradores de una tienda"),
+        ("correo", "Un correo específico"),
+    )
+
+    destinatarios = forms.ChoiceField(
+        label="Destinatarios",
+        choices=DESTINOS,
+        widget=forms.Select(attrs=desplegable(icono="person")),
+    )
+    tienda = forms.ModelChoiceField(
+        label="Tienda",
+        queryset=Tienda.objects.none(),
+        required=False,
+        widget=forms.Select(attrs=desplegable(icono="shop")),
+        help_text="Solo si eligió vendedores o compradores de una tienda.",
+    )
+    correo = forms.EmailField(
+        label="Correo específico",
+        required=False,
+        widget=forms.EmailInput(attrs=caja(icono="envelope", placeholder="persona@ejemplo.com")),
+    )
+    asunto = forms.CharField(
+        label="Asunto",
+        max_length=200,
+        widget=forms.TextInput(attrs=caja(icono="info", placeholder="Asunto del correo")),
+    )
+    mensaje = forms.CharField(
+        label="Mensaje",
+        widget=forms.Textarea(
+            attrs={"rows": 12, "placeholder": "Escriba aquí su mensaje…"}
+        ),
+        help_text=(
+            "Puede escribir con Markdown o HTML: párrafos, listas, negritas, tablas, "
+            "enlaces e imágenes con URL (por ejemplo ![foto](https://…)). "
+            "La plantilla base de Factiz pone el diseño."
+        ),
+    )
+    imagen = forms.ImageField(
+        label="Imagen (opcional)",
+        required=False,
+        help_text="Se mostrará arriba del mensaje y se adjuntará desde el servidor.",
+    )
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["tienda"].queryset = Tienda.objects.order_by("nombre")
+
+    def clean(self) -> Dict[str, Any]:
+        datos = super().clean()
+        tipo = datos.get("destinatarios")
+        if tipo in ("tienda", "compradores_tienda") and not datos.get("tienda"):
+            self.add_error("tienda", "Elija la tienda para este envío.")
+        if tipo == "correo" and not datos.get("correo"):
+            self.add_error("correo", "Escriba el correo al que desea enviar.")
+        if not (datos.get("mensaje") or "").strip() and not datos.get("imagen"):
+            self.add_error("mensaje", "Escriba el mensaje o adjunte una imagen.")
+        return datos

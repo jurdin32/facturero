@@ -11,6 +11,7 @@ Dos puertas:
 
 from __future__ import annotations
 
+import logging
 from decimal import Decimal, InvalidOperation
 from typing import Any, Dict, Iterable, List, Optional
 
@@ -31,10 +32,21 @@ from personalize_options.decoradores import exigir_escritura, exigir_lectura
 from personalize_options.models import Nivel, Rol
 from personalize_options.permisos import de_la_peticion
 
+from facturero.correos import (
+    contenido_a_html,
+    destinatarios_para_correo,
+    enviar_bienvenida_a_tiendas,
+    enviar_correo_seguro,
+    enviar_invitacion_tienda,
+    enviar_personalizado,
+    enviar_tienda_creada,
+    url_absoluta,
+)
 from facturero.marco import marco
 
 from .forms import (
     FormularioConfiguracionTienda,
+    FormularioCorreo,
     FormularioInvitacion,
     FormularioMovimiento,
     FormularioPorcentaje,
@@ -73,6 +85,7 @@ from .servicios import (
 
 __all__ = [
     "control",
+    "correos",
     "guardar_porcentaje_global",
     "invitacion_nueva",
     "invitacion_revocar",
@@ -85,6 +98,7 @@ __all__ = [
     "roles_tienda",
     "movimientos",
     "movimientos_tienda",
+    "tienda_bienvenida",
     "tienda_detalle",
     "tienda_eliminar",
     "tienda_form",
@@ -93,6 +107,8 @@ __all__ = [
     "usuario_tienda_form",
     "usuarios_tienda",
 ]
+
+logger = logging.getLogger(__name__)
 
 ROLES_POR_OMISION = ("Administrador de tienda", "Facturador")
 
@@ -440,11 +456,15 @@ def tienda_form(request: HttpRequest, pk: Optional[int] = None) -> HttpResponse:
                     from .servicios import rol_administrador_de_tienda
 
                     rol = formulario.cleaned_data.get("admin_role") or rol_administrador_de_tienda()
-                    _crear_administrador(
+                    administrador = _crear_administrador(
                         tienda=tienda,
                         datos=formulario.cleaned_data,
                         rol=rol,
                     )
+                    if administrador is not None:
+                        enviar_correo_seguro(
+                            enviar_tienda_creada, tienda, administrador, request
+                        )
             messages.success(request, f"Tienda «{tienda.nombre}» guardada.")
             return redirect("multitienda:tienda_editar", pk=tienda.pk)
         messages.error(request, "Revise lo que está marcado en rojo.")
@@ -536,6 +556,101 @@ def tienda_eliminar(request: HttpRequest, pk: int) -> HttpResponse:
         return redirect("multitienda:tienda_detalle", pk=pk)
     messages.success(request, f"Tienda «{nombre}» eliminada.")
     return redirect("multitienda:tiendas")
+
+
+@login_required
+@require_POST
+def tienda_bienvenida(request: HttpRequest) -> HttpResponse:
+    """Envía el correo de bienvenida a todas las tiendas que tienen contacto."""
+    _exigir_control(request)
+    resultado = enviar_bienvenida_a_tiendas(request=request)
+    enviados = resultado["enviados"]
+    if enviados:
+        messages.success(
+            request,
+            f"Correo de bienvenida enviado a {enviados} "
+            f"{'tienda' if enviados == 1 else 'tiendas'}.",
+        )
+    errores = resultado["errores"]
+    if errores:
+        messages.error(
+            request,
+            f"No se pudo enviar la bienvenida a {len(errores)} "
+            f"{'tienda' if len(errores) == 1 else 'tiendas'}.",
+        )
+    if not enviados and not errores:
+        messages.info(
+            request,
+            "No hay tiendas con un correo de contacto para enviar la bienvenida.",
+        )
+    return redirect("multitienda:tiendas")
+
+
+@login_required
+def correos(request: HttpRequest) -> HttpResponse:
+    """Correos personalizados del administrador con la plantilla base de Factiz."""
+    _exigir_control(request)
+    if request.method == "POST":
+        formulario = FormularioCorreo(request.POST, request.FILES)
+        if formulario.is_valid():
+            datos = formulario.cleaned_data
+            destinos = destinatarios_para_correo(
+                datos["destinatarios"],
+                tienda=datos.get("tienda"),
+                correo=datos.get("correo") or "",
+            )
+            if not destinos:
+                messages.error(
+                    request,
+                    "No hay destinatarios con correo para la selección elegida.",
+                )
+            else:
+                imagen_url = ""
+                archivo = datos.get("imagen")
+                if archivo:
+                    import os
+                    import uuid
+
+                    from django.core.files.storage import default_storage
+
+                    extension = os.path.splitext(archivo.name)[1].lower() or ".jpg"
+                    ruta = default_storage.save(
+                        f"correos/{uuid.uuid4().hex}{extension}", archivo
+                    )
+                    imagen_url = url_absoluta(default_storage.url(ruta), request)
+                html = contenido_a_html(datos.get("mensaje") or "")
+                enviados, errores = enviar_personalizado(
+                    datos["asunto"],
+                    destinos,
+                    html,
+                    imagen_url=imagen_url,
+                )
+                if enviados:
+                    messages.success(
+                        request,
+                        f"Correo enviado a {enviados} "
+                        f"{'destinatario' if enviados == 1 else 'destinatarios'}.",
+                    )
+                if errores:
+                    messages.error(
+                        request,
+                        f"No se pudo enviar el correo a {len(errores)} "
+                        f"{'destinatario' if len(errores) == 1 else 'destinatarios'}.",
+                    )
+                return redirect("multitienda:correos")
+        else:
+            messages.error(request, "Revise lo que está marcado en rojo.")
+    else:
+        formulario = FormularioCorreo()
+    return render(
+        request,
+        "multitienda/correos.html",
+        {
+            **marco(request),
+            "formulario": formulario,
+            "titulo_seccion": "Correos",
+        },
+    )
 
 
 # --------------------------------------------------------- el administrador de tienda
@@ -860,15 +975,37 @@ def invitacion_nueva(request: HttpRequest) -> HttpResponse:
                 resultado, problema = verificar_ruc_en_sri(ruc)
                 if not problema and accion == "generar":
                     try:
-                        generar_invitacion(ruc, request.user, resultado=resultado)
+                        invitacion = generar_invitacion(
+                            ruc,
+                            request.user,
+                            resultado=resultado,
+                            email=formulario.cleaned_data.get("email") or "",
+                        )
                     except Exception as error:  # noqa: BLE001 - se le enseña el motivo al dueño
                         problema = str(error)
                     else:
-                        messages.success(
-                            request,
-                            "Enlace de registro listo para compartir con el vendedor. "
-                            "Es único y exclusivo para ese RUC.",
-                        )
+                        try:
+                            enviados = enviar_invitacion_tienda(
+                                invitacion, request=request
+                            )
+                        except Exception:  # noqa: BLE001
+                            logger.exception(
+                                "No se pudo enviar el enlace de registro a %s",
+                                invitacion.email,
+                            )
+                            enviados = 0
+                        if enviados:
+                            messages.success(
+                                request,
+                                "Enlace de registro creado y enviado por correo a "
+                                f"{invitacion.email}. Es único y exclusivo para ese RUC.",
+                            )
+                        else:
+                            messages.warning(
+                                request,
+                                "El enlace de registro quedó creado, pero no se pudo "
+                                "enviar el correo. Cópielo y compártalo manualmente.",
+                            )
                         return redirect("multitienda:tiendas")
 
     contribuyente = (
@@ -938,6 +1075,9 @@ def registro_tienda(request: HttpRequest, token: Any) -> HttpResponse:
                         "formulario": formulario,
                     },
                 )
+            enviar_correo_seguro(
+                enviar_tienda_creada, tienda, usuario, request
+            )
             login(
                 request,
                 usuario,

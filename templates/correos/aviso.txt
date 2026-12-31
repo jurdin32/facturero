@@ -1,0 +1,15 @@
+Factiz · {{ titulo }}
+
+{{ intro }}
+
+{% if detalles %}{% for fila in detalles %}{{ fila.etiqueta }}: {{ fila.valor }}
+{% endfor %}{% endif %}
+{% if lineas %}{% for linea in lineas %}- {{ linea.descripcion }} × {{ linea.cantidad }} — {{ linea.total }}
+{% endfor %}{% endif %}
+{% if mensaje %}{{ mensaje }}
+
+{% endif %}{% if url %}{{ boton|default:"Ver en Factiz" }}: {{ url }}
+
+{% endif %}{% if nota %}{{ nota }}
+
+{% endif %}© {{ anio }} Factiz

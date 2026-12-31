@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es-ec">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>{% block titulo_correo %}Factiz{% endblock %}</title>
+  <style>
+    @media only screen and (max-width: 620px) {
+      .contenedor { width: 100% !important; }
+      .seccion { padding-left: 22px !important; padding-right: 22px !important; }
+      .cabecera { padding: 26px 22px !important; }
+      .titulo { font-size: 24px !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;background-color:#f3f6fb;color:#1d2939;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">{% block preheader %}{% endblock %}</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6fb;">
+    <tr>
+      <td align="center" style="padding:28px 12px;">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" class="contenedor" style="width:600px;max-width:600px;background-color:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 18px 45px -22px rgba(16,24,40,.35);">
+          <tr>
+            <td class="cabecera" style="padding:32px 38px;background:linear-gradient(135deg,#0b1220 0%,#13233d 52%,#1570ef 100%);color:#ffffff;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="font-size:23px;font-weight:800;letter-spacing:-.4px;color:#ffffff;">
+                    <span style="display:inline-block;width:34px;height:34px;line-height:34px;text-align:center;border-radius:10px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);margin-right:10px;font-size:17px;">F</span>
+                    Factiz
+                  </td>
+                  <td align="right" style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:rgba(255,255,255,.72);">{% block eyebrow %}Facturación electrónica{% endblock %}</td>
+                </tr>
+              </table>
+              <h1 class="titulo" style="margin:26px 0 0;font-size:30px;line-height:1.15;letter-spacing:-.6px;font-weight:750;color:#ffffff;">{% block titulo %}{% endblock %}</h1>
+            </td>
+          </tr>
+          <tr>
+            <td class="seccion" style="padding:34px 38px 18px;font-size:15px;line-height:1.7;color:#344054;">
+              {% block contenido %}{% endblock %}
+            </td>
+          </tr>
+          <tr>
+            <td class="seccion" style="padding:0 38px 32px;">
+              {% block llamada %}{% endblock %}
+            </td>
+          </tr>
+          <tr>
+            <td class="seccion" style="padding:22px 38px;background-color:#f8fafc;border-top:1px solid #eaecf0;font-size:12px;line-height:1.65;color:#667085;">
+              <p style="margin:0 0 6px;">Recibe este correo porque su tienda usa <a href="{{ sitio_url }}" style="color:#1570ef;text-decoration:none;font-weight:600;">Factiz</a>.</p>
+              <p style="margin:0;">&copy; {{ anio }} Factiz · Facturación electrónica para Ecuador</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

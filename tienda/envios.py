@@ -297,6 +297,9 @@ def cambiar_estado(
             nota=(nota or "").strip()[:300],
             usuario=usuario if getattr(usuario, "is_authenticated", False) else None,
         )
+    from . import notificaciones
+
+    notificaciones.notificar_estado_envio(envio, nota=nota)
     return envio
 
 
@@ -374,6 +377,11 @@ def consultar_estado_transportadora(
             estado=envio.estado,
             nota=_nota_de_consulta(empresa, resultado),
             usuario=usuario if getattr(usuario, "is_authenticated", False) else None,
+        )
+        from . import notificaciones
+
+        notificaciones.notificar_estado_envio(
+            envio, nota=_nota_de_consulta(empresa, resultado)
         )
     return envio, resultado
 

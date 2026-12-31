@@ -16,10 +16,16 @@ urlpatterns = [
     # Control de la plataforma (dueño / superusuario).
     path("control/", views.control, name="control"),
     path("control/porcentaje/", views.guardar_porcentaje_global, name="porcentaje_global"),
+    path("control/correos/", views.correos, name="correos"),
     path("control/movimientos/", views.movimientos, name="movimientos"),
     path("control/movimientos/nuevo/", views.movimiento_nuevo, name="movimiento_nuevo"),
     path("control/tiendas/", views.tiendas, name="tiendas"),
     path("control/tiendas/nueva/", views.tienda_form, name="tienda_nueva"),
+    path(
+        "control/tiendas/bienvenida/",
+        views.tienda_bienvenida,
+        name="tienda_bienvenida",
+    ),
     path("control/tiendas/<int:pk>/", views.tienda_detalle, name="tienda_detalle"),
     path("control/tiendas/<int:pk>/editar/", views.tienda_form, name="tienda_editar"),
     path(

@@ -485,6 +485,7 @@ class InvitacionTienda(models.Model):
         "token", default=uuid.uuid4, unique=True, editable=False, db_index=True
     )
     ruc = models.CharField("RUC", max_length=13, db_index=True)
+    email = models.EmailField("correo del vendedor", blank=True)
     razon_social = models.CharField("razón social", max_length=300, blank=True)
     nombre_comercial = models.CharField("nombre comercial", max_length=300, blank=True)
     dir_matriz = models.CharField("dirección de la matriz", max_length=300, blank=True)

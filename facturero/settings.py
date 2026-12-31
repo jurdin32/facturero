@@ -205,8 +205,25 @@ SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
+# Dirección pública para armar los enlaces de los correos cuando no hay petición.
+SITIO_URL = 'http://127.0.0.1:8000'
+DEFAULT_FROM_EMAIL = 'Factiz <noreply@factiz.com.ec>'
+
 MAILERS = {
     'default': {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+# En local, si existe facturero/correo_local.py (no va al repositorio), se usa su
+# SMTP real; sin ese archivo los correos se imprimen en la consola.
+try:
+    from .correo_local import (  # noqa: F401
+        DEFAULT_FROM_EMAIL as _CORREO_LOCAL_REMITENTE,
+        MAILERS as _CORREO_LOCAL_MAILERS,
+    )
+except ImportError:
+    pass
+else:
+    MAILERS = _CORREO_LOCAL_MAILERS
+    DEFAULT_FROM_EMAIL = _CORREO_LOCAL_REMITENTE

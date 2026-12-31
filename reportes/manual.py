@@ -671,6 +671,10 @@ QUE_HACE: dict[str, str] = {
     "opciones": "El menú completo: categorías, opciones, su orden y su dirección.",
     "configuracion": "El asistente del SRI: emisor, secuencia, certificado y comprobación.",
     "manual": "Esta guía, con las capturas de cada pantalla.",
+    "correos": (
+        "Correos personalizados a tiendas o compradores, con la plantilla base de Factiz "
+        "y opción de adjuntar imágenes."
+    ),
 }
 
 

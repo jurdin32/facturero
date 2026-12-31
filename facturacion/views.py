@@ -391,6 +391,19 @@ def _emitir(request: HttpRequest, factura: Factura) -> HttpResponse:
                 "No se pudo actualizar la guía de remisión del pedido de la factura %s",
                 factura.pk,
             )
+        try:
+            pedido = getattr(factura, "pedido_de_tienda", None)
+            if pedido is not None:
+                from tienda.notificaciones import notificar_pedido_facturado
+
+                notificar_pedido_facturado(
+                    pedido, getattr(registro, "secuencial", ""), request=request
+                )
+        except Exception:  # noqa: BLE001 - el correo no puede tumbar la emisión
+            logging.getLogger(__name__).exception(
+                "No se pudo avisar al comprador de la factura del pedido %s",
+                factura.pk,
+            )
     elif registro.mensajes:
         for aviso in registro.mensajes:
             messages.warning(request, aviso.get("mensaje") or str(aviso))

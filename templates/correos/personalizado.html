@@ -1,0 +1,16 @@
+{% extends "correos/base.html" %}
+{% block titulo_correo %}{{ asunto }}{% endblock %}
+{% block preheader %}{{ asunto }}{% endblock %}
+{% block eyebrow %}Comunicado Factiz{% endblock %}
+{% block titulo %}{{ asunto }}{% endblock %}
+{% block contenido %}
+  {% if imagen_url %}
+    <div style="margin:0 0 22px;text-align:center;">
+      <img src="{{ imagen_url }}" alt="" style="max-width:100%;height:auto;border-radius:14px;border:1px solid #eaecf0;">
+    </div>
+  {% endif %}
+  <div style="font-size:15px;line-height:1.7;color:#344054;">
+    {{ contenido|safe }}
+  </div>
+{% endblock %}
+{% block llamada %}{% endblock %}

@@ -747,7 +747,7 @@ def _campos_sri(resultado: Any) -> dict[str, Any]:
 
 
 def generar_invitacion(
-    ruc: Any, usuario: Any = None, resultado: Any = None
+    ruc: Any, usuario: Any = None, resultado: Any = None, email: str = ""
 ) -> InvitacionTienda:
     """Genera (o devuelve) el enlace único de registro para ese RUC.
 
@@ -758,6 +758,7 @@ def generar_invitacion(
     from django.core.exceptions import ValidationError
 
     ruc_limpio = validar_ruc(ruc)
+    correo = (email or "").strip().lower()
     if Tienda.objects.filter(ruc=ruc_limpio).exists():
         raise ValidationError("Ya hay una tienda registrada con ese RUC.")
 
@@ -767,10 +768,14 @@ def generar_invitacion(
         ruc=ruc_limpio, estado=InvitacionTienda.Estado.PENDIENTE
     ).first()
     if pendiente is not None:
-        if datos_sri:
-            for campo, valor in datos_sri.items():
-                setattr(pendiente, campo, valor)
-            pendiente.save(update_fields=list(datos_sri))
+        for campo, valor in datos_sri.items():
+            setattr(pendiente, campo, valor)
+        campos = list(datos_sri)
+        if correo:
+            pendiente.email = correo
+            campos.append("email")
+        if campos:
+            pendiente.save(update_fields=campos)
         return pendiente
 
     revocada = (
@@ -787,15 +792,25 @@ def generar_invitacion(
         revocada.estado = InvitacionTienda.Estado.PENDIENTE
         revocada.creada_por = usuario if getattr(usuario, "pk", None) else None
         revocada.usada = None
+        if correo:
+            revocada.email = correo
         for campo, valor in datos_sri.items():
             setattr(revocada, campo, valor)
         revocada.save(
-            update_fields=["token", "estado", "creada_por", "usada", *datos_sri]
+            update_fields=[
+                "token",
+                "estado",
+                "creada_por",
+                "usada",
+                "email",
+                *datos_sri,
+            ]
         )
         return revocada
 
     return InvitacionTienda.objects.create(
         ruc=ruc_limpio,
+        email=correo,
         creada_por=usuario if getattr(usuario, "pk", None) else None,
         **datos_sri,
     )

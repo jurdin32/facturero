@@ -12,3 +12,4 @@ env/
 *.pem
 *.key
 staticfiles/
+facturero/correo_local.py

@@ -91,6 +91,9 @@ def guardar_mensaje(
         )
         guardar_adjuntos(mensaje, archivos)
         Conversacion.objects.filter(pk=conversacion.pk).update(actualizada=timezone.now())
+    from . import notificaciones
+
+    notificaciones.notificar_mensaje_chat(mensaje)
     return mensaje
 
 

@@ -1,0 +1,7 @@
+Factiz · {{ asunto }}
+
+{% if imagen_url %}Imagen: {{ imagen_url }}
+
+{% endif %}{{ contenido|striptags }}
+
+© {{ anio }} Factiz

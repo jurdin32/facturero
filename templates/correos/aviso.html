@@ -1,0 +1,61 @@
+{% extends "correos/base.html" %}
+{% block titulo_correo %}{{ titulo }}{% endblock %}
+{% block preheader %}{{ intro }}{% endblock %}
+{% block eyebrow %}{{ eyebrow|default:"Factiz" }}{% endblock %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block contenido %}
+  <p style="margin:0 0 16px;font-size:15px;line-height:1.7;">{{ intro }}</p>
+
+  {% if detalles %}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 22px;background:#f8fafc;border:1px solid #eaecf0;border-radius:14px;">
+      <tr>
+        <td style="padding:18px 20px;">
+          <p style="margin:0 0 10px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#667085;">Detalle</p>
+          {% for fila in detalles %}
+            <p style="margin:0 0 6px;font-size:14px;line-height:1.5;color:#344054;"><strong style="color:#101828;">{{ fila.etiqueta }}:</strong> {{ fila.valor }}</p>
+          {% endfor %}
+        </td>
+      </tr>
+    </table>
+  {% endif %}
+
+  {% if lineas %}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px;background:#ffffff;border:1px solid #eaecf0;border-radius:14px;overflow:hidden;">
+      <tr style="background:#f8fafc;">
+        <th align="left" style="padding:10px 14px;font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:#667085;">Producto</th>
+        <th align="center" style="padding:10px 8px;font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:#667085;">Cant.</th>
+        <th align="right" style="padding:10px 14px;font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:#667085;">Total</th>
+      </tr>
+      {% for linea in lineas %}
+        <tr>
+          <td style="padding:11px 14px;font-size:14px;color:#344054;border-top:1px solid #f2f4f7;">{{ linea.descripcion }}</td>
+          <td align="center" style="padding:11px 8px;font-size:14px;color:#344054;border-top:1px solid #f2f4f7;">{{ linea.cantidad }}</td>
+          <td align="right" style="padding:11px 14px;font-size:14px;font-weight:700;color:#101828;border-top:1px solid #f2f4f7;">{{ linea.total }}</td>
+        </tr>
+      {% endfor %}
+    </table>
+  {% endif %}
+
+  {% if mensaje %}
+    <div style="margin:0 0 20px;padding:16px 18px;background:#f0f6ff;border-left:4px solid #1570ef;border-radius:0 10px 10px 0;font-size:14px;line-height:1.65;color:#344054;white-space:pre-line;">{{ mensaje }}</div>
+  {% endif %}
+
+  {% if nota %}
+    <p style="margin:0;font-size:13px;line-height:1.6;color:#667085;">{{ nota }}</p>
+  {% endif %}
+{% endblock %}
+{% block llamada %}
+  {% if url %}
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px;">
+      <tr>
+        <td align="center" bgcolor="#1570ef" style="border-radius:10px;">
+          <a href="{{ url }}" style="display:inline-block;padding:14px 26px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">{{ boton|default:"Ver en Factiz" }}</a>
+        </td>
+      </tr>
+    </table>
+    <p style="margin:0;font-size:12px;line-height:1.6;color:#667085;">
+      Si el botón no funciona, copie este enlace en su navegador:<br>
+      <a href="{{ url }}" style="color:#1570ef;word-break:break-all;">{{ url }}</a>
+    </p>
+  {% endif %}
+{% endblock %}

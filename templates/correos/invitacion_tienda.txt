@@ -1,0 +1,14 @@
+Factiz · Invitación verificada
+
+Verificamos el RUC {{ invitacion.ruc }} en el catastro del SRI.
+{% if nombre_tienda %}Tu tienda: {{ nombre_tienda }}
+{% endif %}
+Activa tu tienda con este enlace único y personal:
+{{ url_registro }}
+
+Revisa y confirma los datos del SRI, elige el nombre y la dirección de tu tienda
+y crea tu primer usuario administrador.
+
+Por seguridad, este enlace es personal y de un solo uso.
+
+© {{ anio }} Factiz

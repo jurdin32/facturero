@@ -1,0 +1,20 @@
+Factiz · ¡Tu tienda ya está en línea!
+
+Hola{% if usuario.first_name %}, {{ usuario.first_name }}{% endif %}:
+
+Confirmamos la creación de tu tienda {{ tienda.nombre }} y tu cuenta quedó activa
+como administradora de la tienda.
+
+Tienda: {{ tienda.nombre }}
+Dirección: {{ url_vitrina }}
+Usuario: {{ usuario.username }}
+
+Entra a tu panel:
+{{ url_panel }}
+
+Siguientes pasos:
+- Configura tu emisor y tu firma electrónica para facturar con el SRI.
+- Carga tus productos, clientes e inventario.
+- Invita a tu equipo y empieza a vender.
+
+© {{ anio }} Factiz
